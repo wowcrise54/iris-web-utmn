@@ -10,7 +10,7 @@ import unittest
 from unittest.mock import MagicMock, Mock, patch
 from uuid import uuid4
 
-from sqlalchemy import Boolean, Column, ForeignKey, Integer, JSON, String, Table, Uuid, create_engine, select, func
+from sqlalchemy import Boolean, Column, DateTime, ForeignKey, Integer, JSON, String, Table, Uuid, create_engine, select, func
 from sqlalchemy.exc import IntegrityError
 from sqlalchemy.orm import declarative_base, relationship, sessionmaker
 from sqlalchemy.dialects import postgresql  # noqa: F401  register before temporary sys.modules isolation
@@ -34,6 +34,16 @@ def harness(*, json_deserializer=None):
 
     association = Table('alert_iocs', base.metadata,
         Column('alert_id', ForeignKey('alerts.id')), Column('ioc_id', ForeignKey('ioc.id')))
+    asset_links = Table('alert_assets', base.metadata,
+        Column('alert_id', ForeignKey('alerts.id')), Column('asset_id', ForeignKey('case_assets.asset_id')))
+
+    class CaseAssets(base):
+        __tablename__ = 'case_assets'
+        asset_id = Column(Integer, primary_key=True)
+        asset_name = Column(String)
+        asset_ip = Column(String)
+        asset_description = Column(String)
+        date_added = Column(DateTime)
 
     class IocType(base):
         __tablename__ = 'ioc_type'
@@ -66,18 +76,26 @@ def harness(*, json_deserializer=None):
         id = Column(Integer, primary_key=True)
         alert_uuid = Column(Uuid, unique=True)
         alert_title = Column(String)
+        alert_description = Column(String)
+        alert_source_event_time = Column(DateTime)
         alert_customer_id = Column(Integer)
         alert_source = Column(String)
         alert_source_ref = Column(String)
         alert_source_content = Column(JSON)
         modification_history = Column(JSON)
         iocs = relationship(Ioc, secondary=association)
+        assets = relationship(CaseAssets, secondary=asset_links)
+
+        @property
+        def alert_id(self):
+            return self.id
 
     engine = create_engine('sqlite://', json_deserializer=json_deserializer)
     session = sessionmaker(bind=engine)()
     db = types.SimpleNamespace(Model=base, session=session, engine=engine)
     module_names = ('app', 'app.db', 'app.models', 'app.models.models', 'app.models.errors',
-                    'app.models.alerts', 'app.models.iocs', 'app.business', 'app.business.alerts',
+                    'app.models.alerts', 'app.models.iocs', 'app.models.assets', 'app.business', 'app.business.alerts',
+                    'app.datamgmt', 'app.datamgmt.alerts', 'app.datamgmt.alerts.alerts_db',
                     'app.iris_engine', 'app.iris_engine.mail', 'app.iris_engine.mail.secrets')
     doubles = {name: types.ModuleType(name) for name in module_names}
     doubles['app.db'].db = db
@@ -87,7 +105,9 @@ def harness(*, json_deserializer=None):
     doubles['app.models.iocs'].Tlp = Tlp
     doubles['app.models.errors'].BusinessProcessingError = ValueError
     doubles['app.models.alerts'].Alert = Alert
+    doubles['app.models.assets'].CaseAssets = CaseAssets
     doubles['app.business.alerts'].alerts_create = Mock()
+    doubles['app.datamgmt.alerts.alerts_db'].cache_similar_alert = Mock()
     doubles['app.iris_engine.mail.secrets'].encrypt_secret = lambda value: 'encrypted:' + value
     doubles['app.iris_engine.mail.secrets'].decrypt_secret = lambda value: value.removeprefix('encrypted:') if value else None
     celery = types.SimpleNamespace(task=lambda **_kwargs: lambda f: f,
@@ -112,7 +132,8 @@ def harness(*, json_deserializer=None):
             config = business.configuration(row)
             yield types.SimpleNamespace(db=db, business=business, models=models, tasks=tasks,
                 store=business.IrisStore(1, config), config=config, Module=Module, Alert=Alert,
-                alerts=doubles['app.business.alerts'], extraction=extraction)
+                alerts=doubles['app.business.alerts'], extraction=extraction,
+                cache_similar_alert=doubles['app.datamgmt.alerts.alerts_db'].cache_similar_alert)
         finally:
             session.close()
             engine.dispose()
@@ -138,13 +159,47 @@ class StorageTests(unittest.TestCase):
             self.assertEqual(list(alert.modification_history.values()), [
                 {'user': 'system', 'user_id': None, 'action': 'Alert created'}])
 
+    def test_import_and_refresh_attach_siem_assets_and_keep_analyst_edits(self):
+        with harness() as h:
+            def create(alert, *, iocs, assets):
+                alert.assets = assets
+                h.db.session.add(alert)
+                h.db.session.commit()
+
+            h.alerts.alerts_create = create
+            incident_id = 'asset-test'
+            first = {'assigned_src_host': 'PC-01', 'assigned_src_ip': '10.0.0.1',
+                     'dst.ip': '203.0.113.10'}
+            h.store.create(incident_id, {'alert_customer_id': h.config.customer_id,
+                'alert_source': 'MaxPatrol SIEM', 'alert_source_ref': incident_id,
+                'alert_source_content': {'events': [first, first]}})
+            alert = h.store._imported_alert(incident_id)
+            self.assertEqual([(asset.asset_name, asset.asset_ip) for asset in alert.assets],
+                             [('PC-01', '10.0.0.1')])
+            alert.assets[0].asset_name = 'Analyst name'
+            alert.assets[0].asset_description = 'Analyst notes'
+            h.db.session.commit()
+
+            later = {'assigned_src_host': 'pc-01', 'assigned_src_ip': '10.0.0.1',
+                     'assigned_dst_ip': '2001:0db8::2', 'event_src.asset': str(uuid4()),
+                     'event_src.fqdn': 'sensor.example.test.', 'event_src.ip': '10.0.0.3'}
+            for _ in range(2):
+                self.assertTrue(h.store.refresh_events(incident_id, {'events': [later]}))
+            alert = h.store._imported_alert(incident_id)
+            self.assertEqual(sorted((asset.asset_name, asset.asset_ip) for asset in alert.assets),
+                             [('2001:db8::2', '2001:db8::2'), ('Analyst name', '10.0.0.1'),
+                              ('sensor.example.test', '10.0.0.3')])
+            self.assertEqual(next(asset.asset_description for asset in alert.assets
+                                  if asset.asset_name == 'Analyst name'), 'Analyst notes')
+
     def test_refresh_policy_expires_old_imports_and_throttles_incomplete_graphs(self):
         with harness() as h:
             now = datetime.now(timezone.utc)
             for name, age, collected_min, expected in (
                     ('old', 25, 120, False),
-                    ('cooldown', 2, 10, False),
-                    ('retry', 2, 61, True)):
+                    ('cooldown', 0.1, 1, False),
+                    ('retry', 0.1, 3, True),
+                    ('backlog', 2, 61, True)):
                 alert_uuid = uuid4()
                 h.db.session.add(h.models.MaxPatrolReceipt(source_key=h.config.source_key,
                     incident_id=name, alert_uuid=alert_uuid, imported_at=now - timedelta(hours=age)))
@@ -154,7 +209,7 @@ class StorageTests(unittest.TestCase):
                             'collected_at': (now - timedelta(minutes=collected_min)).isoformat()}}))
                 h.db.session.commit()
                 self.assertEqual(h.store.needs_event_refresh(name), expected)
-            self.assertEqual(h.store.refresh_candidates(), ['retry'])
+            self.assertEqual(h.store.refresh_candidates(), ['backlog', 'retry'])
 
     def test_refresh_metadata_and_incident_queries_do_not_deserialize_event_payloads(self):
         def metadata_only(raw):
@@ -296,11 +351,16 @@ class StorageTests(unittest.TestCase):
             h.db.session.expire_all()
             self.assertEqual([ioc.ioc_value for ioc in row.iocs], ['new.example.org'])
             self.assertIn('dst.fqdn', row.iocs[0].ioc_description)
+            h.cache_similar_alert.assert_called_once()
+            customer, assets, iocs, alert_id, _ = h.cache_similar_alert.call_args.args
+            self.assertEqual((customer, assets, [ioc.ioc_value for ioc in iocs], alert_id),
+                             (1, [], ['new.example.org'], row.alert_id))
             previous = row.alert_source_content
             row.alert_source_content = {'events': [{'src.ip': '192.0.2.1'}]}
             h.extraction.extract_alert_iocs(row, previous)
             h.db.session.commit()
             self.assertEqual([ioc.ioc_value for ioc in row.iocs], ['new.example.org'])
+            self.assertEqual(h.cache_similar_alert.call_count, 1)
 
     def test_archived_oversized_incident_is_not_reloaded_into_worker_memory(self):
         with harness() as h:
@@ -420,6 +480,7 @@ class StorageTests(unittest.TestCase):
             h.alerts.alerts_create = create
             uid = '00000006-050d-0642-f000-0000255d3663'
             h.store.create('one', {'alert_title': 'Analyst title', 'alert_customer_id': 1,
+                'alert_description': 'Incident from MaxPatrol SIEM',
                 'alert_source': 'MaxPatrol SIEM', 'alert_source_ref': 'one',
                 'alert_source_content': {'custom': 'preserved', 'incident': {'id': 'one', 'name': 'Saved card'},
                                          'events': [{'uuid': uid, 'body': 'raw'}]}})
@@ -429,12 +490,19 @@ class StorageTests(unittest.TestCase):
             self.assertEqual(h.store.stored_incident('one')['name'], 'Saved card')
             self.assertTrue(h.store.needs_event_refresh('one'))
             self.assertEqual(h.store.refresh_candidates(), ['one'])
-            incoming = {'events': [{'uuid': uid, 'text': 'normalized'}], 'event_tree': [{'uuid': uid}],
+            incoming = {'events': [{'uuid': uid, 'text': 'normalized', 'correlation_type': 'incident'}],
+                        'event_tree': [{'uuid': uid}],
+                        'incident': {'id': 'one', 'description': 'Description from SIEM'},
                         'event_collection': {'version': 2, 'complete': True,
                             'collected_at': timestamp(datetime.now(timezone.utc))}}
             self.assertTrue(h.store.refresh_events('one', incoming))
             row = h.db.session.query(h.Alert).one()
             self.assertEqual(row.alert_title, 'Analyst title')
+            self.assertEqual(row.alert_description, 'normalized')
+            row.alert_description = 'Analyst description'
+            h.db.session.commit()
+            self.assertTrue(h.store.refresh_events('one', incoming))
+            self.assertEqual(row.alert_description, 'Analyst description')
             self.assertEqual(row.alert_source_content['custom'], 'preserved')
             self.assertEqual(row.alert_source_content['events'][0]['body'], 'raw')
             self.assertEqual(row.alert_source_content['events'][0]['text'], 'normalized')
