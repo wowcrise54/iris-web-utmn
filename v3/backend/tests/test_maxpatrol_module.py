@@ -24,12 +24,18 @@ def stub(name, **values):
 class ModuleTests(unittest.TestCase):
     def test_shipped_interface_instantiates_disabled_without_network(self):
         wheel = SOURCE / 'dependencies/iris_interface-1.2.0-py3-none-any.whl'
+        enabled = Mock(return_value=False)
+        register = Mock(return_value=(True, []))
+        deregister = Mock(return_value=(True, []))
         adapters = {
             'app': stub('app'),
+            'app.db': stub('db', db=types.SimpleNamespace(session=Mock())),
+            'app.business.maxpatrol': stub('maxpatrol', incident_closure_enabled=enabled),
+            'app.datamgmt.iris_engine.modules_db': stub('modules', get_module_config_from_id=lambda _: ([], None, None)),
             'app.datamgmt.iris_engine.evidence_storage': stub('evidence', EvidenceStorage=object),
             'app.datamgmt.manage.manage_srv_settings_db': stub('settings', get_server_settings_as_dict=lambda: {}),
             'app.iris_engine.module_handler.module_handler': stub('handler',
-                deregister_from_hook=Mock(), register_hook=Mock(),
+                deregister_from_hook=deregister, register_hook=register,
                 get_mod_config_by_name=lambda _name: types.SimpleNamespace(get_data=lambda: None)),
             'celery': stub('celery', Task=type('Task', (), {'request_stack': []})),
         }
@@ -43,6 +49,11 @@ class ModuleTests(unittest.TestCase):
             self.assertEqual(instance.get_module_type(), 'module_processor')
             self.assertEqual(instance.get_interface_version(), '1.2.0')
             instance.register_hooks(1)
+            register.assert_not_called()
+            deregister.assert_called_once_with(1, 'on_postload_alert_status_update')
+            enabled.return_value = True
+            instance.register_hooks(1)
+            self.assertEqual(register.call_args.args[:2], (1, 'on_postload_alert_status_update'))
             session.assert_not_called()
 
     def test_migration_generates_only_additive_postgresql_tables(self):

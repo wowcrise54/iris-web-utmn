@@ -149,6 +149,16 @@ def timestamp(moment):
     return moment.astimezone(timezone.utc).isoformat(timespec='milliseconds').replace('+00:00', 'Z')
 
 
+CLOSE_INCIDENT_PARAMETER = {
+    'param_name': 'close_incident_on_alert_close',
+    'param_human_name': 'Закрывать инцидент в MP SIEM при закрытии оповещения IRIS',
+    'param_description': 'Токен API должен иметь право закрывать инциденты. Действует на новые закрытия импортированных оповещений.',
+    'default': False,
+    'mandatory': False,
+    'type': 'bool',
+}
+
+
 class Client:
     def __init__(self, config, session=None):
         self.config = config
@@ -180,7 +190,7 @@ class Client:
                  len(rows) if isinstance(rows, list) else '-')
         return data
 
-    def _request(self, method, path, *, body=None, params=None):
+    def _request(self, method, path, *, body=None, params=None, expected_status=None):
         try:
             with warnings.catch_warnings():
                 if not self.config.verify_tls:
@@ -197,10 +207,13 @@ class Client:
                              'Content-Type': 'application/json'},
                     json=body, params=params, timeout=self.config.timeout,
                     verify=self.config.verify_tls, allow_redirects=False)
-            if not 200 <= response.status_code < 300:
+            if (not 200 <= response.status_code < 300
+                    or (expected_status is not None and response.status_code != expected_status)):
                 raise SIEMError(f'MaxPatrol HTTP {response.status_code}', code=f'http_{response.status_code}',
                     diagnostic={'status': response.status_code,
                                 **request_diagnostic(method, path, body, response.text, self.config.token)})
+            if expected_status == 204:
+                return {}, response.status_code
             # Filter each object during decoding, before collecting events or building the tree.
             data = response.json(object_pairs_hook=lambda pairs: {key: value for key, value in pairs if value is not None})
         except requests.exceptions.SSLError:
@@ -219,6 +232,12 @@ class Client:
         if not isinstance(data, dict):
             raise SIEMError('MaxPatrol response must be an object')
         return data, response.status_code
+
+    def close_incident(self, incident_id, alert_id):
+        path = f'/api/incidents/{quote(incident_id, safe="")}/transitions'
+        self._request('PUT', path, expected_status=204, body={
+            'id': 'Closed', 'measures': '', 'message': f'Closed in IRIS (alert #{alert_id})',
+        })
 
     def incidents(self, start, _end):
         offset = 0
