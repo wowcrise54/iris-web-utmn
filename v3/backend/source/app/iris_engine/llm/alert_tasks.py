@@ -19,20 +19,20 @@ def assess(alert):
     settings = get_srv_settings()
     if not settings.chatbot_enabled or not settings.chatbot_auto_alerts:
         return dict(state='cancelled')
-    payload = evidence(alert)
+    payload, coverage, reason = evidence(alert)
     if not payload:
-        return dict(state='unknown')
+        return dict(state='unknown', coverage=coverage, reason=reason)
     policy_id = alert.customer.chatbot_policy_id
     policy = db.session.get(ChatbotPolicy, policy_id) if policy_id else None
     if policy_id and not policy:
         raise ValueError('Missing customer policy')
     cfg = load_config(policy=policy)
     if cfg.daily_token_budget_org and sum_tokens_today() >= cfg.daily_token_budget_org:
-        return dict(state='budget')
+        return dict(state='budget', coverage=coverage)
     payload = redact_text(payload, redact_ips=cfg.redact_ips,
                           redact_emails=cfg.redact_emails, redact_hashes=cfg.redact_hashes)
     db.session.commit()
-    result = dict(state='failed', model=f'{cfg.provider} / {cfg.model}')
+    result = dict(state='failed', coverage=coverage, model=f'{cfg.provider} / {cfg.model}')
     chunks = []
     for event in get_llm_provider(cfg).stream_completion(
             system=SYSTEM, model=cfg.model, tools=[], max_tokens=min(cfg.max_output_tokens or 1024, 1024),

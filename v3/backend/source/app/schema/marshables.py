@@ -2653,7 +2653,7 @@ class AlertSchema(ma.SQLAlchemyAutoSchema):
 
     def _analysis_history(self, alert):
         return [dict(id=r.id, state=r.state, updated=r.updated.isoformat(),
-                     model=r.model, tp=r.tp, reason=r.reason)
+                     model=r.model, coverage=r.coverage, tp=r.tp, reason=r.reason)
                 for r in getattr(alert, 'yuki_runs', ())]
 
     artifacts = fields.Method('_artifacts', dump_only=True)

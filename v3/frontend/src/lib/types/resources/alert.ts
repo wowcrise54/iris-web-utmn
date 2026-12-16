@@ -7,7 +7,7 @@ import type { Ioc } from './ioc';
 import type { AlertArtifact } from '$lib/services/alert-materials.service';
 
 export interface Alert {
-	yuki_runs?: { id: number; state: string; updated: string; model: string | null; tp: number | null; reason: string | null }[];
+	yuki_runs?: { id: number; state: string; updated: string; model: string | null; coverage?: { received: number | null; total: number | null; partial: boolean; truncated: boolean } | null; tp: number | null; reason: string | null }[];
 	alert_id: number;
 	alert_uuid: string;
 	alert_title: string;

@@ -108,6 +108,7 @@ class AlertAnalysis(db.Model):
     state = Column(String(16), nullable=False, server_default='queued')
     updated = Column(DateTime(timezone=True), nullable=False, server_default=text('now()'))
     model = Column(Text)
+    coverage = Column(JSON)
     tp = Column(Integer)
     reason = Column(Text)
     tokens = Column(Integer)

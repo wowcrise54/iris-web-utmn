@@ -32,12 +32,29 @@ def test_scores_and_abstention():
 
 def test_incomplete_and_bounded_events():
     alert = SimpleNamespace(alert_title='a', alert_description='', assets=[], iocs=[])
-    for data in [None, {'events': []}, {'events': [1], 'event_collection': {'complete': False}}]:
+    for data in [None, {'events': []}, {'event_storage': {'archived_only': True}},
+                 {'events': [], 'event_collection': {'errors': ['failure']}}]:
         alert.alert_source_content = data
-        assert score.evidence(alert) is None
+        payload, coverage, reason = score.evidence(alert)
+        assert payload is None and coverage['received'] == 0 and reason
     alert.alert_source_content = {'events': ['x' * 30000]}
-    result = score.evidence(alert)
-    assert 'truncated=True' in result and len(result) < 20100
+    result, coverage, _ = score.evidence(alert)
+    assert coverage['truncated'] and len(result) < 20200
+
+
+@pytest.mark.parametrize('collection,total,partial', [
+    ({'complete': False, 'missing_uuids': ['a', 'b', 'A'], 'event_count': 1}, 3, True),
+    ({'complete': False}, None, True),
+    ({'complete': True}, 1, False),
+    ({'errors': ['failure'], 'missing_uuids': ['a']}, None, True),
+    ({'total_count': 50}, 50, True),
+])
+def test_collection_counts(collection, total, partial):
+    alert = SimpleNamespace(alert_title='a', alert_description='', assets=[], iocs=[],
+                            alert_source_content={'events': ['example'], 'event_collection': collection})
+    payload, coverage, reason = score.evidence(alert)
+    assert 'example' in payload and reason is None
+    assert coverage == dict(received=1, total=total, partial=partial, truncated=False)
 
 
 def test_worker_uses_customer_policy_redaction_and_no_tools():
@@ -62,8 +79,10 @@ def test_worker_uses_customer_policy_redaction_and_no_tools():
     exec(compile(tree, 'alert_tasks', 'exec'), scope)
     alert = SimpleNamespace(alert_title='a', alert_description='', assets=[], iocs=[],
                             customer=SimpleNamespace(chatbot_policy_id=7),
-                            alert_source_content={'events': ['10.0.0.1']})
+                            alert_source_content={'events': ['10.0.0.1'],
+                                'event_collection': {'complete': False, 'missing_uuids': ['b']}})
     result = scope['assess'](alert)
+    assert result.pop('coverage') == dict(received=1, total=2, partial=True, truncated=False)
     assert result == dict(state='done', model='fake / test', tp=93, tokens=23, reason='event 0')
     scope['load_config'].assert_called_once_with(policy=scope['db'].session.get.return_value)
     args = provider.stream_completion.call_args.kwargs
@@ -74,4 +93,14 @@ def test_worker_uses_customer_policy_redaction_and_no_tools():
     settings.chatbot_auto_alerts = False
     assert scope['assess'](alert)['state'] == 'cancelled'
     provider.stream_completion.assert_called_once()
-
+    settings.chatbot_auto_alerts = True
+    cfg.daily_token_budget_org = 100
+    provider.stream_completion.return_value = iter([
+        base.TextDelta('{"tp":null,"reason":"Missing process name in event 0"}'),
+        base.MessageEnd('end_turn')])
+    result = scope['assess'](alert)
+    assert result['state'] == 'unknown' and result['reason'] == 'Missing process name in event 0'
+    alert.alert_source_content = {'events': [], 'event_collection': {'missing_uuids': ['b']}}
+    result = scope['assess'](alert)
+    assert result['state'] == 'unknown' and result['reason'] and result['coverage']['total'] == 1
+    assert provider.stream_completion.call_count == 2
