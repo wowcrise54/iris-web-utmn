@@ -96,6 +96,7 @@
 	// Only the chatbot fields participate in dirty-tracking here —
 	// the other server-settings sections live on their own page.
 	const CHATBOT_KEYS: Array<keyof ServerSettings> = [
+		'chatbot_auto_alerts',
 		'chatbot_enabled',
 		'chatbot_provider',
 		'chatbot_api_key',
@@ -641,6 +642,15 @@
 						</div>
 					</header>
 					<div class="grid grid-cols-1 gap-3 p-4 text-xs sm:grid-cols-2">
+						<label class="flex items-start gap-2 sm:col-span-2">
+							<Switch checked={!!srvForm.chatbot_auto_alerts}
+								onCheckedChange={(v: boolean) => (srvForm.chatbot_auto_alerts = v)}
+								disabled={srvSaving} />
+							<div>
+								<div class="font-medium">{$irisLocale === 'ru' ? 'Автоанализ новых оповещений в Yuki' : 'Automatically assess new alerts in Yuki'}</div>
+								<p class="text-2xs text-muted-foreground">{$irisLocale === 'ru' ? 'При включённом Yuki данные новых оповещений всех клиентов, включая события, активы и IOC, отправляются провайдеру по политике клиента. Оценка TP/FP сохраняется в карточке. Расходуются токены.' : 'When Yuki is enabled, new alerts for all customers including events, assets and IOCs are sent to the configured provider under customer policy. TP/FP estimates are saved on the card. Uses tokens.'}</p>
+							</div>
+						</label>
 						<label class="flex items-start gap-2 sm:col-span-2">
 							<Switch
 								checked={!!srvForm.chatbot_enabled}

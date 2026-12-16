@@ -1,4 +1,5 @@
 <script lang="ts">
+	import YukiAssessment from "../YukiAssessment.svelte";
 	import { translate as irisT, useLocale } from '$lib/i18n/context';
 	const irisLocale = useLocale();
 
@@ -1165,6 +1166,7 @@
 						>
 
 						<span class="row-chips">
+							<YukiAssessment {alert} compact />
 							<!-- Inside a cluster the header already says so; only flag
 							     the alert when it also belongs to other clusters. -->
 							{#if inCluster ? (alert.clusters?.length ?? 0) > 1 : (alert.clusters?.length ?? 0) > 0}
@@ -1465,7 +1467,8 @@
 				</div>
 
 				<div class="detail-title-row copy-row">
-					<h2 class="detail-title">{f.alert_title}</h2>
+					<YukiAssessment alert={f} />
+				<h2 class="detail-title">{f.alert_title}</h2>
 					{@render copyBtn(`title-${f.alert_id}`, 'title', f.alert_title ?? '')}
 				</div>
 

@@ -1,4 +1,5 @@
 <script lang="ts">
+	import YukiAssessment from "../YukiAssessment.svelte";
 	import { logger } from '$lib/observability/logger';
 
 	import { translate as irisT, useLocale } from '$lib/i18n/context';
@@ -257,6 +258,7 @@
 			</div>
 
 			<div class="flex min-w-0 flex-wrap items-center gap-3 sm:gap-6">
+				<YukiAssessment {alert} />
 				{#if runtimeConfig.chatbot.enabled && chat}
 					<Button
 						variant="outline"

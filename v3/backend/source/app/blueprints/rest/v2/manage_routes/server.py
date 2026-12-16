@@ -105,6 +105,7 @@ _CHATBOT_SECRET_FIELDS = ('chatbot_api_key',)
 # reads settings on every call) but the hook is here so future caching
 # work stays wired the same way.
 _CHATBOT_TRACKED_FIELDS = (
+    'chatbot_auto_alerts',
     'chatbot_enabled',
     'chatbot_provider',
     'chatbot_api_key',

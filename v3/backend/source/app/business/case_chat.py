@@ -418,6 +418,11 @@ def sum_tokens_today(*, user_id: Optional[int] = None) -> int:
     )
     if user_id is not None:
         query = query.filter(CaseChatEgressAudit.user_id == user_id)
+    if user_id is None:
+        from app.models.alerts import AlertAnalysis
+        background = db.session.query(db.func.sum(AlertAnalysis.tokens)).filter(
+            AlertAnalysis.updated >= midnight).scalar()
+        return int(query.scalar() or 0) + int(background or 0)
     return int(query.scalar() or 0)
 
 

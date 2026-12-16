@@ -97,6 +97,22 @@ class Alert(db.Model):
     artifacts = relationship('AlertArtifact', back_populates='alert', cascade='all, delete-orphan')
 
 
+    yuki_runs = relationship('AlertAnalysis', order_by='AlertAnalysis.id.desc()',
+                             passive_deletes='all', lazy='selectin')
+
+
+class AlertAnalysis(db.Model):
+    __tablename__ = 'alert_analysis'
+    id = Column(BigInteger, primary_key=True)
+    alert_id = Column(ForeignKey('alerts.alert_id', ondelete='CASCADE'), nullable=False, index=True)
+    state = Column(String(16), nullable=False, server_default='queued')
+    updated = Column(DateTime(timezone=True), nullable=False, server_default=text('now()'))
+    model = Column(Text)
+    tp = Column(Integer)
+    reason = Column(Text)
+    tokens = Column(Integer)
+
+
 class Severity(db.Model):
     __tablename__ = 'severities'
 

@@ -579,6 +579,7 @@ class ServerSettings(db.Model):
     # treatment as `mail_smtp_password` and `error_reporting_backend_dsn`.
     # See app/blueprints/rest/v2/case_chat/loop.py for the tool-use loop
     # and app/iris_engine/llm/ for the provider adapters.
+    chatbot_auto_alerts = Column(Boolean, nullable=False, default=False, server_default=text("false"))
     chatbot_enabled = Column(Boolean, nullable=False, default=False,
                              server_default=text('false'))
     chatbot_provider = Column(String(32), nullable=False, default='',

@@ -1633,6 +1633,7 @@ class ServerSettingsSchema(ma.SQLAlchemyAutoSchema):
     # backend DSN — `chatbot_api_key` is load-only so a GET never emits
     # even the ciphertext, and a `chatbot_api_key_set` companion boolean
     # is attached in the read path (see manage_routes/server.py).
+    chatbot_auto_alerts = fields.Boolean(required=False)
     chatbot_enabled: Optional[bool] = fields.Boolean(required=False)
     chatbot_provider: Optional[str] = fields.String(
         required=False, allow_none=True)
@@ -2648,6 +2649,13 @@ class AlertSchema(ma.SQLAlchemyAutoSchema):
     owner = ma.Nested(UserSchema, only=['id', 'user_name', 'user_login', 'user_email'])
     iocs = ma.Nested(IocSchema, many=True)
     assets = ma.Nested(CaseAssetsSchema, many=True, exclude=['alerts'])
+    yuki_runs = fields.Method('_analysis_history', dump_only=True)
+
+    def _analysis_history(self, alert):
+        return [dict(id=r.id, state=r.state, updated=r.updated.isoformat(),
+                     model=r.model, tp=r.tp, reason=r.reason)
+                for r in getattr(alert, 'yuki_runs', ())]
+
     artifacts = fields.Method('_artifacts', dump_only=True)
     resolution_status = ma.Nested(AlertResolutionSchema)
     cases = fields.Pluck(AlertCaseSchema, 'case_id', many=True, required=False)
