@@ -1467,8 +1467,7 @@
 				</div>
 
 				<div class="detail-title-row copy-row">
-					<YukiAssessment alert={f} />
-				<h2 class="detail-title">{f.alert_title}</h2>
+					<h2 class="detail-title">{f.alert_title}</h2>
 					{@render copyBtn(`title-${f.alert_id}`, 'title', f.alert_title ?? '')}
 				</div>
 
@@ -1557,6 +1556,7 @@
 				<div class="detail-body">
 					<div class="detail-main">
 						{#if activeTab === 'overview'}
+							<YukiAssessment alert={f} />
 							{#if f.alert_description}
 								<section class="section">
 									<div class="section-head copy-row">

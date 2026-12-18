@@ -258,7 +258,6 @@
 			</div>
 
 			<div class="flex min-w-0 flex-wrap items-center gap-3 sm:gap-6">
-				<YukiAssessment {alert} />
 				{#if runtimeConfig.chatbot.enabled && chat}
 					<Button
 						variant="outline"
@@ -459,6 +458,9 @@
 				</div>
 			</div>
 		</Card.Header>
+		{#if !isSpent || isFocused}
+			<YukiAssessment {alert} />
+		{/if}
 
 		<!-- No padding while a finished card is collapsed: its description is
 		     hidden, and the empty band would split header from footer. -->

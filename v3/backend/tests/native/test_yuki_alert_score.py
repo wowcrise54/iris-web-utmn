@@ -86,6 +86,7 @@ def test_worker_uses_customer_policy_redaction_and_no_tools():
     assert result == dict(state='done', model='fake / test', tp=93, tokens=23, reason='event 0')
     scope['load_config'].assert_called_once_with(policy=scope['db'].session.get.return_value)
     args = provider.stream_completion.call_args.kwargs
+    assert args['max_tokens'] is None
     assert args['tools'] == [] and '10.0.0.1' not in str(args['messages'])
     cfg.daily_token_budget_org = 10
     scope['sum_tokens_today'] = lambda: 10

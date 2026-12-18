@@ -35,7 +35,7 @@ def assess(alert):
     result = dict(state='failed', coverage=coverage, model=f'{cfg.provider} / {cfg.model}')
     chunks = []
     for event in get_llm_provider(cfg).stream_completion(
-            system=SYSTEM, model=cfg.model, tools=[], max_tokens=min(cfg.max_output_tokens or 1024, 1024),
+            system=SYSTEM, model=cfg.model, tools=[], max_tokens=None,
             messages=[ChatMessage(role='user', content=[dict(type='text', text=payload)])]):
         if isinstance(event, Error):
             break
