@@ -21,7 +21,6 @@ from datetime import datetime
 import uuid
 from sqlalchemy.dialects.postgresql import JSON
 from sqlalchemy import BigInteger
-from sqlalchemy import Boolean
 from sqlalchemy import String
 from sqlalchemy import Column
 from sqlalchemy import DateTime
@@ -80,8 +79,9 @@ class Alert(db.Model):
     # modification_history keys.
     date_update = Column(DateTime, nullable=True)
     resolved_at = Column(DateTime, nullable=True)
-    response_tracked = Column(Boolean, nullable=False, server_default=text('true'))
-    first_response_at = Column(DateTime, nullable=True)
+    # Independent of the resolution verdict. Set once by the status trigger
+    # or explicitly when a batch is escalated into a newly created case.
+    closed_or_escalated_at = Column(DateTime, nullable=True)
 
     owner = relationship('User', foreign_keys=[alert_owner_id])
     severity = relationship('Severity')

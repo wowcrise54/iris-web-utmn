@@ -24,7 +24,6 @@ from sqlalchemy import inspect
 from app.business.access_controls import access_controls_user_has_customer_access
 from app.business.managed_assets import managed_assets_observe_alert
 from app.business.managed_assets import managed_assets_observe_case
-from app.business.alert_response import record_alert_edit, record_response
 from app.db import db
 from app import socket_io
 from app.models.alerts import Alert
@@ -441,7 +440,6 @@ def alerts_update(alert: Alert, updated_alert: Alert, activity_data) -> Alert:
     resolution_changed = (
         alert.alert_resolution_status_id != updated_alert.alert_resolution_status_id
     )
-    record_alert_edit(alert, updated_alert)
     if resolution_changed:
         do_resolution_hook = True
     if alert.alert_status_id != updated_alert.alert_status_id:
@@ -632,7 +630,6 @@ def alerts_escalate(alert: Alert, iocs_import_list: Optional[list] = None,
     escalated_id = _resolve_alert_status_id('Escalated')
     if escalated_id is not None:
         alert.alert_status_id = escalated_id
-        record_response(alert)
     db.session.commit()
 
     case = create_case_from_alert(
@@ -680,7 +677,6 @@ def alerts_merge(alert: Alert, target_case_id: int,
     merged_id = _resolve_alert_status_id('Merged')
     if merged_id is not None:
         alert.alert_status_id = merged_id
-        record_response(alert)
     db.session.commit()
 
     merge_alert_in_case(
@@ -745,7 +741,6 @@ def alerts_batch_merge(alert_ids: list, target_case_id: int,
 
         if merged_id is not None:
             alert.alert_status_id = merged_id
-            record_response(alert)
         db.session.commit()
 
         merge_alert_in_case(
@@ -807,7 +802,6 @@ def alerts_batch_escalate(alert_ids: list,
 
         if merged_id is not None:
             alert.alert_status_id = merged_id
-            record_response(alert)
         db.session.commit()
         alert = call_modules_hook('on_postload_alert_escalate', alert)
         alerts_list.append(alert)

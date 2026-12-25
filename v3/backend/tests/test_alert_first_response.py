@@ -5,7 +5,7 @@ import importlib.util
 import os
 from pathlib import Path
 from types import SimpleNamespace as NS
-from unittest.mock import Mock, patch
+from unittest.mock import patch
 from uuid import uuid4
 
 from alembic.migration import MigrationContext
@@ -23,37 +23,6 @@ def load(path, imports=None):
     return module
 
 
-def test_qualifying_actions():
-    stamp = Mock(return_value=datetime(2026, 1, 1))
-    headers = {}
-    web = NS(g=NS(auth_token_user_id=8), has_request_context=lambda: True, request=NS(headers=headers))
-    actions = load('business/alert_response.py', {
-        'app.web': web, 'app.db': NS(db=NS(session=None)), 'app.auth_login': NS(current_user=None),
-        'app.datamgmt.alerts.first_response': NS(stamp_response=stamp),
-    })
-    before = NS(alert_status_id=1, alert_resolution_status_id=None, alert_note=None,
-                response_tracked=True, first_response_at=None, alert_id=10)
-    after = NS(**vars(before))
-    after.alert_owner_id = 8
-    actions.record_alert_edit(before, after)
-    headers['X-IRIS-AUTH'] = 'test'
-    actions.record_response(after)
-    stamp.assert_not_called()
-    headers.clear()
-    after.alert_note = 'Investigating'
-    actions.record_alert_edit(before, after)
-    actions.record_response(after)
-    stamp.assert_called_once_with(None, 10, 8, None)
-    after = NS(**vars(before))
-    after.alert_status_id = 4
-    actions.record_alert_edit(before, after)
-    stamp.assert_called_with(None, 10, 8, 4)
-    after = NS(**vars(before))
-    after.alert_resolution_status_id = 2
-    actions.record_alert_edit(before, after)
-    stamp.assert_called_with(None, 10, 8, None)
-
-
 @pytest.fixture
 def database():
     url = os.getenv('IRIS_ASSIGNMENT_TEST_URL')
@@ -61,20 +30,22 @@ def database():
         pytest.skip('Requires a disposable PostgreSQL database')
     schema = 'response_' + uuid4().hex
     engine = sa.create_engine(url, connect_args={'options': f'-csearch_path={schema}'})
-    migration = load('alembic/versions/utmn_alert_first_response01.py')
+    previous = load('alembic/versions/utmn_alert_first_response01.py')
+    migration = load('alembic/versions/utmn_alert_completion01.py')
     with engine.begin() as conn:
         for sql in (
             f'CREATE SCHEMA {schema}',
             'CREATE TABLE alerts (alert_id int PRIMARY KEY, alert_creation_time timestamp, '
-            'alert_customer_id int, alert_severity_id int)',
+            'alert_customer_id int, alert_severity_id int, alert_status_id int DEFAULT 1, alert_note text)',
             'INSERT INTO alerts (alert_id) VALUES (1)',
-            'CREATE TABLE "user" (id int, active bool, is_service_account bool)',
-            'INSERT INTO "user" VALUES (1,true,false),(2,true,true),(3,false,false)',
             'CREATE TABLE alert_status (status_id int, status_name text)',
-            "INSERT INTO alert_status VALUES (2,'Assigned'), (4,'In progress')",
+            "INSERT INTO alert_status VALUES (1,'New'), (2,'Assigned'), (4,'In progress'), "
+            "(5,'Pending'), (6,'Closed'), (7,'Merged'), (8,'Escalated')",
         ):
             conn.execute(sa.text(sql))
         with Operations.context(MigrationContext.configure(conn)):
+            previous.upgrade()
+            conn.execute(sa.text("UPDATE alerts SET first_response_at='2025-01-01' WHERE alert_id=1"))
             migration.upgrade()
         conn.execute(sa.text('INSERT INTO alerts (alert_id) VALUES (2),(3)'))
     try:
@@ -83,36 +54,62 @@ def database():
         with engine.begin() as conn:
             with Operations.context(MigrationContext.configure(conn)):
                 migration.downgrade()
+                assert conn.scalar(sa.text('SELECT first_response_at FROM alerts WHERE alert_id=1')) == datetime(2025, 1, 1)
+                previous.downgrade()
             conn.execute(sa.text(f'DROP SCHEMA {schema} CASCADE'))
         engine.dispose()
 
 
-def test_first_response_once(database):
-    stamp = load('datamgmt/alerts/first_response.py').stamp_response
-    with database.begin() as conn:
-        assert stamp(conn, 1, 1) is None  # pre-migration
-        assert stamp(conn, 2, 2) is None  # service
-        assert stamp(conn, 2, 3) is None  # deactivated
-        assert stamp(conn, 2, 1, 2) is None  # assignment
-        assert stamp(conn, 2, 1, 4) is not None
-        conn.rollback()
+def change_status(conn, alert_id, status):
+    return conn.scalar(sa.text("""
+        UPDATE alerts SET alert_status_id = :status WHERE alert_id = :id
+        RETURNING closed_or_escalated_at
+    """), dict(id=alert_id, status=status))
 
-    def respond(_):
+
+def test_only_first_closure_or_escalation(database):
+    with database.begin() as conn:
+        assert conn.scalar(sa.text("UPDATE alerts SET alert_note='triage' WHERE alert_id=1 "
+                                   "RETURNING closed_or_escalated_at")) is None
+        for status in (2, 4, 5, 7):
+            assert change_status(conn, 1, status) is None
+        closed = change_status(conn, 1, 6)
+        assert closed is not None
+        for status in (6, 4, 8, 6):
+            assert change_status(conn, 1, status) == closed
+        escalated = change_status(conn, 2, 8)
+        assert escalated is not None
+        assert change_status(conn, 2, 6) == escalated
+
+
+def test_batch_escalation_and_rollback(database):
+    stamp = load('datamgmt/alerts/completion.py').stamp_batch_escalation
+    with database.begin() as conn:
+        assert change_status(conn, 1, 6) is not None
+        conn.rollback()
+    with database.begin() as conn:
+        assert change_status(conn, 1, 7) is None
+        closed = change_status(conn, 2, 6)
+        stamp(conn, [1, 2, 3])
+        times = conn.scalars(sa.text('SELECT closed_or_escalated_at FROM alerts ORDER BY alert_id')).all()
+        assert times[0] is not None and times[0] == times[2]
+        assert times[1] == closed
+
+
+def test_concurrent_transitions(database):
+    def respond(status):
         with database.begin() as conn:
-            return stamp(conn, 2, 1, 4)
+            return change_status(conn, 2, status)
 
     with ThreadPoolExecutor(max_workers=4) as pool:
-        results = list(pool.map(respond, range(8)))
-    assert results.count(None) == 7
-    with database.begin() as conn:
-        assert stamp(conn, 2, 1) is None
-        assert conn.scalar(sa.text('SELECT first_response_at FROM alerts WHERE alert_id=2')) in results
+        results = list(pool.map(respond, [6, 8] * 4))
+    assert results[0] is not None and len(set(results)) == 1
 
 
 def test_average_and_visibility(database):
     with database.begin() as conn:
         conn.execute(sa.text("""
-            INSERT INTO alerts (alert_id, alert_creation_time, first_response_at, alert_customer_id, alert_severity_id)
+            INSERT INTO alerts (alert_id, alert_creation_time, closed_or_escalated_at, alert_customer_id, alert_severity_id)
             VALUES (4,'2026-01-01 23:59','2026-01-02 00:01',1,1),
                    (5,'2026-01-02 00:00','2026-01-02 00:04',1,2),
                    (6,'2026-01-02 00:00','2026-01-02 01:00',2,1),

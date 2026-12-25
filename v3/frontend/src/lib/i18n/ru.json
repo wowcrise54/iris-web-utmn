@@ -1,6 +1,6 @@
 {
-  "Mean time to first alert response": "Среднее время реагирования на алёрт",
-  "Average time from alert creation to the first analyst status change (in progress, pending, closed, merged or escalated), verdict, note or comment. Only responses in the selected period count. Assignment is excluded.": "Среднее время от создания алёрта до первого действия аналитика — начала работы, перевода в ожидание, закрытия, объединения, эскалации, вердикта, заметки или комментария. Учитываются первые реакции за выбранный период. Назначение исполнителя не учитывается.",
+  "Mean time to close or escalate an alert": "Среднее время реагирования на алёрт",
+  "Average time from alert creation to first closure or escalation. The selected period applies to that first event. Assignment, comments and merging into an existing case do not count.": "От создания алёрта до первого закрытия или эскалации. В расчёт входят алёрты, у которых это событие произошло за выбранный период. Назначение, комментарии и объединение с существующим кейсом не учитываются.",
   "Mean time to detect (seconds)": "Среднее время обнаружения (секунды)",
   "Mean time to resolve (seconds)": "Среднее время до решения (секунды)",
   "Automatic alert assignment": "Автоматическое назначение алёртов",

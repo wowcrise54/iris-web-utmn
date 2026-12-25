@@ -869,6 +869,10 @@ def create_case_from_alerts(alerts: List[Alert], iocs_list: List[str], assets_li
 
     db.session.commit()
 
+    # Unlike a merge, this operation creates a new case for the batch.
+    from app.datamgmt.alerts.completion import stamp_batch_escalation
+    stamp_batch_escalation(db.session, [alert.alert_id for alert in alerts])
+
     # Link the alert to the case
     for alert in alerts:
         alert.cases.append(case)

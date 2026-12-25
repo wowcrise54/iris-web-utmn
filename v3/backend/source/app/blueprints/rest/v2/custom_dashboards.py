@@ -101,13 +101,13 @@ _WIDGET_PRESETS: List[Dict[str, Any]] = [
     },
     {
         'id': 'preset-alert-first-response',
-        'name': 'Mean time to first alert response',
+        'name': 'Mean time to close or escalate an alert',
         'chart_type': 'number',
         'fields': [{'table': 'computed', 'column': 'mean_first_response_seconds',
                     'alias': 'mean_first_response_seconds'}],
         'options': {
             'value_format': 'duration',
-            'help': 'Average time from alert creation to the first analyst status change (in progress, pending, closed, merged or escalated), verdict, note or comment. Only responses in the selected period count. Assignment is excluded.',
+            'help': 'Average time from alert creation to first closure or escalation. The selected period applies to that first event. Assignment, comments and merging into an existing case do not count.',
         },
     },
     {

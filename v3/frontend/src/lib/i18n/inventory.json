@@ -1,6 +1,6 @@
 [
-  "Mean time to first alert response",
-  "Average time from alert creation to the first analyst status change (in progress, pending, closed, merged or escalated), verdict, note or comment. Only responses in the selected period count. Assignment is excluded.",
+  "Mean time to close or escalate an alert",
+  "Average time from alert creation to first closure or escalation. The selected period applies to that first event. Assignment, comments and merging into an existing case do not count.",
   "Mean time to detect (seconds)",
   "Mean time to resolve (seconds)",
   "Automatic alert assignment",
