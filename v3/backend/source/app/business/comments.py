@@ -21,6 +21,7 @@ from datetime import datetime
 from app.extensions import Pagination
 
 from app.db import db
+from app.business.alert_response import record_response
 from app.business.alerts import alerts_exists
 from app.business.alerts import alerts_get
 from app.models.errors import ObjectNotFoundError
@@ -166,6 +167,7 @@ def comments_create_for_alert(current_user, permissions, comment: Comments, aler
 
     db.session.add(comment)
 
+    record_response(alert)
     add_obj_history_entry(alert, 'commented')
     db.session.commit()
 

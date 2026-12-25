@@ -18,6 +18,7 @@ from app.business.alert_materials import export_artifacts_to_case, require_artif
 #  Inc., 51 Franklin Street, Fifth Floor, Boston, MA  02110-1301, USA.
 
 from marshmallow.exceptions import ValidationError
+from copy import copy
 from datetime import datetime
 from app.web import Blueprint
 from app.web import request
@@ -62,6 +63,7 @@ from app.blueprints.responses import response_error
 from app.util import add_obj_history_entry
 from app.blueprints.responses import response_success
 from app.models.errors import BusinessProcessingError
+from app.business.alert_response import record_alert_edit, record_response
 from app.business.alerts import alerts_create
 from app.business.alerts import alerts_get_related
 
@@ -82,6 +84,8 @@ _ALERT_UPDATE_READONLY_FIELDS = frozenset({
     'alert_id',
     'alert_customer_id',
     'alert_creation_time',
+    'first_response_at',
+    'response_tracked',
     'iocs',
     'alert_iocs',
     'artifacts',
@@ -388,6 +392,7 @@ def alerts_update_route(alert_id) -> Response:
                     activity_data.append(f"\"{key}\"")
 
         # Deserialize the JSON data into an Alert object
+        pristine_alert = copy(alert)
         previous_content = alert.alert_source_content
         updated_alert = alert_schema.load(data, instance=alert, partial=True)
         if data.get('alert_owner_id') is None and updated_alert.alert_owner_id is None:
@@ -398,6 +403,7 @@ def alerts_update_route(alert_id) -> Response:
 
         # Save the changes
         from app.business.alert_ioc_extraction import extract_alert_iocs
+        record_alert_edit(pristine_alert, updated_alert)
         extract_alert_iocs(updated_alert, previous_content)
         db.session.commit()
 
@@ -642,6 +648,7 @@ def alerts_escalate_route(alert_id) -> Response:
 
         # Escalate the alert to a case
         alert.alert_status_id = AlertStatus.query.filter_by(status_name='Escalated').first().status_id
+        record_response(alert)
         db.session.commit()
 
         # Create a new case from the alert
@@ -725,6 +732,7 @@ def alerts_merge_route(alert_id) -> Response:
 
         # Merge the alert into a case
         alert.alert_status_id = AlertStatus.query.filter_by(status_name='Merged').first().status_id
+        record_response(alert)
         db.session.commit()
 
         # Merge alert in the case
@@ -861,6 +869,7 @@ def alerts_batch_merge_route() -> Response:
                 return response_error('User not entitled to merge alerts for the client', status=403)
 
             alert.alert_status_id = AlertStatus.query.filter_by(status_name='Merged').first().status_id
+            record_response(alert)
             db.session.commit()
 
             # Merge alert in the case
@@ -931,6 +940,7 @@ def alerts_batch_escalate_route() -> Response:
                 return response_error('User not entitled to escalate alerts for the client', status=403)
 
             alert.alert_status_id = AlertStatus.query.filter_by(status_name='Merged').first().status_id
+            record_response(alert)
             db.session.commit()
             alert = call_modules_hook('on_postload_alert_escalate', alert)
 
@@ -1114,6 +1124,7 @@ def case_comment_add(alert_id):
         comment.comment_date = datetime.now()
         comment.comment_update_date = datetime.now()
         db.session.add(comment)
+        record_response(alert)
         db.session.commit()
 
         add_obj_history_entry(alert, 'commented')

@@ -1,4 +1,8 @@
 {
+  "Mean time to first alert response": "Среднее время реагирования на алёрт",
+  "Average time from alert creation to the first analyst status change (in progress, pending, closed, merged or escalated), verdict, note or comment. Only responses in the selected period count. Assignment is excluded.": "Среднее время от создания алёрта до первого действия аналитика — начала работы, перевода в ожидание, закрытия, объединения, эскалации, вердикта, заметки или комментария. Учитываются первые реакции за выбранный период. Назначение исполнителя не учитывается.",
+  "Mean time to detect (seconds)": "Среднее время обнаружения (секунды)",
+  "Mean time to resolve (seconds)": "Среднее время до решения (секунды)",
   "Automatic alert assignment": "Автоматическое назначение алёртов",
   "New unassigned alerts rotate in selection order. Users without customer access are skipped. Clear all selections and save to disable.": "Новые алёрты без исполнителя назначаются по очереди в порядке выбора. Сотрудники без доступа к клиенту пропускаются. Чтобы отключить распределение, снимите все отметки и сохраните настройки.",
   "No active analysts with alert read and write access.": "Нет активных аналитиков с правами на чтение и изменение алёртов.",

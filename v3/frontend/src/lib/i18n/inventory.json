@@ -1,4 +1,8 @@
 [
+  "Mean time to first alert response",
+  "Average time from alert creation to the first analyst status change (in progress, pending, closed, merged or escalated), verdict, note or comment. Only responses in the selected period count. Assignment is excluded.",
+  "Mean time to detect (seconds)",
+  "Mean time to resolve (seconds)",
   "Automatic alert assignment",
   "Clear selection",
   "New unassigned alerts rotate in selection order. Users without customer access are skipped. Clear all selections and save to disable.",

@@ -21,6 +21,7 @@ from datetime import datetime
 import uuid
 from sqlalchemy.dialects.postgresql import JSON
 from sqlalchemy import BigInteger
+from sqlalchemy import Boolean
 from sqlalchemy import String
 from sqlalchemy import Column
 from sqlalchemy import DateTime
@@ -79,6 +80,8 @@ class Alert(db.Model):
     # modification_history keys.
     date_update = Column(DateTime, nullable=True)
     resolved_at = Column(DateTime, nullable=True)
+    response_tracked = Column(Boolean, nullable=False, server_default=text('true'))
+    first_response_at = Column(DateTime, nullable=True)
 
     owner = relationship('User', foreign_keys=[alert_owner_id])
     severity = relationship('Severity')
@@ -95,7 +98,6 @@ class Alert(db.Model):
     assets = relationship('CaseAssets', secondary=alert_assets_association, back_populates='alerts')
     iocs = relationship('Ioc', secondary=alert_iocs_association, back_populates='alerts')
     artifacts = relationship('AlertArtifact', back_populates='alert', cascade='all, delete-orphan')
-
 
     yuki_runs = relationship('AlertAnalysis', order_by='AlertAnalysis.id.desc()',
                              passive_deletes='all', lazy='selectin')

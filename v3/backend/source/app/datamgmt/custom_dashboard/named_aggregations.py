@@ -128,6 +128,17 @@ def _mttd_seconds(timeframe, filters: ComputedFilters) -> Optional[float]:
     return float(value) if value is not None else None
 
 
+def _first_response_seconds(timeframe, filters: ComputedFilters) -> Optional[float]:
+    """Average over first responses in the window, scoped to visible alerts."""
+    delta = func.extract('epoch', Alert.first_response_at - Alert.alert_creation_time)
+    stmt = select(func.avg(delta)).where(Alert.first_response_at.isnot(None), delta >= 0)
+    stmt = _apply_alert_filters(stmt, filters)
+    stmt = _apply_timeframe(stmt, Alert.first_response_at, timeframe)
+    stmt = _apply_access_filter_to_alert_query(stmt)
+    value = db.session.execute(stmt).scalar()
+    return float(value) if value is not None else None
+
+
 def _mttr_seconds(timeframe, filters: ComputedFilters) -> Optional[float]:
     """Mean time to resolve for **alerts**: `resolved_at − alert_creation_time`.
 
@@ -223,6 +234,7 @@ def _alerts_window_count(timeframe, filters: ComputedFilters) -> Optional[float]
 
 _NAMED_AGGREGATIONS: Dict[str, Callable[..., Optional[float]]] = {
     'mttd_seconds': _mttd_seconds,
+    'mean_first_response_seconds': _first_response_seconds,
     'mttr_seconds': _mttr_seconds,
     'false_positive_rate': _false_positive_rate,
     'escalation_rate': _escalation_rate,
@@ -233,6 +245,8 @@ _NAMED_AGGREGATIONS: Dict[str, Callable[..., Optional[float]]] = {
 def list_named_aggregations() -> List[Dict[str, str]]:
     return [
         {'name': 'mttd_seconds', 'label': 'Mean time to detect (seconds)', 'value_format': 'duration'},
+        {'name': 'mean_first_response_seconds', 'label': 'Mean time to first alert response',
+         'value_format': 'duration'},
         {'name': 'mttr_seconds', 'label': 'Mean time to resolve (seconds)', 'value_format': 'duration'},
         {'name': 'false_positive_rate', 'label': 'False positive rate', 'value_format': 'percentage'},
         {'name': 'escalation_rate', 'label': 'Escalation rate', 'value_format': 'percentage'},

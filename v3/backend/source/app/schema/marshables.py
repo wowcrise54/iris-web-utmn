@@ -2677,6 +2677,8 @@ class AlertSchema(ma.SQLAlchemyAutoSchema):
 
     class Meta:
         model = Alert
+        exclude = ('response_tracked',)
+        dump_only = ('first_response_at',)
         include_relationships = True
         include_fk = True
         load_instance = True

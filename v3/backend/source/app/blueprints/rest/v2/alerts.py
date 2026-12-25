@@ -84,6 +84,8 @@ _ALERT_READONLY_UPDATE_FIELDS = frozenset({
     'alert_id',
     'alert_customer_id',
     'alert_creation_time',
+    'first_response_at',
+    'response_tracked',
     'iocs',
     'alert_iocs',
     'artifacts',

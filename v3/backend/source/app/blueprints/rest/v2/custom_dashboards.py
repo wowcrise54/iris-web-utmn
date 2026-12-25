@@ -100,6 +100,17 @@ _WIDGET_PRESETS: List[Dict[str, Any]] = [
         'options': {'value_format': 'duration'},
     },
     {
+        'id': 'preset-alert-first-response',
+        'name': 'Mean time to first alert response',
+        'chart_type': 'number',
+        'fields': [{'table': 'computed', 'column': 'mean_first_response_seconds',
+                    'alias': 'mean_first_response_seconds'}],
+        'options': {
+            'value_format': 'duration',
+            'help': 'Average time from alert creation to the first analyst status change (in progress, pending, closed, merged or escalated), verdict, note or comment. Only responses in the selected period count. Assignment is excluded.',
+        },
+    },
+    {
         'id': 'preset-mttr-kpi',
         'name': 'Mean time to resolve',
         'chart_type': 'number',
@@ -196,6 +207,8 @@ def _render_widget(
         except NamedAggregationError as e:
             raise QueryExecutionError(str(e))
         options = widget.get('options') or {}
+        if computed_name == 'mean_first_response_seconds':
+            options = {'value_format': 'duration', **options}
         payload: Dict[str, Any] = {
             'name': widget.get('name'),
             'chart_type': widget.get('chart_type', 'number'),
