@@ -62,7 +62,6 @@ from app.iris_engine.updater.updater import setup_periodic_update_checks
 from app.iris_engine.utils.tracker import track_activity
 from app.models.authorization import Permissions
 from app.schema.marshables import ServerSettingsSchema
-from dictdiffer import diff
 
 
 # Mail passwords are held as ciphertext in the DB; the schema marks
@@ -364,7 +363,9 @@ class ServerOperations:
         settings_dump.update(_chatbot_flags(settings))
         _apply_demo_mode_overrides(settings_dump)
 
+        from app.business.server_settings import assignment_candidates
         return response_api_success({
+            'alert_assignment_candidates': assignment_candidates(db.session),
             'settings': settings_dump,
             'versions': {
                 'iris_version': app.config.get('IRIS_VERSION'),
@@ -419,9 +420,10 @@ class ServerOperations:
 
         try:
             original_dump = self._schema.dump(settings)
-            differences = list(diff(original_dump, body))
+            # Audit the ordered assignment list as a single setting, including additions/removals.
             changes = [
-                {d[1]: d[2]} for d in differences if d[0] == 'change'
+                {key: (original_dump[key], value)} for key, value in body.items()
+                if key in original_dump and original_dump[key] != value
             ]
             # DSN values must never land in the activity log in clear.
             changes = _redact_secrets_in_changes(changes)

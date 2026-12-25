@@ -1,4 +1,8 @@
 {
+  "Automatic alert assignment": "Автоматическое назначение алёртов",
+  "New unassigned alerts rotate in selection order. Users without customer access are skipped. Clear all selections and save to disable.": "Новые алёрты без исполнителя назначаются по очереди в порядке выбора. Сотрудники без доступа к клиенту пропускаются. Чтобы отключить распределение, снимите все отметки и сохраните настройки.",
+  "No active analysts with alert read and write access.": "Нет активных аналитиков с правами на чтение и изменение алёртов.",
+  "Unavailable. Uncheck to remove from rotation.": "Пользователь недоступен. Снимите отметку, чтобы убрать его из очереди.",
   "File checks from the incident and /sandbox check in the war room. Background analysis, a separate chat result, full report and original logs, optional Yuki analysis.": "Проверка файлов из инцидента и командой /sandbox check в war room. Фоновый анализ, отдельный результат в чате, полный отчёт и исходные логи, анализ Yuki по запросу.",
   "Save the settings below, then check the connection. The check verifies the product version and lists VM images without uploading files.": "Сохраните настройки ниже и проверьте подключение. Проверка определяет версию продукта и показывает образы виртуальных машин без отправки файлов.",
   "Connection verified": "Подключение проверено",

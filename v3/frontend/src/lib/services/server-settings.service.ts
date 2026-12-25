@@ -32,6 +32,7 @@ export interface ServerSettings {
 	password_policy_special_chars: string | null;
 	enforce_mfa: boolean;
 	force_confirmation_before_delete: boolean;
+	alert_assignment_users: number[];
 
 	// ---- Mail — outbound (SMTP) --------------------------------------
 	mail_smtp_enabled: boolean | null;
@@ -137,6 +138,7 @@ export interface ServerVersions {
 }
 
 export interface ServerSettingsResponse {
+	alert_assignment_candidates: Array<{ id: number; login: string; name: string | null }>;
 	settings: ServerSettings;
 	versions: ServerVersions;
 }

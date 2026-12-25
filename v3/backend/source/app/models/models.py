@@ -528,6 +528,8 @@ class ServerSettings(db.Model):
     password_policy_special_chars = Column(Text)
     enforce_mfa = Column(Boolean)
     force_confirmation_before_delete = Column(Boolean)
+    alert_assignment_users = Column(JSON, nullable=False, default=list, server_default='[]')
+    alert_assignment_last_id = Column(BigInteger)
 
     # ---- Mail — outbound (SMTP) --------------------------------------
     # Split into distinct fields (rather than a JSONB blob) so the

@@ -1675,8 +1675,21 @@ class ServerSettingsSchema(ma.SQLAlchemyAutoSchema):
         # `id` is excluded because the row is a singleton — there's
         # only ever id=1 and the API shouldn't expose a way to change
         # it.
-        exclude = ('id',)
+        exclude = ('id', 'alert_assignment_last_id')
         unknown = EXCLUDE
+
+    alert_assignment_users = fields.List(
+        fields.Integer(strict=True, validate=Range(min=1, max=2**63 - 1)), required=False)
+
+    @validates_schema
+    def validate_assignment_users(self, data, **kwargs):
+        from app.datamgmt.alerts.alert_assignment import assignment_candidates
+
+        members = data.get('alert_assignment_users')
+        if members and (len(set(members)) != len(members) or
+                        len(assignment_candidates(db.session, members)) != len(members)):
+            raise ValidationError('Select distinct active analysts with alert read and write access.',
+                                  field_name='alert_assignment_users')
 
 
 class ChatbotPolicySchema(ma.SQLAlchemyAutoSchema):

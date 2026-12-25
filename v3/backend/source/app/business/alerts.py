@@ -180,8 +180,12 @@ def alerts_create(alert: Alert, iocs: list[Ioc], assets: list[CaseAssets]) -> Al
     from app.business.alert_ioc_extraction import extract_alert_iocs
     extract_alert_iocs(alert)
 
+    from app.datamgmt.alerts.alert_assignment import assign_new_alert
+    assignee = assign_new_alert(db.session, alert)
     db.session.add(alert)
     add_obj_history_entry(alert, 'Alert created')
+    if assignee is not None:
+        add_obj_history_entry(alert, f'Automatically assigned to user #{assignee}')
     if alert.assets or alert.iocs:
         db.session.flush()
         cache_similar_alert(alert.alert_customer_id, alert.assets, alert.iocs,

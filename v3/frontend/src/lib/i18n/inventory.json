@@ -1,4 +1,9 @@
 [
+  "Automatic alert assignment",
+  "Clear selection",
+  "New unassigned alerts rotate in selection order. Users without customer access are skipped. Clear all selections and save to disable.",
+  "No active analysts with alert read and write access.",
+  "Unavailable. Uncheck to remove from rotation.",
   " and active",
   " match these filters",
   " yet",
