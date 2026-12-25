@@ -22,6 +22,8 @@ from app.datamgmt.custom_dashboard.custom_dashboard_db import (
 from app.datamgmt.custom_dashboard.named_aggregations import (
     ComputedFilters,
     NamedAggregationError,
+    completion_by_owner,
+    completion_owners,
     compute_named_aggregation,
     list_named_aggregations,
 )
@@ -42,6 +44,8 @@ __all__ = [
     'NamedAggregationError',
     'QueryExecutionError',
     'WidgetQueryExecutor',
+    'completion_by_owner',
+    'completion_owners',
     'compute_named_aggregation',
     'create_dashboard_for_user',
     'delete_dashboard_for_user',

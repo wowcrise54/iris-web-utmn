@@ -12,6 +12,7 @@
 	import { ChevronDownIcon, ChevronUpIcon, RefreshCwIcon } from 'lucide-svelte';
 	import { Button } from '$lib/components/ui/button';
 	import { Card, CardContent, CardHeader, CardTitle } from '$lib/components/ui/card';
+	import { RESPONSE_METRIC } from '$lib/services/custom-dashboards.service';
 	import { Chart, WidgetTable } from '$lib/components/ui/chart';
 	import {
 		CustomDashboardsService,
@@ -165,13 +166,20 @@
 					<CardHeader><CardTitle class="text-sm">{widget.name}</CardTitle></CardHeader>
 					<CardContent class="text-xs text-destructive">{widget.error}</CardContent>
 				</Card>
+			{:else if widget.computed === RESPONSE_METRIC && !(widget.rows?.length || widget.labels?.length)}
+				<Card class={sizeClass(widget)}>
+					<CardHeader><CardTitle class="text-sm">{widget.name}</CardTitle></CardHeader>
+					<CardContent class="text-sm text-muted-foreground">
+						{irisT("No closed or escalated alerts with a recorded owner match these filters.", $irisLocale)}
+					</CardContent>
+				</Card>
 			{:else if widget.chart_type === 'table'}
 				<Card class={`border-muted ${sizeClass(widget)}`}>
 					<CardHeader><CardTitle class="text-sm">{widget.name}</CardTitle></CardHeader>
 					<CardContent class="max-h-[280px] overflow-auto">
 						<WidgetTable
-							groupHeaders={widget.group_headers}
-							valueHeaders={widget.value_headers}
+							groupHeaders={widget.computed === RESPONSE_METRIC ? widget.group_headers?.map((h) => irisT(h, $irisLocale)) : widget.group_headers}
+							valueHeaders={widget.computed === RESPONSE_METRIC ? widget.value_headers?.map((h) => irisT(h, $irisLocale)) : widget.value_headers}
 							groupKeys={widget.group_keys}
 							valueKeys={widget.value_keys}
 							rows={widget.rows as never}
@@ -189,7 +197,10 @@
 						<Chart
 							type={(widget.chart_type as 'bar' | 'line' | 'pie' | 'timechart') ?? 'bar'}
 							labels={widget.labels ?? widget.display_labels ?? []}
-							datasets={widget.datasets ?? []}
+							duration={widget.computed === RESPONSE_METRIC}
+							datasets={widget.computed === RESPONSE_METRIC
+								? (widget.datasets ?? []).map((s) => ({ ...s, label: irisT(s.label, $irisLocale) }))
+								: widget.datasets ?? []}
 							height={220}
 							color={widgetColor(widget)}
 							palette={widgetPalette(widget)}

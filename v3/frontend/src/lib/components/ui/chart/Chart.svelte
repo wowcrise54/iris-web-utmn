@@ -7,13 +7,20 @@
 		labels: string[];
 		datasets: Array<{ label: string; data: number[] }>;
 		height?: number;
+		duration?: boolean;
 		color?: string;
 		palette?: string[];
 	}
 
-	let { type: typeProp, labels, datasets, height = 320, color, palette }: ChartProps = $props();
+	let { type: typeProp, labels, datasets, height = 320, duration = false, color, palette }: ChartProps = $props();
 	// Backend's "timechart" is just a line chart with a time x-axis;
 	// echarts only knows 'line', so map here.
+	function clockLabel(seconds: number) {
+		const s = Math.round(seconds);
+		return [Math.floor(s / 3600), Math.floor(s / 60) % 60, s % 60]
+			.map((part) => String(part).padStart(2, '0')).join(':');
+	}
+
 	const type = $derived(typeProp === 'timechart' ? 'line' : typeProp);
 	// Resolved color palette: explicit `palette` wins; otherwise the
 	// single-series `color` becomes a one-element palette; else echarts
@@ -88,7 +95,7 @@
 				};
 		return {
 			...(resolvedPalette ? { color: resolvedPalette } : {}),
-			tooltip: { trigger: 'axis' },
+			tooltip: { trigger: 'axis', valueFormatter: duration ? clockLabel : undefined },
 			legend: showLegend
 				? { type: 'scroll', bottom: 0, textStyle: { fontSize: 11 } }
 				: { show: false },
@@ -98,7 +105,7 @@
 				data: labels,
 				axisLabel: xAxisLabel
 			},
-			yAxis: { type: 'value' },
+			yAxis: { type: 'value', axisLabel: duration ? { formatter: clockLabel } : undefined },
 			series: datasets.map((d) => ({
 				name: d.label,
 				type,

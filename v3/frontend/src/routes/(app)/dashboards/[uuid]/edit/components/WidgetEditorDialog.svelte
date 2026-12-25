@@ -30,6 +30,8 @@
 		DashboardWidgetField,
 		DashboardFilter
 	} from '$lib/services/custom-dashboards.service';
+	import CompletionOwnerSelect from '../../CompletionOwnerSelect.svelte';
+	import { RESPONSE_METRIC } from '$lib/services/custom-dashboards.service';
 	import FieldRow from './FieldRow.svelte';
 	import FilterRow from './FilterRow.svelte';
 	import VisualizationOptions from './VisualizationOptions.svelte';
@@ -72,12 +74,25 @@
 		}
 	});
 
+	const isResponse = $derived(draft.fields.some((f) => f.table === 'computed' && f.column === RESPONSE_METRIC));
+	const ownerId = $derived(typeof draft.options?.completion_owner_id === 'number'
+		? draft.options.completion_owner_id : undefined);
+
+	function selectOwner(id: number | undefined) {
+		const options = { ...draft.options };
+		if (id === undefined) delete options.completion_owner_id;
+		else options.completion_owner_id = id;
+		draft.options = options;
+	}
+
 	function addField() {
 		draft.fields = [...draft.fields, { table: '', column: '', aggregation: null, alias: null }];
 	}
 
 	function setField(idx: number, next: DashboardWidgetField) {
 		draft.fields = draft.fields.map((f, i) => (i === idx ? next : f));
+		if (next.table === 'computed' && next.column === RESPONSE_METRIC &&
+			!['number', 'table', 'bar'].includes(draft.chart_type)) draft.chart_type = 'number';
 	}
 
 	function removeField(idx: number) {
@@ -105,6 +120,11 @@
 	// Order matches the visible field order so the picker reflects what
 	// the user actually built above.
 	const sortableKeys = $derived.by(() => {
+		if (isResponse) return [
+			{ key: 'completion_owner_id', label: irisT("Owner at completion", $irisLocale) },
+			{ key: 'count', label: irisT("Handled alerts", $irisLocale) },
+			{ key: RESPONSE_METRIC, label: irisT("Average response time", $irisLocale) }
+		];
 		const seen = new Set<string>();
 		const out: { key: string; label: string }[] = [];
 		for (const f of draft.fields ?? []) {
@@ -172,6 +192,7 @@
 			.split(',')
 			.map((s) => s.trim())
 			.filter((s) => s.length > 0);
+		if (!isResponse && ownerId !== undefined) selectOwner(undefined);
 		onSave({ ...draft, group_by: parsedGroupBy.length ? parsedGroupBy : undefined });
 		onOpenChange(false);
 	}
@@ -211,7 +232,7 @@
 					>
 						<SelectTrigger>{draft.chart_type}</SelectTrigger>
 						<SelectContent>
-							{#each schema?.chart_types ?? ['number', 'pie', 'bar', 'line', 'percentage', 'table', 'timechart'] as t (t)}
+							{#each isResponse ? ['number', 'table', 'bar'] : schema?.chart_types ?? ['number', 'pie', 'bar', 'line', 'percentage', 'table', 'timechart'] as t (t)}
 								<SelectItem value={t}>{t}</SelectItem>
 							{/each}
 						</SelectContent>
@@ -253,6 +274,11 @@
 						{/each}
 					</section>
 
+					{#if isResponse}
+						<p class="text-sm text-muted-foreground">
+							{irisT("Choose table or bar to compare owners, or number for a single average. Select an employee under Filters.", $irisLocale)}
+						</p>
+					{:else}
 					<section class="flex flex-col gap-2">
 						<Label for="widget-group-by">{irisT("Group by (comma-separated table.column)", $irisLocale)}</Label>
 						<Input
@@ -271,9 +297,16 @@
 							</div>
 						{/if}
 					</section>
+					{/if}
 				{/if}
 
 				{#if activeTab === 'filters'}
+					{#if isResponse}
+						<CompletionOwnerSelect owners={schema?.completion_owners ?? []} value={ownerId} onChange={selectOwner} />
+						<p class="text-xs text-muted-foreground">
+							{irisT("This selection is saved with the widget. A different dashboard owner filter will show no matching data.", $irisLocale)}
+						</p>
+					{:else}
 					<section class="flex flex-col gap-2">
 						<div class="flex items-center justify-between">
 							<Label>{irisT("Filters", $irisLocale)}</Label>
@@ -295,6 +328,7 @@
 							/>
 						{/each}
 					</section>
+					{/if}
 				{/if}
 
 				{#if activeTab === 'visualization'}

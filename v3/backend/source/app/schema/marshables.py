@@ -2677,7 +2677,7 @@ class AlertSchema(ma.SQLAlchemyAutoSchema):
 
     class Meta:
         model = Alert
-        dump_only = ('closed_or_escalated_at',)
+        dump_only = ('closed_or_escalated_at', 'completion_owner_id')
         include_relationships = True
         include_fk = True
         load_instance = True

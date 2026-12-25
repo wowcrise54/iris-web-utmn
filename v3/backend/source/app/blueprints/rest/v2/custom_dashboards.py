@@ -16,6 +16,7 @@
 #  along with this program; if not, write to the Free Software Foundation,
 #  Inc., 51 Franklin Street, Fifth Floor, Boston, MA  02110-1301, USA.
 
+from dataclasses import replace
 from datetime import datetime
 from typing import Any, Dict, List, Optional, Tuple
 
@@ -40,6 +41,8 @@ from app.business.custom_dashboards import (
     NamedAggregationError,
     QueryExecutionError,
     WidgetQueryExecutor,
+    completion_by_owner,
+    completion_owners,
     compute_named_aggregation,
     create_dashboard_for_user,
     delete_dashboard_for_user,
@@ -59,6 +62,22 @@ custom_dashboards_blueprint = Blueprint(
     __name__,
     url_prefix='/custom-dashboards',
 )
+
+
+_RESPONSE_METRIC = 'mean_first_response_seconds'
+
+
+def _owner_preset(kind, name):
+    return {
+        'id': f'preset-response-by-owner-{kind}',
+        'name': name,
+        'chart_type': kind,
+        'fields': [{'table': 'computed', 'column': _RESPONSE_METRIC, 'alias': _RESPONSE_METRIC}],
+        'options': {
+            'value_format': 'duration',
+            'help': 'Grouped by the owner at first closure or escalation. Alerts without a recorded owner are excluded. Times are shown as hours, minutes and seconds.',
+        },
+    }
 
 
 _WIDGET_PRESETS: List[Dict[str, Any]] = [
@@ -110,6 +129,8 @@ _WIDGET_PRESETS: List[Dict[str, Any]] = [
             'help': 'Average time from alert creation to first closure or escalation. The selected period applies to that first event. Assignment, comments and merging into an existing case do not count.',
         },
     },
+    _owner_preset('table', 'Alert response time by owner · Table'),
+    _owner_preset('bar', 'Alert response time by owner · Bar chart'),
     {
         'id': 'preset-mttr-kpi',
         'name': 'Mean time to resolve',
@@ -137,9 +158,18 @@ def _extract_timeframe(payload: Dict[str, Any]) -> Tuple[Optional[datetime], Opt
     )
 
 
+def _owner_id(value):
+    if value is not None and (type(value) is not int or not 0 < value < 2**63):
+        raise QueryExecutionError('Invalid completion owner ID')
+    return value
+
+
 def _extract_filters(payload: Dict[str, Any]) -> ComputedFilters:
     filters = payload.get('filters') or {}
+    if not isinstance(filters, dict):
+        raise QueryExecutionError('Invalid dashboard filters')
     return ComputedFilters(
+        completion_owner_id=_owner_id(filters.get('completion_owner_id')),
         customer_id=filters.get('customer_id') if isinstance(filters.get('customer_id'), int) else None,
         severity_id=filters.get('severity_id') if isinstance(filters.get('severity_id'), int) else None,
         case_status_id=filters.get('case_status_id') if isinstance(filters.get('case_status_id'), int) else None,
@@ -195,6 +225,35 @@ def _format_computed_value(value: Optional[float], options: Dict[str, Any]) -> O
     return None
 
 
+def _duration_clock(seconds):
+    hours, remainder = divmod(round(seconds), 3600)
+    minutes, seconds = divmod(remainder, 60)
+    return f'{hours:02d}:{minutes:02d}:{seconds:02d}'
+
+
+def _owner_breakdown(widget, rows):
+    payload = dict(name=widget.get('name'), chart_type=widget['chart_type'], computed=_RESPONSE_METRIC,
+                   options=widget.get('options') or {}, layout=widget.get('layout') or {})
+    if widget['chart_type'] == 'bar':
+        payload['labels'] = [r['label'] for r in rows]
+        payload['datasets'] = [{'label': 'Average response time', 'data': [r['seconds'] for r in rows]}]
+        return payload
+
+    def cell(key, value, display):
+        return dict(key=key, value=value, formatted_value=display, percentage=None, formatted_percentage='')
+
+    payload.update(
+        group_headers=['Owner at completion'], group_keys=['completion_owner_id'],
+        value_headers=['Handled alerts', 'Average response time (HH:MM:SS)'],
+        value_keys=['count', _RESPONSE_METRIC],
+        rows=[dict(group_values=[r['id']], formatted_group_values=[r['label']],
+                   value_cells=[cell('count', r['count'], str(r['count'])),
+                                cell(_RESPONSE_METRIC, r['seconds'], _duration_clock(r['seconds']))])
+              for r in rows],
+    )
+    return payload
+
+
 def _render_widget(
     widget: Dict[str, Any],
     timeframe: Tuple[Optional[datetime], Optional[datetime]],
@@ -202,13 +261,20 @@ def _render_widget(
 ) -> Dict[str, Any]:
     computed_name = _widget_references_computed(widget)
     if computed_name:
+        options = widget.get('options') or {}
+        if computed_name == _RESPONSE_METRIC:
+            pinned = _owner_id(options.get('completion_owner_id'))
+            if pinned is not None:
+                # A dashboard filter narrows a saved widget, never retargets it.
+                matches = filters.completion_owner_id in (None, pinned)
+                filters = replace(filters, completion_owner_id=pinned if matches else -1)
+            if widget.get('chart_type') in ('table', 'bar'):
+                return _owner_breakdown(widget, completion_by_owner(timeframe, filters))
+            options = {'value_format': 'duration', **options}
         try:
             value = compute_named_aggregation(computed_name, timeframe, filters)
         except NamedAggregationError as e:
             raise QueryExecutionError(str(e))
-        options = widget.get('options') or {}
-        if computed_name == 'mean_first_response_seconds':
-            options = {'value_format': 'duration', **options}
         payload: Dict[str, Any] = {
             'name': widget.get('name'),
             'chart_type': widget.get('chart_type', 'number'),
@@ -250,6 +316,7 @@ def get_editor_schema():
             for name, table in WidgetQueryExecutor._TABLES.items()
         },
         'named_aggregations': list_named_aggregations(),
+        'completion_owners': completion_owners(),
         'aggregations': ['count', 'sum', 'avg', 'min', 'max', 'ratio'],
         'operators': ['eq', 'neq', 'gt', 'gte', 'lt', 'lte', 'in', 'nin', 'between', 'contains'],
         'chart_types': ['line', 'bar', 'pie', 'number', 'percentage', 'table', 'timechart'],
@@ -355,7 +422,10 @@ def render_dashboard(dashboard_uuid: str):
         return response_api_error('Invalid dashboard definition.', data=e.messages)
 
     timeframe = _extract_timeframe(payload)
-    filters = _extract_filters(payload)
+    try:
+        filters = _extract_filters(payload)
+    except QueryExecutionError as exc:
+        return response_api_error(str(exc))
 
     def _render_one(widget: Dict[str, Any]) -> Dict[str, Any]:
         try:
@@ -388,7 +458,7 @@ def render_dashboard(dashboard_uuid: str):
         for widget in definition.get('widgets') or []:
             rendered_widgets.append(_render_one(widget))
 
-    return response_api_success(data={
-        'widgets': rendered_widgets,
-        'sections': rendered_sections,
-    })
+    result = {'widgets': rendered_widgets, 'sections': rendered_sections}
+    if any(w.get('computed') == _RESPONSE_METRIC for w in rendered_widgets):
+        result['completion_owners'] = completion_owners()
+    return response_api_success(data=result)

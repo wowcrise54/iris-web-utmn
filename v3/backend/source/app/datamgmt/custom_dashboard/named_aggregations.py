@@ -41,7 +41,7 @@ from app.datamgmt.manage.manage_access_control_db import get_user_clients_id
 from app.iris_engine.access_control.utils import ac_get_effective_permissions_of_user
 from app.iris_engine.access_control.utils import ac_get_fast_user_cases_access
 from app.models.alerts import Alert, AlertCaseAssociation, AlertResolutionStatus, AlertStatus
-from app.models.authorization import Permissions, ac_flag_match_mask
+from app.models.authorization import Permissions, User, ac_flag_match_mask
 
 
 def _current_user_is_server_admin() -> bool:
@@ -61,6 +61,7 @@ class ComputedFilters:
     severity_id: Optional[int] = None
     case_status_id: Optional[int] = None
     window: Optional[str] = None
+    completion_owner_id: Optional[int] = None
 
 
 def _apply_access_filter_to_alert_query(stmt):
@@ -128,14 +129,49 @@ def _mttd_seconds(timeframe, filters: ComputedFilters) -> Optional[float]:
     return float(value) if value is not None else None
 
 
-def _completion_seconds(timeframe, filters: ComputedFilters) -> Optional[float]:
-    """Average time to the first closure or escalation in the selected window."""
+def _completion_query(timeframe, filters, *, by_owner=False):
     delta = func.extract('epoch', Alert.closed_or_escalated_at - Alert.alert_creation_time)
-    stmt = select(func.avg(delta)).where(Alert.closed_or_escalated_at.isnot(None), delta >= 0)
+    owner = Alert.completion_owner_id
+    stmt = select(func.avg(delta).label('seconds')).where(Alert.closed_or_escalated_at.isnot(None), delta >= 0)
+    if by_owner:
+        stmt = (stmt.add_columns(owner.label('owner_id'), func.count().label('count'))
+                .where(owner.isnot(None)).group_by(owner))
+    if filters.completion_owner_id is not None:
+        stmt = stmt.where(owner == filters.completion_owner_id)
     stmt = _apply_alert_filters(stmt, filters)
     stmt = _apply_timeframe(stmt, Alert.closed_or_escalated_at, timeframe)
-    stmt = _apply_access_filter_to_alert_query(stmt)
-    value = db.session.execute(stmt).scalar()
+    return _apply_access_filter_to_alert_query(stmt)
+
+
+def _owner_label(row):
+    if row.user:
+        return f'{row.name} (@{row.user})' if row.name and row.name != row.user else f'@{row.user}'
+    return f'#{row.owner_id}'
+
+
+def completion_owners():
+    """Only offer users with a captured assignment on a visible alert."""
+    owner = Alert.completion_owner_id
+    ids = _apply_access_filter_to_alert_query(
+        select(owner.label('owner_id')).where(owner.isnot(None)).distinct()
+    ).subquery()
+    stmt = (select(ids.c.owner_id, User.name, User.user)
+            .outerjoin(User, User.id == ids.c.owner_id).order_by(User.name, User.user, ids.c.owner_id))
+    return [dict(id=row.owner_id, label=_owner_label(row)) for row in db.session.execute(stmt)]
+
+
+def completion_by_owner(timeframe, filters):
+    grouped = _completion_query(timeframe, filters, by_owner=True).subquery()
+    stmt = (select(grouped, User.name, User.user)
+            .outerjoin(User, User.id == grouped.c.owner_id)
+            .order_by(grouped.c.seconds.desc(), grouped.c.owner_id))
+    return [dict(id=row.owner_id, label=_owner_label(row), count=row.count, seconds=float(row.seconds))
+            for row in db.session.execute(stmt)]
+
+
+def _completion_seconds(timeframe, filters: ComputedFilters) -> Optional[float]:
+    """Average time to the first closure or escalation in the selected window."""
+    value = db.session.execute(_completion_query(timeframe, filters)).scalar()
     return float(value) if value is not None else None
 
 

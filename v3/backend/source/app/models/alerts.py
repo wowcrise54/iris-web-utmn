@@ -82,6 +82,7 @@ class Alert(db.Model):
     # Independent of the resolution verdict. Set once by the status trigger
     # or explicitly when a batch is escalated into a newly created case.
     closed_or_escalated_at = Column(DateTime, nullable=True)
+    completion_owner_id = Column(BigInteger, nullable=True)
 
     owner = relationship('User', foreign_keys=[alert_owner_id])
     severity = relationship('Severity')
