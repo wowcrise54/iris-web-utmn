@@ -11,6 +11,8 @@
 
 	import { mediumDateTimeFormatter } from '$lib/utils/time-formatter';
 	import { goto } from '$app/navigation';
+	import { getContext } from 'svelte';
+	import { USER_CTX, type UserCtx } from '$lib/contexts/user-context.context.svelte';
 	import {
 		PlusIcon,
 		LayoutDashboardIcon,
@@ -19,6 +21,7 @@
 		SparklesIcon,
 		CopyIcon,
 		CodeIcon,
+		Trash2Icon,
 		XIcon
 	} from 'lucide-svelte';
 	import { Button } from '$lib/components/ui/button';
@@ -43,6 +46,35 @@
 
 	const systemDashboards = $derived(dashboards.filter((d) => d.is_system));
 	const userDashboards = $derived(dashboards.filter((d) => !d.is_system));
+	const userCtx = getContext<UserCtx>(USER_CTX);
+	let deleting = $state<string | null>(null);
+
+	function canDelete(dashboard: CustomDashboard) {
+		return !dashboard.is_system && dashboard.owner_id === userCtx.ctx?.user_id &&
+			userCtx.can('custom_dashboards_write');
+	}
+
+	async function deleteDashboard(dashboard: CustomDashboard) {
+		if (deleting || !canDelete(dashboard)) return;
+		const warning = irisT('Delete this dashboard? This action cannot be undone.', $irisLocale);
+		if (!window.confirm(`${displayName(dashboard)}\n\n${warning}`)) return;
+
+		const uuid = dashboard.dashboard_uuid;
+		deleting = uuid;
+		try {
+			const response = await CustomDashboardsService.delete(uuid);
+			if (!response.ok) {
+				toast({ title: response.error?.message || irisT('Failed to delete dashboard.', $irisLocale), variant: 'destructive' });
+				return;
+			}
+			dashboards = dashboards.filter((item) => item.dashboard_uuid !== uuid);
+			toast({ title: irisT('Dashboard deleted.', $irisLocale), variant: 'success' });
+		} catch {
+			toast({ title: irisT('Failed to delete dashboard.', $irisLocale), variant: 'destructive' });
+		} finally {
+			deleting = null;
+		}
+	}
 
 	async function load() {
 		loading = true;
@@ -270,10 +302,7 @@
 				<div class="grid grid-cols-1 gap-4 md:grid-cols-2 xl:grid-cols-3">
 					{#each userDashboards as dashboard (dashboard.dashboard_uuid)}
 						{@const hue = accentHue(dashboard.dashboard_uuid)}
-						<a
-							href={`/dashboards/${dashboard.dashboard_uuid}`}
-							class="group block rounded-xl focus:outline-none focus-visible:ring-2 focus-visible:ring-primary"
-						>
+						<div class="group">
 							<Card
 								class="group-hover:shadow-elevation-4 relative h-full overflow-hidden border-border/50 transition-all duration-200 group-hover:-translate-y-0.5 group-hover:border-primary/60"
 							>
@@ -292,9 +321,12 @@
 										</div>
 										<div class="flex min-w-0 flex-1 flex-col gap-0.5">
 											<div class="flex items-center gap-2">
-												<span class="truncate text-sm font-semibold">
+												<a
+													href={`/dashboards/${dashboard.dashboard_uuid}`}
+													class="truncate text-sm font-semibold after:absolute after:inset-0 focus-visible:after:ring-2 focus-visible:after:ring-inset focus-visible:after:ring-primary"
+												>
 													{displayName(dashboard)}
-												</span>
+												</a>
 												{#if dashboard.is_shared}
 													<Badge
 														variant="outline"
@@ -315,9 +347,21 @@
 											</p>
 										</div>
 									</div>
+									{#if canDelete(dashboard)}
+										<button
+											type="button"
+											class="relative inline-flex items-center gap-1 self-end justify-self-end rounded-md px-2 py-1 text-xs font-medium text-destructive hover:bg-destructive/10 disabled:opacity-50"
+											aria-label={`${irisT('Delete', $irisLocale)} ${displayName(dashboard)}`}
+											disabled={deleting !== null}
+											onclick={() => deleteDashboard(dashboard)}
+										>
+											<Trash2Icon class="size-3.5" />
+											{irisT('Delete', $irisLocale)}
+										</button>
+									{/if}
 								</CardHeader>
 							</Card>
-						</a>
+						</div>
 					{/each}
 				</div>
 			{/if}

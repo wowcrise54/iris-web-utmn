@@ -1761,6 +1761,8 @@
   "Date Added": "Дата добавления",
   "Date Updated": "Дата обновления",
   "Delete this dashboard? This action cannot be undone.": "Удалить эту панель? Это действие нельзя отменить.",
+  "Dashboard deleted.": "Панель удалена.",
+  "Failed to delete dashboard.": "Не удалось удалить панель.",
   "Directory ID": "ID каталога",
   "Event Added": "Дата добавления события",
   "Event Color": "Цвет события",
