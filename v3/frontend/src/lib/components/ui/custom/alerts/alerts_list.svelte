@@ -1,4 +1,5 @@
 <script lang="ts">
+	import type { Alert } from '$lib/types/resources/alert';
 	import { formatDateTime } from '$lib/utils/time-formatter';
 	import { alertsStore } from '$lib/stores/alerts.store';
 	import { cn } from '$lib/utils.js';
@@ -7,7 +8,7 @@
 	import StatusBadge from '$lib/components/ui/badge/status-badge.svelte';
 	import Badge from '../../badge/badge.svelte';
 
-	export let items: any[];
+	export let items: Alert[];
 </script>
 
 <ScrollArea class="h-screen">
@@ -45,8 +46,8 @@
 				</div>
 				{#if item.classification?.name_expanded}
 					<div class="flex items-center gap-2">
-						<StatusBadge status={item.status?.status_name} icon_only={true} />
-						<SeverityBadge severity={item.severity.severity_name} icon_only={true} />
+						<StatusBadge status={item.status?.status_name as import('$lib/components/ui/badge/types').CaseStatus} icon_only={true} />
+						<SeverityBadge severity={item.severity.severity_name as import('$lib/components/ui/badge/types').Severity} icon_only={true} />
 						<Badge class="bg-gray-100 text-gray-800 hover:bg-gray-200"
 							>{item.customer?.customer_name}</Badge
 						>

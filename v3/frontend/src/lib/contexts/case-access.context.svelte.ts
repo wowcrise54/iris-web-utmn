@@ -84,19 +84,17 @@ export const createCaseAccessContext = (getCaseId: () => number | null) => {
 		lastLoadedCaseId = null;
 	};
 
-	const level = $derived(() => state.level);
-	const ready = $derived(() => state.ready);
-	const canRead = $derived(
-		() => state.level === AccessLevel.READ_ONLY || state.level === AccessLevel.FULL_ACCESS
-	);
-	const canEdit = $derived(() => state.level === AccessLevel.FULL_ACCESS);
-	const isReadOnly = $derived(() => state.level === AccessLevel.READ_ONLY);
-	const isDenied = $derived(() => state.level === AccessLevel.DENY_ALL || state.level === null);
+	const level = () => state.level;
+	const ready = () => state.ready;
+	const canRead = () => state.level === AccessLevel.READ_ONLY || state.level === AccessLevel.FULL_ACCESS;
+	const canEdit = () => state.level === AccessLevel.FULL_ACCESS;
+	const isReadOnly = () => state.level === AccessLevel.READ_ONLY;
+	const isDenied = () => state.level === AccessLevel.DENY_ALL || state.level === null;
 	// Why the case cannot be shown at all, once the lookup has answered:
 	// `null` while loading or when the case is readable. Only an explicit
 	// answer from the backend counts — a network failure or 5xx is
 	// 'error', not a claim that the analyst lacks access.
-	const unavailable = $derived((): 'not-found' | 'denied' | 'error' | null => {
+	const unavailable = (): 'not-found' | 'denied' | 'error' | null => {
 		if (!state.ready) return null;
 		if (state.httpStatus === 404) return 'not-found';
 		if (state.httpStatus === 403) return 'denied';
@@ -104,7 +102,7 @@ export const createCaseAccessContext = (getCaseId: () => number | null) => {
 			return state.level === AccessLevel.DENY_ALL ? 'denied' : null;
 		}
 		return 'error';
-	});
+	};
 
 	return {
 		state,

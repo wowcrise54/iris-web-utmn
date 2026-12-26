@@ -61,15 +61,13 @@ export const createCaseEvidencesContext = (getCaseId: () => number | null) => {
 
 	const mutation = $state<{ error: string | null }>({ error: null });
 
-	const currentCaseId = $derived(() => getCaseId());
+	const currentCaseId = () => getCaseId();
 
-	const currentEvidence = $derived(() =>
-		ui.selectedEvidenceId !== undefined ? byId[ui.selectedEvidenceId] : undefined
-	);
+	const currentEvidence = () =>
+		ui.selectedEvidenceId !== undefined ? byId[ui.selectedEvidenceId] : undefined;
 
-	const evidences = $derived(() =>
-		list.ids.map((id) => byId[id]).filter((evidence): evidence is Evidence => !!evidence)
-	);
+	const evidences = () =>
+		list.ids.map((id) => byId[id]).filter((evidence): evidence is Evidence => !!evidence);
 
 	const replaceListState = (items: Evidence[]) => {
 		const nextIds: number[] = [];

@@ -1,4 +1,5 @@
 <script lang="ts">
+	import type { ICellRendererParams } from 'ag-grid-community';
 	import { translate as irisT, useLocale } from '$lib/i18n/context';
 	const irisLocale = useLocale();
 
@@ -19,7 +20,7 @@
 			headerName: 'Title',
 			sortable: true,
 			filter: true,
-			cellRenderer: (params: any) => {
+			cellRenderer: (params: ICellRendererParams) => {
 				return cellRendererFactory((target, p) => {
 					const caseId = p.data?.case_id || 0;
 					const taskId = p.data?.task_id || 0;
@@ -41,14 +42,14 @@
 			headerName: 'Opening Date',
 			sortable: true,
 			filter: true,
-			valueFormatter: (params: any) => mediumDateTimeFormatter(params.value)
+			valueFormatter: (params: { value: string }) => mediumDateTimeFormatter(params.value)
 		},
 		{
 			field: 'case.case_name',
 			headerName: 'Related Case',
 			sortable: true,
 			filter: true,
-			cellRenderer: (params: any) => {
+			cellRenderer: (params: ICellRendererParams) => {
 				return cellRendererFactory((target, p) => {
 					const caseId = p.data?.case_id || 0;
 					p.data.redirUrl = `/case/${caseId}`;
@@ -74,7 +75,7 @@
 					value,
 					filterText
 				}: {
-					_filterOption?: any;
+					_filterOption?: unknown;
 					value: string;
 					filterText: string;
 				}) => {
@@ -82,7 +83,7 @@
 				}
 			},
 			sortable: true,
-			cellRenderer: (params: any) => {
+			cellRenderer: (params: ICellRendererParams) => {
 				return cellRendererFactory((target, p) => {
 					const status = p?.data?.status?.status_name;
 					mount(StatusBadge, {
@@ -110,7 +111,7 @@
 		}
 	];
 
-	export let data: any = [];
+	export let data: unknown[] = [];
 </script>
 
 <Card.Root>

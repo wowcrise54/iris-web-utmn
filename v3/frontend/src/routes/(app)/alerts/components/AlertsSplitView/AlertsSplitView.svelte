@@ -1108,7 +1108,7 @@
 		{#if selectionBar && selectedCount > 0}
 			<div class="selection-bar">
 				<span class="selection-count"
-					>{selectedCount} {irisT("selected", $irisLocale)}{#if allSelected} {irisT("· whole page", $irisLocale)}{/if}</span
+					>{selectedCount} {irisT("selected", $irisLocale)}{#if allSelected} {irisT("· whole page", $irisLocale)}{/if}</span
 				>
 				<button type="button" class="selection-clear" onclick={() => onSelectAll(false)}
 					>{irisT("Clear", $irisLocale)}</button

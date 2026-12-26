@@ -1,5 +1,6 @@
 <!-- src/routes/(app)/alerts/+page.svelte -->
 <script lang="ts">
+	import type { Alert } from '$lib/types/resources/alert';
 	import { logger } from '$lib/observability/logger';
 
 	import { translate as irisT, useLocale } from '$lib/i18n/context';
@@ -16,11 +17,10 @@
 	import Separator from '$lib/components/ui/separator/separator.svelte';
 	import { invalidate } from '$app/navigation';
 
-	let { data }: { data: { alerts?: unknown[] } } = $props();
+	let { data }: { data: { alerts?: Alert[] } } = $props();
 
 	// Destructure alerts from the page store's data
-	// eslint-disable-next-line svelte/valid-compile
-	let alerts = data.alerts ?? [];
+	const alerts = $derived(data.alerts ?? []);
 
 	onMount(() => {
 		logger.debug('Alerts:', alerts);

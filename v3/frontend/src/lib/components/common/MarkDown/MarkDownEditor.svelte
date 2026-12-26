@@ -205,8 +205,7 @@
 	};
 
 	let editorElement = $state<HTMLDivElement | null>(null);
-	// eslint-disable-next-line svelte/valid-compile
-	let editor: Editor | null = null;
+	let editor = $state.raw<Editor | null>(null);
 	let uploading = $state(false);
 	// `typingUser` fed the old "X is typing…" hint above the toolbar.
 	// Yjs's CollaborationCursor replaces it with per-user cursor

@@ -1,4 +1,5 @@
 <script lang="ts">
+	import type { ICellRendererParams } from 'ag-grid-community';
 	import { translate as irisT, useLocale } from '$lib/i18n/context';
 	const irisLocale = useLocale();
 
@@ -24,7 +25,7 @@
 			headerName: 'Status',
 			sortable: true,
 			filter: true,
-			cellRenderer: (params: any) => {
+			cellRenderer: (params: ICellRendererParams) => {
 				return cellRendererFactory((target, p) => {
 					mount(StatusBadge, {
 						target,
@@ -53,7 +54,7 @@
 		await reviews.load();
 	}
 
-	export let data: any = [];
+	export let data: unknown[] = [];
 </script>
 
 <Card.Root>

@@ -207,21 +207,18 @@ export const createCaseNotesContext = (getCaseId: () => number | null) => {
 
 	const mutation = $state<{ error: string | null }>({ error: null });
 
-	const currentCaseId = $derived(() => getCaseId());
+	const currentCaseId = () => getCaseId();
 
-	const currentNote = $derived(() =>
-		ui.selectedNoteId !== undefined ? byId[ui.selectedNoteId] : undefined
-	);
+	const currentNote = () =>
+		ui.selectedNoteId !== undefined ? byId[ui.selectedNoteId] : undefined;
 
-	const folders = $derived(() =>
+	const folders = () =>
 		list.directoryIds
 			.map((id) => foldersById[id])
-			.filter((folder): folder is NoteFolder => !!folder)
-	);
+			.filter((folder): folder is NoteFolder => !!folder);
 
-	const notes = $derived(() =>
-		list.noteIds.map((id) => byId[id]).filter((note): note is Note => !!note)
-	);
+	const notes = () =>
+		list.noteIds.map((id) => byId[id]).filter((note): note is Note => !!note);
 
 	const updateNoteInTree = (note: Note) => {
 		const id = getNoteId(note);

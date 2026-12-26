@@ -1,3 +1,4 @@
+import type { HistoryData } from '$lib/components/common/ActivityHistory.svelte';
 export interface IocType {
 	type_name: string;
 	type_description: string;
@@ -42,11 +43,11 @@ export interface Ioc {
 	ioc_description: string | null;
 	ioc_tags: string | null; // Comma-separated string, might be better as string[] post-processing
 	user_id: number;
-	ioc_misp: any | null; // Define further if structure is known
-	ioc_enrichment: Record<string, any> | null;
+	ioc_misp: unknown; // Define further if structure is known
+	ioc_enrichment: Record<string, unknown> | null;
 	link: IocLink[] | null;
 	custom_attributes: CustomAttributes | null;
-	modification_history: any | null; // Define further if structure is known
+	modification_history: HistoryData | null;
 	case_id?: number; // Included in the example, seems relevant
 }
 

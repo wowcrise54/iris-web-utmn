@@ -38,10 +38,11 @@
 	const dispatch = createEventDispatcher();
 
 	// State for suggestion dropdown
+	type Suggestion = { text: string; label: string; description: string };
 	let showSuggestions = $state(false);
 	let suggestions = $state<{
 		type: 'field' | 'operator' | 'value' | 'complete';
-		items: any[];
+		items: Suggestion[];
 		currentField?: SearchField;
 		currentOperator?: string;
 	}>({ type: 'field', items: [] });
@@ -363,7 +364,7 @@
 	}
 
 	// Select a suggestion
-	function selectSuggestion(item: any) {
+	function selectSuggestion(item: Suggestion) {
 		if (suggestions.type === 'field') {
 			value = item.text + ':';
 			inputRef?.focus();

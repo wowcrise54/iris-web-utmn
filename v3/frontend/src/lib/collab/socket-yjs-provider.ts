@@ -138,12 +138,12 @@ export class SocketYjsProvider {
 	private readonly onDisconnect = (_reason: string) => {
 		/* no-op; reconnect logic is handled by socket.io-client */
 	};
-	private readonly onSyncInit = (data: any) => this.handleSyncInit(data);
-	private readonly onRemoteSync = (data: any) => this.handleRemoteSync(data);
-	private readonly onRemoteAwareness = (data: any) => this.handleRemoteAwareness(data);
-	private readonly onAwarenessIdentity = (data: any) => this.handleAwarenessIdentity(data);
-	private readonly onPermissionDenied = (data: any) => this.opts.onPermissionDenied?.(data);
-	private readonly onResolutionError = (data: any) => this.opts.onResolutionError?.(data);
+	private readonly onSyncInit = this.handleSyncInit.bind(this);
+	private readonly onRemoteSync = this.handleRemoteSync.bind(this);
+	private readonly onRemoteAwareness = this.handleRemoteAwareness.bind(this);
+	private readonly onAwarenessIdentity = this.handleAwarenessIdentity.bind(this);
+	private readonly onPermissionDenied = (data: { doc: string; reason: string }) => this.opts.onPermissionDenied?.(data);
+	private readonly onResolutionError = (data: { doc: string; reason: string }) => this.opts.onResolutionError?.(data);
 	private readonly onYUpdate = (update: Uint8Array, origin: unknown) => {
 		if (origin === this) return; // ignore updates we applied from the network
 		this.emitSync(update);

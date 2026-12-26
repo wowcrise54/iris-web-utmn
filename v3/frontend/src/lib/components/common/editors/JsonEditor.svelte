@@ -43,7 +43,7 @@
 	}: Props = $props();
 
 	let container: HTMLDivElement | null = $state(null);
-	let editor: any = null;
+	let editor: import('ace-builds').Ace.Editor | null = null;
 	let error = $state<string | null>(null);
 	let suppressNextChange = false;
 
@@ -75,7 +75,7 @@
 			import('ace-builds/src-noconflict/ext-language_tools')
 		]);
 
-		editor = ace.edit(container, {
+		const instance = ace.edit(container, {
 			mode: `ace/mode/${mode}`,
 			theme: `ace/theme/${theme === 'dark' ? 'monokai' : 'github'}`,
 			value,
@@ -90,12 +90,13 @@
 			readOnly
 		});
 
-		editor.session.on('change', () => {
+		editor = instance;
+		instance.session.on('change', () => {
 			if (suppressNextChange) {
 				suppressNextChange = false;
 				return;
 			}
-			const next = editor.getValue();
+			const next = instance.getValue();
 			value = next;
 			const { ok, err } = validateJson(next);
 			error = err;

@@ -1,4 +1,11 @@
 [
+  "Failed to load dashboard.",
+  "Failed to render dashboard.",
+  "Graph canvas",
+  "Graph minimap",
+  "MaxPatrol events",
+  "PT Sandbox",
+  "Event details",
   "Alert response time by owner · Table",
   "Alert response time by owner · Bar chart",
   "Grouped by the owner at first closure or escalation. Alerts without a recorded owner are excluded. Times are shown as hours, minutes and seconds.",

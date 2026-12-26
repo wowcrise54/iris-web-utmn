@@ -24,8 +24,24 @@ vi.mock('node:dns/promises', () => ({
 }));
 vi.mock('node:http', async () => ({ request: (await import('node:https')).request }));
 vi.mock('node:https', () => ({
-	request: (options: any, onResponse: any) => {
-		const req = new EventEmitter() as any;
+	request: (
+		options: {
+			path: string;
+			port: string | number;
+			hostname: string;
+			lookup?: (
+				host: string,
+				opts: { all: true },
+				callback: (err: Error | null, addresses: unknown) => void
+			) => void;
+		},
+		onResponse: (response: EventEmitter) => void
+	) => {
+		const req = new EventEmitter() as EventEmitter & {
+			write: () => void;
+			destroy: (error: Error) => EventEmitter;
+			end: (body: Buffer) => void;
+		};
 		req.write = () => {};
 		req.destroy = (error: Error) => {
 			req.emit('error', error);
@@ -39,7 +55,11 @@ vi.mock('node:https', () => ({
 			if (!options.lookup) state.destinations.push(options.hostname);
 			const respond = () => {
 				if (state.stalled) return;
-				const res = new EventEmitter() as any;
+				const res = new EventEmitter() as EventEmitter & {
+					statusCode: number;
+					headers: Record<string, string>;
+					destroy: (error: Error) => boolean;
+				};
 				res.statusCode = 202;
 				res.headers = { 'content-type': 'text/plain' };
 				res.destroy = (error: Error) => res.emit('error', error);
@@ -49,14 +69,18 @@ vi.mock('node:https', () => ({
 			};
 			queueMicrotask(() =>
 				options.lookup
-					? options.lookup(options.hostname, { all: true }, (err: Error, addresses: unknown) => {
-							if (err) req.emit('error', err);
-							else {
-								state.pinned.push(addresses);
-								state.destinations.push(options.hostname);
-								respond();
+					? options.lookup(
+							options.hostname,
+							{ all: true },
+							(err: Error | null, addresses: unknown) => {
+								if (err) req.emit('error', err);
+								else {
+									state.pinned.push(addresses);
+									state.destinations.push(options.hostname);
+									respond();
+								}
 							}
-						})
+						)
 					: respond()
 			);
 		};

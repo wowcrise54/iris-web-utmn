@@ -5,7 +5,7 @@
 	import { Button } from '$lib/components/ui/button';
 	import * as Dialog from '$lib/components/ui/dialog';
 	import { CASE_ACCESS_CTX, type CaseAccessContext } from '$lib/contexts/case-access.context.svelte';
-	import { useLocale } from '$lib/i18n/context';
+	import { translate as irisT, useLocale } from '$lib/i18n/context';
 	import { ApiService } from '$lib/services/api.service';
 	import { formatDateTime } from '$lib/utils/time-formatter';
 
@@ -176,7 +176,7 @@
 	{#if events.length}
 		<div class="grid overflow-hidden rounded-md border lg:grid-cols-[minmax(0,1fr)_19rem]">
 			<div class="max-h-[60vh] overflow-auto">
-				<table class="w-full min-w-[32rem] table-fixed text-left text-xs" aria-label={t('События MaxPatrol', 'MaxPatrol events')}>
+				<table class="w-full min-w-[32rem] table-fixed text-left text-xs" aria-label={irisT('MaxPatrol events', $locale)}>
 					<thead class="sticky top-0 z-10 border-b bg-muted text-muted-foreground">
 						<tr>
 							<th class="w-36 px-3 py-2 font-medium" scope="col" aria-sort="descending">{t('Время', 'Time')}</th>
@@ -203,7 +203,7 @@
 			</div>
 			{#if selected}
 				<aside class="space-y-3 border-t bg-card p-3 text-xs lg:max-h-[60vh] lg:overflow-y-auto lg:border-l lg:border-t-0"
-					aria-label={t('Детали события', 'Event details')}>
+					aria-label={irisT('Event details', $locale)}>
 					<div>
 						<h2 class="text-sm font-semibold">{t('Детали события', 'Event details')}</h2>
 						<p class="mt-1 break-words">{selected.text || selected.alert_title}</p>

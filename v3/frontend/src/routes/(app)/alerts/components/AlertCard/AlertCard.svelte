@@ -23,7 +23,7 @@
 		TrashIcon
 	} from 'lucide-svelte';
 	import { Collapsible } from 'bits-ui';
-	import { getContext, onMount } from 'svelte';
+	import { getContext, onMount, untrack } from 'svelte';
 	import { page } from '$app/state';
 	import { USER_CTX, type UserCtx } from '$lib/contexts/user-context.context.svelte';
 	import { CHAT_PANEL_CTX, type ChatPanelContext } from '$lib/contexts/chat-panel.context.svelte';
@@ -108,8 +108,7 @@
 	let isAssignMenuOpen = $state(false);
 	let isSetStatusMenuOpen = $state(false);
 	let isMenuOpen = $state(false);
-	// eslint-disable-next-line svelte/valid-compile
-	let detailsLoaded = $state(alwaysExpanded || expanded);
+	let detailsLoaded = $state(untrack(() => alwaysExpanded || expanded));
 
 	$effect(() => {
 		if (alwaysExpanded || expanded) {

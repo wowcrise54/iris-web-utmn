@@ -7,6 +7,7 @@
   case when the alert is escalated (the same row is handed over).
 -->
 <script lang="ts">
+	import { untrack } from 'svelte';
 	import { translate as irisT, useLocale } from '$lib/i18n/context';
 	const irisLocale = useLocale();
 
@@ -42,8 +43,7 @@
 
 	// Seeded here as well as in the effect below: the effect only runs
 	// after the first render, and the dialog is mounted already open.
-	// eslint-disable-next-line svelte/valid-compile
-	let form = $state<AlertIocForm>(alertIocForm(ioc));
+	let form = $state<AlertIocForm>(untrack(() => alertIocForm(ioc)));
 	let iocTypes = $state<IocType[]>([]);
 	let tlps = $state<TlpItem[]>([]);
 	let optionsLoaded = $state(false);

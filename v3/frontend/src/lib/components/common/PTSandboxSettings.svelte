@@ -9,7 +9,7 @@
 	let result = $state<Record<string, unknown> | null>(null);
 	const previous = $derived(module.module_config.find(p => p.param_name === 'sandbox_url')?.connection_check);
 	const shown = $derived(result ?? previous);
-	$effect(() => { module.module_config; result = null; });
+	$effect(() => { void module.module_config; result = null; });
 	async function check() {
 		busy = true;
 		try {

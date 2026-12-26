@@ -120,7 +120,7 @@
 		if (!browser || !container) return;
 		let alive = true;
 		(async () => {
-			const echarts = await import('echarts');
+			const echarts = await import('./echarts');
 			if (!alive || !container) return;
 			instance = echarts.init(container);
 			(instance as { setOption: (o: unknown) => void }).setOption(option);

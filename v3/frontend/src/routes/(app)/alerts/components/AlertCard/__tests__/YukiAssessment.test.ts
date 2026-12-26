@@ -19,4 +19,3 @@ it('shows the latest verdict inline and collapses earlier assessments', () => {
 	expect(screen.getByText('TP 82% · FP 18%')).toBeTruthy();
 	expect(screen.getByText('Earlier evidence').closest('details')?.open).toBe(false);
 });
-

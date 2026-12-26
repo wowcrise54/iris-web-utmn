@@ -61,7 +61,7 @@
 	const _defaultWindow = _initialWindow();
 	let owners = $state<CompletionOwner[] | undefined>();
 	let ownerId = $state<number | undefined>();
-	let lastRender = 0;
+	let pendingRender: AbortController | undefined;
 	let filterStart = $state(_defaultWindow.start);
 	let filterEnd = $state(_defaultWindow.end);
 
@@ -71,7 +71,7 @@
 	// Each preset writes both start and end as ISO datetime-local strings
 	// (YYYY-MM-DDTHH:mm, in the user's display timezone) so the existing
 	// Input bindings pick them up; `render` converts them to UTC.
-	const TIME_PRESETS = [
+	const TIME_PRESETS = $derived([
 		{ label: irisT("Last 15 minutes", $irisLocale), minutes: 15 },
 		{ label: irisT("Last hour", $irisLocale), minutes: 60 },
 		{ label: irisT("Last 12 hours", $irisLocale), minutes: 60 * 12 },
@@ -82,7 +82,7 @@
 		{ label: irisT("Last 1 year", $irisLocale), minutes: 60 * 24 * 365 },
 		{ label: irisT("Last 2 years", $irisLocale), minutes: 60 * 24 * 365 * 2 },
 		{ label: irisT("Last 5 years", $irisLocale), minutes: 60 * 24 * 365 * 5 }
-	] as const;
+	] as const);
 
 	function applyPreset(minutes: number) {
 		const end = Date.now();
@@ -99,23 +99,31 @@
 		render();
 	}
 
-	async function load() {
+	async function load(id: string, signal: AbortSignal) {
 		loading = true;
 		error = null;
-		const detail = await CustomDashboardsService.get(uuid!);
+		dashboard = null;
+		owners = undefined;
+		ownerId = undefined;
+		widgets = [];
+		renderedSections = [];
+		const detail = await CustomDashboardsService.get(id, { signal });
+		if (signal.aborted || id !== uuid) return;
 		if (!detail.ok || !detail.data || typeof detail.data === 'string') {
-			error = detail.error?.message ?? 'Failed to load dashboard.';
+			error = detail.error?.message ?? irisT('Failed to load dashboard.', $irisLocale);
 			loading = false;
 			return;
 		}
 		dashboard = detail.data;
 		await render();
-		loading = false;
 	}
 
 	async function render() {
-		if (!dashboard) return;
-		const requestId = ++lastRender;
+		if (!dashboard || !uuid || dashboard.dashboard_uuid !== uuid) return;
+		pendingRender?.abort();
+		pendingRender = new AbortController();
+		const { signal } = pendingRender;
+		const id = uuid;
 		const body = {
 			definition: dashboard.definition,
 			filters: { completion_owner_id: ownerId },
@@ -124,14 +132,16 @@
 				end: toNaiveUtc(fromDateTimeInputValue(filterEnd))
 			}
 		};
-		const response = await CustomDashboardsService.render(uuid!, body);
-		if (requestId !== lastRender) return;
+		const response = await CustomDashboardsService.render(id, body, { signal });
+		if (signal.aborted || id !== uuid) return;
+		loading = false;
+		error = null;
 		if (response.ok && response.data && typeof response.data !== 'string') {
 			owners = response.data.completion_owners;
 			widgets = response.data.widgets;
 			renderedSections = response.data.sections ?? [];
 		} else {
-			error = response.error?.message ?? 'Failed to render dashboard.';
+			error = response.error?.message ?? irisT('Failed to render dashboard.', $irisLocale);
 		}
 	}
 
@@ -202,7 +212,13 @@
 	}
 
 	$effect(() => {
-		if (uuid) load();
+		if (!uuid) return;
+		const request = new AbortController();
+		void load(uuid, request.signal);
+		return () => {
+			request.abort();
+			pendingRender?.abort();
+		};
 	});
 </script>
 

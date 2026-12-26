@@ -23,24 +23,27 @@
 	const apiLoggingEnabled = writable(false);
 	const showDebugInfo = writable(false);
 
-	let serverInfo: Record<string, any> = {};
-	let clientInfo: Record<string, any> = {};
+	let serverInfo: Record<string, unknown> = {};
+	let clientInfo: Record<string, unknown> = {};
 
 	onMount(() => {
 		if (browser) {
 			apiLoggingEnabled.set(localStorage.getItem('debug_api') === 'true');
 
+			const { memory } = performance as Performance & {
+				memory?: { jsHeapSizeLimit: number; totalJSHeapSize: number; usedJSHeapSize: number };
+			};
 			clientInfo = {
 				userAgent: navigator.userAgent,
 				language: navigator.language,
 				cookiesEnabled: navigator.cookieEnabled,
 				screenSize: `${window.screen.width}x${window.screen.height}`,
 				viewport: `${window.innerWidth}x${window.innerHeight}`,
-				memoryInfo: (performance as any).memory
+				memoryInfo: memory
 					? {
-							jsHeapSizeLimit: formatBytes((performance as any).memory.jsHeapSizeLimit),
-							totalJSHeapSize: formatBytes((performance as any).memory.totalJSHeapSize),
-							usedJSHeapSize: formatBytes((performance as any).memory.usedJSHeapSize)
+							jsHeapSizeLimit: formatBytes(memory.jsHeapSizeLimit),
+							totalJSHeapSize: formatBytes(memory.totalJSHeapSize),
+							usedJSHeapSize: formatBytes(memory.usedJSHeapSize)
 						}
 					: 'Not available'
 			};

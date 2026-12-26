@@ -6,7 +6,7 @@ import { logger } from '$lib/observability/logger';
 /**
  * Safely logs errors without causing additional issues
  */
-export function safeLogError(context: string, error: any): void {
+export function safeLogError(context: string, error: unknown): void {
 	try {
 		logger.error('operation_failed', error, { stage: context });
 	} catch (_loggingError) {
@@ -18,9 +18,9 @@ export function safeLogError(context: string, error: any): void {
 /**
  * Determines if an error is related to CORS
  */
-export function isCorsError(error: any): boolean {
+export function isCorsError(error: unknown): boolean {
 	if (!error) return false;
 
 	const errorMessage = error instanceof Error ? error.message : String(error);
-	return errorMessage.includes('CORS') || (error.cause && String(error.cause).includes('CORS'));
+	return errorMessage.includes('CORS') || (typeof error === 'object' && 'cause' in error && String(error.cause).includes('CORS'));
 }

@@ -3,7 +3,7 @@
 	import { page } from '$app/state';
 	import { goto } from '$app/navigation';
 	import { EvidenceAnalysisService } from '$lib/services/evidence-analysis.service';
-	import { useLocale } from '$lib/i18n/context';
+	import { translate as irisT, useLocale } from '$lib/i18n/context';
 	import { Button } from '$lib/components/ui/button';
 	import { SandboxService, type SandboxScan, type SandboxTaskMatch, type SandboxLog } from '$lib/services/sandbox.service';
 	import { CASE_ACCESS_CTX, type CaseAccessContext } from '$lib/contexts/case-access.context.svelte';
@@ -50,7 +50,7 @@
 		}
 		loading = false;
 	}
-	$effect(() => { caseId; untrack(() => { void load(); }); });
+	$effect(() => { void caseId; untrack(() => { void load(); }); });
 	onMount(() => { const timer = setInterval(() => { if (!busy) void refresh(); }, 15000); return () => clearInterval(timer); });
 	async function selectCheck(id: number) {
 		const res = await SandboxService.get(caseId, id);
@@ -109,7 +109,7 @@
 
 </script>
 
-<svelte:head><title>PT Sandbox · IRIS</title></svelte:head>
+<svelte:head><title>{irisT('PT Sandbox', $locale)} · {irisT('IRIS', $locale)}</title></svelte:head>
 <div class="h-full overflow-auto p-6">
 	<div class="mx-auto max-w-6xl space-y-5">
 		<div class="flex items-center justify-between"><h1 class="text-xl font-semibold">PT Sandbox 5.39 MCP</h1><Button variant="outline" onclick={() => refresh()}>{t('Обновить', 'Refresh')}</Button><a class="text-sm underline" href={`/case/${caseId}/analysis`}>{t('Локальный анализ PCAP', 'Local PCAP analysis')}</a></div>

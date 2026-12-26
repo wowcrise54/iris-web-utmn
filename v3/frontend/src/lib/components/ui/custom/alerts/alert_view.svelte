@@ -1,4 +1,5 @@
 <script lang="ts">
+	import type { Alert } from '$lib/types/resources/alert';
 	import { translate as irisT, useLocale } from '$lib/i18n/context';
 	const irisLocale = useLocale();
 
@@ -13,7 +14,7 @@
 	import StatusBadge from '$lib/components/ui/badge/status-badge.svelte';
 	import ScrollArea from '$lib/components/ui/scroll-area/scroll-area.svelte';
 
-	export let alert: any;
+	export let alert: Alert;
 
 	let statuses = ['Pending', 'In progress', 'Completed', 'Unspecified', 'New'];
 	let _status = alert.status.status_name;
@@ -30,7 +31,7 @@
 				<div class="overflow-hidden border-none">
 					<div class="mb-1 flex items-center p-2">
 						<div class="flex gap-2">
-							<SeverityBadge severity={alert.severity.severity_name} />
+							<SeverityBadge severity={alert.severity.severity_name as import('$lib/components/ui/badge/types').Severity} />
 							<Separator orientation="vertical" class="mx-1 h-6" />
 							<DropdownMenu.Root>
 								<DropdownMenu.Trigger>
@@ -153,7 +154,7 @@
 								</li>
 								<li class="flex items-center justify-between">
 									<span class="text-muted-foreground">{irisT("Source Reference", $irisLocale)}</span>
-									<span>{alert.alert_source_reference}</span>
+									<span>{alert.alert_source_ref}</span>
 								</li>
 							</ul>
 							<Separator class="my-2" />

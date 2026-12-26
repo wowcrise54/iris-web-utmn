@@ -70,15 +70,13 @@ export const createCaseTasksContext = (getCaseId: () => number | null) => {
 
 	const mutation = $state<{ error: string | null }>({ error: null });
 
-	const currentCaseId = $derived(() => getCaseId());
+	const currentCaseId = () => getCaseId();
 
-	const currentTask = $derived(() =>
-		ui.selectedTaskId !== undefined ? byId[ui.selectedTaskId] : undefined
-	);
+	const currentTask = () =>
+		ui.selectedTaskId !== undefined ? byId[ui.selectedTaskId] : undefined;
 
-	const tasks = $derived(() =>
-		list.ids.map((id) => byId[id]).filter((task): task is Task => !!task)
-	);
+	const tasks = () =>
+		list.ids.map((id) => byId[id]).filter((task): task is Task => !!task);
 
 	const replaceListState = (items: Task[]) => {
 		const nextIds: number[] = [];

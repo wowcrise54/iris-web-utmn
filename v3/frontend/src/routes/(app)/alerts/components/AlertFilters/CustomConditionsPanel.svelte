@@ -23,6 +23,7 @@
   pending Filters value, matching the rest of the panel.
 -->
 <script lang="ts">
+	import { untrack } from 'svelte';
 	import { translate as irisT, useLocale } from '$lib/i18n/context';
 	const irisLocale = useLocale();
 
@@ -98,10 +99,8 @@
 	// Local editable copy — parsed lazily from the incoming string and
 	// re-synced whenever the parent replaces `value` (e.g. reset,
 	// preset load, URL navigation).
-	// eslint-disable-next-line svelte/valid-compile
-	let tree = $state<GroupNode>(parseValue(value));
-	// eslint-disable-next-line svelte/valid-compile
-	let jsonText = $state<string>(value ?? '');
+	let tree = $state<GroupNode>(untrack(() => parseValue(value)));
+	let jsonText = $state<string>(untrack(() => value ?? ''));
 	let jsonError = $state<string | null>(null);
 	let activeTab = $state<'builder' | 'json'>('builder');
 
@@ -122,8 +121,7 @@
 	// Seed `lastSynced` with the compact form of the parsed tree so the
 	// tree-watching effect below sees no change on mount even if the
 	// incoming string had different whitespace / key ordering.
-	// eslint-disable-next-line svelte/valid-compile
-	let lastSynced = $state<string | undefined>(hasAnyLeaf(tree) ? JSON.stringify(tree) : undefined);
+	let lastSynced = $state<string | undefined>(untrack(() => hasAnyLeaf(tree) ? JSON.stringify(tree) : undefined));
 
 	// When the caller replaces `value` from the outside (reset, preset
 	// load, URL navigation), refresh both editors. Compare normalised

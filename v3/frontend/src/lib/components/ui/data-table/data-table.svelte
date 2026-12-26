@@ -2,9 +2,9 @@
 	import { translate as irisT, useLocale } from '$lib/i18n/context';
 	const irisLocale = useLocale();
 
-	import { onMount, onDestroy } from 'svelte';
+	import { onDestroy } from 'svelte';
 	import { createGrid } from 'ag-grid-community';
-	import type { FirstDataRenderedEvent, GridOptions } from 'ag-grid-community';
+	import type { FirstDataRenderedEvent, GridOptions, GridApi, FilterModel } from 'ag-grid-community';
 	import { mode } from 'mode-watcher';
 	import 'ag-grid-community/styles/ag-grid.css';
 	import 'ag-grid-community/styles/ag-theme-quartz.css';
@@ -18,14 +18,11 @@
 	import { Separator } from '$lib/components/ui/separator';
 
 	let currentTheme: 'dark' | 'light' | undefined;
-	mode.subscribe((value) => {
+	const unsubscribe = mode.subscribe((value) => {
 		currentTheme = value;
 	});
 
-	let grid: any = null;
-	let gridRef: any = null;
-	let api: any = null;
-	let _columnApi: any = null;
+	let api: GridApi | null = null;
 
 	let searchText = '';
 	let selectedFilters: Record<string, Set<string>> = {};
@@ -71,24 +68,26 @@
 		params.api.sizeColumnsToFit();
 	}
 
-	onMount(() => {
-		grid = createGrid(gridRef, {
+	function mountGrid(node: HTMLDivElement) {
+		const grid = createGrid(node, {
 			...gridOptions,
 			rowData,
 			columnDefs: columnDefs as import('ag-grid-community').ColDef[]
 		});
-	});
+		return {
+			destroy() {
+				api = null;
+				grid.destroy();
+			}
+		};
+	}
 
 	const updateData = (newRowData: unknown[]) => {
 		if (!api) return;
 		api.setGridOption('rowData', newRowData);
 	};
 
-	onDestroy(() => {
-		if (grid) {
-			grid.destroy();
-		}
-	});
+	onDestroy(unsubscribe);
 
 	$: updateData(rowData);
 	$: gridThemeClass = currentTheme === 'dark' ? 'ag-theme-quartz-dark' : 'ag-theme-quartz';
@@ -96,7 +95,7 @@
 	function applyFilters() {
 		if (!api) return;
 
-		const filterModel: Record<string, unknown> = {};
+		const filterModel: FilterModel = {};
 		Object.entries(selectedFilters).forEach(([field, values]) => {
 			if (values.size > 0) {
 				filterModel[field] = {
@@ -182,7 +181,7 @@
 				</DropdownMenu.Root>
 			{/each}
 		</div>
-		<div bind:this={gridRef} class="{gridThemeClass} w-full"></div>
+		<div use:mountGrid class="{gridThemeClass} w-full"></div>
 	{/if}
 </div>
 

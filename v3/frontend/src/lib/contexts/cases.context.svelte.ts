@@ -420,16 +420,15 @@ export const createCasesContext = (getId: (c: Case) => number, app: AppContext) 
 		savedFilters.error = null;
 	};
 
-	const cases = $derived(() =>
-		list.ids.map((id) => byId[id]).filter((c): c is Case => c !== undefined)
-	);
+	const cases = () =>
+		list.ids.map((id) => byId[id]).filter((c): c is Case => c !== undefined);
 
-	const currentCaseId = $derived(() => app.state.currentCaseID);
+	const currentCaseId = () => app.state.currentCaseID;
 
-	const currentCase = $derived(() => {
+	const currentCase = () => {
 		const id = app.state.currentCaseID;
 		return byId[id] ?? null;
-	});
+	};
 
 	const ensureCurrentLoaded = async (options: ApiOptions = {}): Promise<Case | null> => {
 		const id = app.state.currentCaseID;

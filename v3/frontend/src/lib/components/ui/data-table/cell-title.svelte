@@ -22,7 +22,7 @@
 		}
 	}
 
-	export function refresh(_props: any): boolean {
+	export function refresh(_props: unknown): boolean {
 		return false;
 	}
 </script>
