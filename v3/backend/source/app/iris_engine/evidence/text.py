@@ -83,6 +83,7 @@ def write_pages(folder, number, chunks, *, budget=MAX_CACHE_BYTES):
             os.fdopen(os.open(folder / f'{number}.idx', flags, 0o600), 'wb') as index:
         if hasattr(chunks, 'close'):
             stack.callback(chunks.close)
+
         def store(text):
             nonlocal characters, pages, size, truncated
             encoded = text.encode('utf-8')
@@ -181,7 +182,6 @@ class TextPages:
                                      and not item.get('excluded')})
         return rows
 
-
     def references(self, notes, limit=4):
         found = []
         seen = set()
@@ -197,7 +197,7 @@ class TextPages:
                     url = item['source_url']
                     if item.get('log_id'):
                         url += f'&offset={offset}#sandbox-log-{item["log_id"]}'
-                    found.append(dict(source=label, offset=offset, end_offset=offset+len(text), text=text, source_url=url))
+                    found.append(dict(source=label, offset=offset, end_offset=offset + len(text), text=text, source_url=url))
                     break
             if len(found) == limit:
                 break

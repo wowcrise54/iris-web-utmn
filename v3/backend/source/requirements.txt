@@ -4,6 +4,7 @@ celery==5.4.0
 marshmallow==3.23.1
 marshmallow-sqlalchemy==1.1.0
 psycopg2-binary==2.9.10
+Pillow>=12.2,<14
 pyunpack==0.2.2
 packaging==21.3
 requests==2.31.0

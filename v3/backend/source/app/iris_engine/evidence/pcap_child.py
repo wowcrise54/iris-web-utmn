@@ -19,8 +19,10 @@ def restrict_filesystem(libc, capture):
     libc.syscall.restype = ctypes.c_long
     if libc.syscall(ctypes.c_long(444), None, ctypes.c_size_t(0), ctypes.c_uint(1)) < 3:
         raise RuntimeError('PCAP filesystem isolation requires Landlock ABI 3 or newer')
+
     class Ruleset(ctypes.Structure):
         _fields_ = [('handled_access_fs', ctypes.c_uint64)]
+
     class PathRule(ctypes.Structure):
         _pack_ = 1
         _fields_ = [('allowed_access', ctypes.c_uint64), ('parent_fd', ctypes.c_int)]

@@ -28,6 +28,7 @@ from sqlalchemy.exc import IntegrityError
 from app.db import db
 from app.models.case_graph import CaseGraphEdge, CaseGraphRelationType
 
+
 def case_graph_db_add(obj):
     """Stage the relation; the commit reports uniqueness conflicts."""
     db.session.add(obj)
@@ -79,5 +80,3 @@ def case_graph_db_relation_type_usages():
 
 def case_graph_db_relation_type_max_sort():
     return db.session.query(func.max(CaseGraphRelationType.sort_order)).scalar()
-
-

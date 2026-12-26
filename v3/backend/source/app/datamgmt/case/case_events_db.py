@@ -569,7 +569,6 @@ def get_filtered_case_events(case_identifier, filters):
         CasesEvent.user
     ).all()
 
-
     assets_cache_condition = (CaseEventsAssets.case_id == case_identifier)
     if assets_id:
         assets_cache_condition = and_(

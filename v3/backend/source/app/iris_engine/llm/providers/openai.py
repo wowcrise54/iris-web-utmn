@@ -97,6 +97,7 @@ def _http_error(response, api_key: str) -> Error:
                    extra={'event': 'llm_error_detail', 'stage': 'provider'})
     return Error(user_message, provider_code=category, http_status=response.status_code)
 
+
 _OPENAI_BASE = 'https://api.openai.com'
 _STREAM_TIMEOUT = (10, 300)
 

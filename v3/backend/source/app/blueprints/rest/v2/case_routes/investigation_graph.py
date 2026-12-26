@@ -318,7 +318,6 @@ def delete_item(case_identifier, resource, identifier):
     return _write_item(case_identifier, resource, identifier, delete=True)
 
 
-
 class GraphEdgeEventSchema(Schema):
     title = _label()
     occurred_at = fields.AwareDateTime(required=True)
@@ -344,7 +343,6 @@ def create_edge_event(case_identifier, edge_id):
     except ValueError as exc:
         db.session.rollback()
         return response_api_error(str(exc))
-
 
 
 class GraphRelationChangeSchema(Schema):
@@ -376,7 +374,6 @@ def update_edge_relations(case_identifier):
         return response_api_not_found()
     _publish_change(case_identifier)
     return response_api_success(result)
-
 
 
 def _history_serializer():

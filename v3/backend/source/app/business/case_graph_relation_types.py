@@ -201,4 +201,3 @@ def case_graph_relation_type_serialize(relation_type):
         'is_system': bool(get('is_system')),
         'sort_order': get('sort_order') or 0,
     }
-

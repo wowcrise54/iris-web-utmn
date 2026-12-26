@@ -427,7 +427,6 @@ def write_graph_item(case_id, resource, identifier, values, *, user_id=None, exp
     return result
 
 
-
 def record_graph_edge_event(case_id, edge_id, user_id, title, occurred_at, description):
     # Use the same case lock as graph edits to serialize evidence writes.
     case = Cases.query.filter_by(case_id=case_id).with_for_update().first()
@@ -461,7 +460,6 @@ def record_graph_edge_event(case_id, edge_id, user_id, title, occurred_at, descr
     return result
 
 
-
 def update_graph_edge_relations(case_id, changes):
     case = Cases.query.filter_by(case_id=case_id).with_for_update().first()
     if case is None:
@@ -488,7 +486,6 @@ def update_graph_edge_relations(case_id, changes):
         edges[change['id']].relation_type = relations[change['relation']]
     db.session.commit()
     return {'updated': len(edges)}
-
 
 
 def read_report_graph_snapshot(case_id):

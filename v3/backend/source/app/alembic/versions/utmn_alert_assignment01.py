@@ -8,9 +8,15 @@ branch_labels = depends_on = None
 
 
 def upgrade():
-    op.add_column('server_settings', sa.Column('alert_assignment_users', sa.JSON(),
-                                               nullable=False, server_default='[]'))
-    op.add_column('server_settings', sa.Column('alert_assignment_last_id', sa.BigInteger()))
+    op.execute("ALTER TABLE server_settings ADD COLUMN IF NOT EXISTS alert_assignment_users json NOT NULL DEFAULT '[]'")
+    op.execute("ALTER TABLE server_settings ADD COLUMN IF NOT EXISTS alert_assignment_last_id bigint")
+    columns = {c['name']: c for c in sa.inspect(op.get_bind()).get_columns('server_settings')}
+    users = columns['alert_assignment_users']
+    if str(users['type']) != 'JSON' or users['nullable']:
+        raise RuntimeError('Expected server_settings.alert_assignment_users to be json NOT NULL')
+    last = columns['alert_assignment_last_id']
+    if not isinstance(last['type'], sa.BigInteger) or not last['nullable']:
+        raise RuntimeError('Expected server_settings.alert_assignment_last_id to be nullable bigint')
 
 
 def downgrade():

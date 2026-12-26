@@ -39,6 +39,19 @@ class NativeReportTests(unittest.TestCase):
         z = ZipFile(BytesIO(base64.b64decode(output["docx_base64"])))
         return output, z, etree.fromstring(z.read("word/document.xml"))
 
+    def test_inline_label_uses_single_line_font_measurements(self):
+        from unittest.mock import patch
+        from PIL import ImageFont
+
+        getlength = ImageFont.FreeTypeFont.getlength
+
+        def measure(font, text, *args, **kwargs):
+            self.assertNotIn("\n", text)
+            return getlength(font, text, *args, **kwargs)
+
+        with patch.object(ImageFont.FreeTypeFont, "getlength", measure):
+            self.render()
+
     def test_supplied_four_page_template_without_images(self):
         output, z, xml = self.render()
         self.assertFalse(any(n.startswith("word/media/") for n in z.namelist()))
