@@ -466,6 +466,7 @@ class HTTPRequestBufferMiddleware:
             # The route does not re-read the body, but other ASGI components can.
             delivered = False
             read_offset = 0
+
             def read_chunk():
                 original_position = body.tell()
                 try:
@@ -473,6 +474,7 @@ class HTTPRequestBufferMiddleware:
                     return body.read(65536)
                 finally:
                     body.seek(original_position)
+
             async def buffered_receive():
                 nonlocal delivered, read_offset
                 if not delivered:
@@ -573,6 +575,7 @@ class IRISApp(FastAPI):
         if automatic_options:
             methods.add("OPTIONS")
         self.url_map.add(Rule(rule, endpoint=endpoint, methods=methods, defaults=defaults))
+
         async def native_endpoint(native_request: ASGIRequest):
             req = native_request.scope["iris.request"]
             req.endpoint = endpoint
@@ -582,7 +585,8 @@ class IRISApp(FastAPI):
             values.update(native_request.path_params)
             req.view_args = values
             if req.method == "OPTIONS" and automatic_options:
-                handler = lambda: Response(headers={"Allow": ", ".join(sorted(self._allowed_methods(req)))}, mimetype="text/html")
+                def handler():
+                    return Response(headers={"Allow": ", ".join(sorted(self._allowed_methods(req)))}, mimetype="text/html")
                 values = {}
             else:
                 handler = view_func

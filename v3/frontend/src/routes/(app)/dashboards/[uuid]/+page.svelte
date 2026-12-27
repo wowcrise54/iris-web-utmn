@@ -12,6 +12,8 @@
 		toDateTimeInputValue,
 		toNaiveUtc
 	} from '$lib/utils/time-formatter';
+	import CompletionOwnerSelect from './CompletionOwnerSelect.svelte';
+	import type { CompletionOwner } from '$lib/services/custom-dashboards.service';
 	import { goto } from '$app/navigation';
 	import { page } from '$app/state';
 	import { Edit2Icon, ArrowLeftIcon } from 'lucide-svelte';
@@ -19,6 +21,7 @@
 	import { Card, CardContent, CardHeader, CardTitle } from '$lib/components/ui/card';
 	import { Input } from '$lib/components/ui/input';
 	import { Label } from '$lib/components/ui/label';
+	import { RESPONSE_METRIC } from '$lib/services/custom-dashboards.service';
 	import { Chart, WidgetTable } from '$lib/components/ui/chart';
 	import {
 		Tooltip,
@@ -56,6 +59,9 @@
 		return { start: toDateTimeInputValue(thirtyDaysAgo), end: toDateTimeInputValue(now) };
 	}
 	const _defaultWindow = _initialWindow();
+	let owners = $state<CompletionOwner[] | undefined>();
+	let ownerId = $state<number | undefined>();
+	let pendingRender: AbortController | undefined;
 	let filterStart = $state(_defaultWindow.start);
 	let filterEnd = $state(_defaultWindow.end);
 
@@ -65,7 +71,7 @@
 	// Each preset writes both start and end as ISO datetime-local strings
 	// (YYYY-MM-DDTHH:mm, in the user's display timezone) so the existing
 	// Input bindings pick them up; `render` converts them to UTC.
-	const TIME_PRESETS = [
+	const TIME_PRESETS = $derived([
 		{ label: irisT("Last 15 minutes", $irisLocale), minutes: 15 },
 		{ label: irisT("Last hour", $irisLocale), minutes: 60 },
 		{ label: irisT("Last 12 hours", $irisLocale), minutes: 60 * 12 },
@@ -76,7 +82,7 @@
 		{ label: irisT("Last 1 year", $irisLocale), minutes: 60 * 24 * 365 },
 		{ label: irisT("Last 2 years", $irisLocale), minutes: 60 * 24 * 365 * 2 },
 		{ label: irisT("Last 5 years", $irisLocale), minutes: 60 * 24 * 365 * 5 }
-	] as const;
+	] as const);
 
 	function applyPreset(minutes: number) {
 		const end = Date.now();
@@ -87,40 +93,55 @@
 	}
 
 	function resetFilters() {
+		ownerId = undefined;
 		filterStart = '';
 		filterEnd = '';
 		render();
 	}
 
-	async function load() {
+	async function load(id: string, signal: AbortSignal) {
 		loading = true;
 		error = null;
-		const detail = await CustomDashboardsService.get(uuid!);
+		dashboard = null;
+		owners = undefined;
+		ownerId = undefined;
+		widgets = [];
+		renderedSections = [];
+		const detail = await CustomDashboardsService.get(id, { signal });
+		if (signal.aborted || id !== uuid) return;
 		if (!detail.ok || !detail.data || typeof detail.data === 'string') {
-			error = detail.error?.message ?? 'Failed to load dashboard.';
+			error = detail.error?.message ?? irisT('Failed to load dashboard.', $irisLocale);
 			loading = false;
 			return;
 		}
 		dashboard = detail.data;
 		await render();
-		loading = false;
 	}
 
 	async function render() {
-		if (!dashboard) return;
+		if (!dashboard || !uuid || dashboard.dashboard_uuid !== uuid) return;
+		pendingRender?.abort();
+		pendingRender = new AbortController();
+		const { signal } = pendingRender;
+		const id = uuid;
 		const body = {
 			definition: dashboard.definition,
+			filters: { completion_owner_id: ownerId },
 			timeframe: {
 				start: toNaiveUtc(fromDateTimeInputValue(filterStart)),
 				end: toNaiveUtc(fromDateTimeInputValue(filterEnd))
 			}
 		};
-		const response = await CustomDashboardsService.render(uuid!, body);
+		const response = await CustomDashboardsService.render(id, body, { signal });
+		if (signal.aborted || id !== uuid) return;
+		loading = false;
+		error = null;
 		if (response.ok && response.data && typeof response.data !== 'string') {
+			owners = response.data.completion_owners;
 			widgets = response.data.widgets;
 			renderedSections = response.data.sections ?? [];
 		} else {
-			error = response.error?.message ?? 'Failed to render dashboard.';
+			error = response.error?.message ?? irisT('Failed to render dashboard.', $irisLocale);
 		}
 	}
 
@@ -191,7 +212,13 @@
 	}
 
 	$effect(() => {
-		if (uuid) load();
+		if (!uuid) return;
+		const request = new AbortController();
+		void load(uuid, request.signal);
+		return () => {
+			request.abort();
+			pendingRender?.abort();
+		};
 	});
 </script>
 
@@ -236,6 +263,9 @@
 						<Label for="end">{irisT("End", $irisLocale)}</Label>
 						<Input id="end" type="datetime-local" bind:value={filterEnd} />
 					</div>
+					{#if owners}
+						<CompletionOwnerSelect {owners} value={ownerId} onChange={(id) => (ownerId = id)} />
+					{/if}
 					<Button onclick={render}>{irisT("Apply", $irisLocale)}</Button>
 					<Button variant="outline" onclick={resetFilters}>{irisT("Reset", $irisLocale)}</Button>
 				</div>
@@ -322,6 +352,13 @@
 					</CardHeader>
 					<CardContent class="text-sm text-destructive">{widget.error}</CardContent>
 				</Card>
+			{:else if widget.computed === RESPONSE_METRIC && !(widget.rows?.length || widget.labels?.length)}
+				<Card class={sizeClass(widget)}>
+					<CardHeader><CardTitle class="text-sm">{widget.name}</CardTitle></CardHeader>
+					<CardContent class="text-sm text-muted-foreground">
+						{irisT("No closed or escalated alerts with a recorded owner match these filters.", $irisLocale)}
+					</CardContent>
+				</Card>
 			{:else if widget.chart_type === 'table'}
 				<Card class="{sizeClass(widget)} hover:shadow-elevation-4 transition-shadow duration-200">
 					<CardHeader>
@@ -332,8 +369,8 @@
 					</CardHeader>
 					<CardContent class="max-h-[480px] overflow-auto">
 						<WidgetTable
-							groupHeaders={widget.group_headers}
-							valueHeaders={widget.value_headers}
+							groupHeaders={widget.computed === RESPONSE_METRIC ? widget.group_headers?.map((h) => irisT(h, $irisLocale)) : widget.group_headers}
+							valueHeaders={widget.computed === RESPONSE_METRIC ? widget.value_headers?.map((h) => irisT(h, $irisLocale)) : widget.value_headers}
 							groupKeys={widget.group_keys}
 							valueKeys={widget.value_keys}
 							rows={widget.rows as never}
@@ -356,7 +393,10 @@
 						<Chart
 							type={(widget.chart_type as 'bar' | 'line' | 'pie' | 'timechart') ?? 'bar'}
 							labels={(widget.labels ?? widget.display_labels ?? []).map(dashboardText)}
-							datasets={widget.datasets ?? []}
+							duration={widget.computed === RESPONSE_METRIC}
+							datasets={widget.computed === RESPONSE_METRIC
+								? (widget.datasets ?? []).map((s) => ({ ...s, label: irisT(s.label, $irisLocale) }))
+								: widget.datasets ?? []}
 							color={widgetColor(widget)}
 							palette={widgetPalette(widget)}
 						/>

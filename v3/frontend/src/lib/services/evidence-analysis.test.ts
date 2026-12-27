@@ -21,7 +21,7 @@ vi.mock('./sandbox.service', async (original) => ({
 	SandboxService: { list: vi.fn(), get: vi.fn() }
 }));
 vi.mock('./case-datastore.service', () => ({ CaseDatastoreService: { listFiles: vi.fn() } }));
-vi.mock('vis-network', () => ({
+vi.mock('vis-network/esnext', () => ({
 	Network: class {
 		on() {}
 		off() {}

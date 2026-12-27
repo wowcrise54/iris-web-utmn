@@ -1,45 +1,39 @@
+# Testing the v3 backend
 
-# Setup test environment
-```
-python -m venv venv
-source venv/bin/activate
-pip install -r requirements.txt
-```
+## Native and PostgreSQL tests
 
-# Run tests
+Run from `v3/backend` with Python 3.12 in a separate virtual environment.
+The suite uses OpenSSL for local certificates and exercises the Linux packet
+capture tests when TShark and libseccomp are available.
 
-First activate the virtual environment:
-```
-source ./venv/bin/activate
+```sh
+python -m pip install -r tests/requirements-unit.txt
+python -m pytest tests -o 'python_files=test_*.py' -q -rs
 ```
 
-Then start the development configuration of DFIR-IRIS server:
-```
-cp ../.env.tests.model ../.env
-docker compose --file ../docker-compose.dev.yml up --detach --wait
-```
+To include migration, queue and dashboard SQL tests, set both
+`IRIS_ASSIGNMENT_TEST_URL` and `MAXPATROL_TEST_POSTGRES_URL` to a **disposable
+PostgreSQL 18 database** before running pytest. They accept SQLAlchemy URLs.
+These tests create and drop schemas or tables. Never point them at an existing
+IRIS database. Without those variables pytest reports the database tests as
+skipped. See [the v3 backend job](../../../.github/workflows/ci.yml) for an
+example with a temporary PostgreSQL service.
 
-Then run:
-```
-python -m unittest --verbose
-```
+To run just the bootstrap and rotation regressions, use
+`python -m pytest tests/test_alert_bootstrap.py tests/test_alert_assignment.py -q -rs`.
+The separate nginx discovery test requires explicit Docker opt-in.
 
-To execute only one test, suffix with the fully qualified test name. Example:
-```
+## Integration tests
+
+The `tests_*.py` modules use a separate integration harness. Some of them
+manage containers via [iris.py](iris.py) and [docker-compose.test.yml](../docker-compose.test.yml).
+Use an isolated test host with disposable services and storage. Confirm the
+target configuration and image names before running any integration test.
+For example, from `v3/backend/tests` on that host, select one test with
+
+```sh
 python -m unittest tests_rest_assets.TestsRestAssets.test_create_asset_should_return_201
 ```
 
-Tip: this is a way to spped up the develop/run test loop. To restart only the `app` docker, do:
-```
-docker compose stop app && docker compose --file ../docker-compose.dev.yml start app
-```
-
-Finally, stop the development server:
-```
-docker compose down
-```
-
-Tip: if you want to clear database data:
-```
-docker volume rm iris-web_db_data
-```
+For the existing local application follow the [v3 runbook](../../README.md)
+and [workspace data preservation rules](../../../AGENTS.md).

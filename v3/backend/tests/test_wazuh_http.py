@@ -37,10 +37,15 @@ def indexer(tmp_path):
     class Handler(BaseHTTPRequestHandler):
         def log_message(self, *_args): pass
         def do_POST(self):
+            # Drain the request before closing TLS. An unread POST can cause
+            # Windows to reset the connection before the client sees the 401.
+            raw = self.rfile.read(int(self.headers['Content-Length']))
             if self.headers.get('Authorization') != 'Basic ' + base64.b64encode(b'reader:secret').decode():
-                self.send_response(401); self.end_headers(); return
-            length = int(self.headers['Content-Length'])
-            body = json.loads(self.rfile.read(length))
+                self.send_response(401)
+                self.send_header('Content-Length', '0')
+                self.end_headers()
+                return
+            body = json.loads(raw)
             requests_seen.append((self.path, body))
             if '/_search?' in self.path:
                 hits = [{'_id': '1'}, {'_id': '2'}]

@@ -48,7 +48,12 @@
 
 	function pick(widget: DashboardWidget) {
 		// Deep-copy so subsequent picks don't share state with this preset.
-		onPick(structuredClone($state.snapshot(widget)) as DashboardWidget);
+		const copy = structuredClone($state.snapshot(widget)) as DashboardWidget;
+		copy.name = irisT(copy.name, $irisLocale);
+		if (typeof copy.options?.help === 'string') {
+			copy.options.help = irisT(copy.options.help, $irisLocale);
+		}
+		onPick(copy);
 		onOpenChange(false);
 	}
 </script>
@@ -81,12 +86,15 @@
 								<CardTitle class="flex items-center justify-between gap-2 text-sm">
 									<span class="flex items-center gap-1 truncate">
 										<LayersIcon class="size-3 shrink-0" />
-										{preset.name}
+										{irisT(preset.name, $irisLocale)}
 									</span>
 									<Badge variant="secondary">{preset.chart_type}</Badge>
 								</CardTitle>
 							</CardHeader>
 							<CardContent class="flex flex-wrap gap-1 text-xs text-muted-foreground">
+								{#if typeof preset.options?.help === 'string'}
+									<p class="w-full">{irisT(preset.options.help, $irisLocale)}</p>
+								{/if}
 								{#each preset.fields ?? [] as f (f.alias ?? `${f.table}.${f.column}`)}
 									<Badge variant="outline">
 										{f.table}.{f.column}{f.aggregation ? ` · ${f.aggregation}` : ''}

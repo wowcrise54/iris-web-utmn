@@ -12,12 +12,34 @@ function svelteFiles(dir: string): string[] {
 	});
 }
 
-function hasUntranslatedText(node: any): boolean {
-	if (!node || typeof node !== 'object') return false;
+// Only the properties visited on Svelte's legacy AST and nested ESTree nodes.
+interface NodeView {
+	type?: string;
+	name?: string;
+	callee?: NodeView;
+	data?: string;
+	value?: unknown;
+	object?: unknown;
+	consequent?: unknown;
+	alternate?: unknown;
+	start?: number;
+	end?: number;
+	children?: unknown;
+	attributes?: NodeView[];
+	expression?: NodeView;
+}
+
+function isNode(node: unknown): node is NodeView {
+	return !!node && typeof node === 'object';
+}
+
+function hasUntranslatedText(node: unknown): boolean {
+	if (!isNode(node)) return false;
 	if (node.type === 'CallExpression' && node.callee?.name === 'irisT') return false;
-	if (node.type === 'Text') return /[A-Za-z]/.test(node.data);
+	if (node.type === 'Text') return /[A-Za-z]/.test(node.data ?? '');
 	if (node.type === 'Literal' && typeof node.value === 'string') return /[A-Za-z]/.test(node.value);
-	if (node.type === 'TemplateElement') return /[A-Za-z]/.test(node.value.cooked ?? '');
+	if (node.type === 'TemplateElement')
+		return /[A-Za-z]/.test((node.value as { cooked?: string }).cooked ?? '');
 	// Conditions and computed property names are identifiers, not displayed text.
 	if (node.type === 'MemberExpression') return hasUntranslatedText(node.object);
 	if (node.type === 'ConditionalExpression') {
@@ -31,8 +53,8 @@ function untranslatedNodes(kind: 'title' | 'message' | 'aria-label' | 'ariaLabel
 	for (const file of svelteFiles(srcRoot)) {
 		const source = readFileSync(file, 'utf8');
 		if (kind === 'title' ? !/<title(?:\s|>)/.test(source) : !source.includes(kind)) continue;
-		const visit = (node: any) => {
-			if (!node || typeof node !== 'object') return;
+		const visit = (node: unknown) => {
+			if (!isNode(node)) return;
 			if (node.name === kind && (kind === 'title' || node.type === 'Attribute')) {
 				if (hasUntranslatedText(kind === 'title' ? node.children : node.value)) {
 					failures.push(`${relative(srcRoot, file)}: ${source.slice(node.start, node.end).trim()}`);
@@ -63,17 +85,45 @@ describe('localization source guards', () => {
 	});
 	it('describes every selected ID even when its alert object is missing from the cache', () => {
 		const source = readFileSync(join(srcRoot, 'routes/(app)/alerts/+page.svelte'), 'utf8');
-		const findDialog = (node: any): any => {
-			if (!node || typeof node !== 'object') return undefined;
-			if (node.name === 'ConfirmationDialog' && node.attributes?.some((attribute: any) =>
-				attribute.type === 'Binding' && attribute.expression?.name === 'showConfirmDelete')) return node;
+		const findDialog = (node: unknown): NodeView | undefined => {
+			if (!isNode(node)) return undefined;
+			if (
+				node.name === 'ConfirmationDialog' &&
+				node.attributes?.some(
+					(attribute) =>
+						attribute.type === 'Binding' && attribute.expression?.name === 'showConfirmDelete'
+				)
+			)
+				return node;
 			return Object.values(node).map(findDialog).find(Boolean);
 		};
 		const dialog = findDialog(parse(source).html);
-		const expression = dialog.attributes.find((attribute: any) => attribute.name === 'message').value[0].expression;
-		const render = new Function('getSelectedCount', 'getSelectedAlerts', 'irisT', '$irisLocale',
-			`return (${source.slice(expression.start, expression.end)});`);
-		expect(render(() => 2, () => [{}], (text: string) => text, 'en')).toContain('selected alerts');
-		expect(render(() => 1, () => [], (text: string) => text, 'en')).toContain('selected alert and');
+		const message = dialog?.attributes?.find((attribute) => attribute.name === 'message')?.value;
+		const expression =
+			Array.isArray(message) && isNode(message[0]) ? message[0].expression : undefined;
+		if (!expression) throw new Error('Missing delete confirmation message');
+		const render = new Function(
+			'getSelectedCount',
+			'getSelectedAlerts',
+			'irisT',
+			'$irisLocale',
+			`return (${source.slice(expression.start, expression.end)});`
+		);
+		expect(
+			render(
+				() => 2,
+				() => [{}],
+				(text: string) => text,
+				'en'
+			)
+		).toContain('selected alerts');
+		expect(
+			render(
+				() => 1,
+				() => [],
+				(text: string) => text,
+				'en'
+			)
+		).toContain('selected alert and');
 	});
 });

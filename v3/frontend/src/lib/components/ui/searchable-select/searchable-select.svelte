@@ -36,7 +36,7 @@
 		id?: string;
 		'aria-label'?: string;
 		onValueChange?: (value: string) => void;
-		[key: string]: any;
+		[key: string]: unknown;
 	} = $props();
 
 	let open = $state(false);

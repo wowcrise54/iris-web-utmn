@@ -24,9 +24,7 @@
 </script>
 
 <script lang="ts">
-	import type { SvelteComponent } from 'svelte';
-	// Define a type alias for any Svelte component constructor
-	type ComponentType = new (...args: any) => SvelteComponent;
+	import type { ComponentType } from 'svelte';
 
 	import {
 		Tooltip,

@@ -7,11 +7,13 @@ from .web import current_app, request
 from .observability_logging import logging_context, request_id
 import logging
 
+
 class Namespace(socketio.AsyncNamespace):
     async def trigger_event(self, event, *args):
         handler = getattr(self, 'on_' + event, None)
         if handler is not None:
             return await self._transport.dispatch(event, handler, args[0], *args[1:], namespace=self.namespace)
+
 
 class _TransportApp(socketio.ASGIApp):
     def __init__(self, transport):
@@ -21,6 +23,7 @@ class _TransportApp(socketio.ASGIApp):
     async def __call__(self, scope, receive, send):
         self.transport.loop = asyncio.get_running_loop()
         await super().__call__(scope, receive, send)
+
 
 class SocketIO:
     def __init__(self, app, cors_allowed_origins=None, message_queue=None, **kwargs):
@@ -45,6 +48,7 @@ class SocketIO:
         if event == 'connect' and expected and not args:
             args = (None,)
         args = args[:len(expected)]
+
         def invoke():
             identifier = request_id(environ.get('HTTP_X_REQUEST_ID'))
             with logging_context(request_id=identifier, namespace=namespace), self.app.request_context(environ):
@@ -64,6 +68,7 @@ class SocketIO:
 
     def on(self, event, namespace=None):
         selected = namespace or '/'
+
         def decorate(handler):
             async def invoke(sid, *args):
                 return await self.dispatch(event, handler, sid, *args, namespace=selected)
@@ -110,6 +115,7 @@ class SocketIO:
     def stop(self):
         return self._submit(self.server.shutdown())
 
+
 def emit(event, data=None, *, to=None, room=None, skip_sid=None, namespace=None,
          broadcast=False, include_self=True, **kwargs):
     transport = current_app.extensions['socketio']
@@ -121,8 +127,10 @@ def emit(event, data=None, *, to=None, room=None, skip_sid=None, namespace=None,
         skip_sid = request.sid
     return transport.emit(event, data, to=destination, skip_sid=skip_sid, namespace=selected, **kwargs)
 
+
 def join_room(room, sid=None, namespace=None):
     return current_app.extensions['socketio'].enter_room(sid or request.sid, room, namespace or request.namespace)
+
 
 def leave_room(room, sid=None, namespace=None):
     return current_app.extensions['socketio'].leave_room(sid or request.sid, room, namespace or request.namespace)

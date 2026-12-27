@@ -35,7 +35,6 @@ from app.blueprints.access_controls import ac_api_requires
 from app.blueprints.rest.endpoints import endpoint_deprecated
 from app.blueprints.responses import response_error
 from app.blueprints.responses import response_success
-from dictdiffer import diff
 
 manage_server_settings_rest_blueprint = Blueprint('manage_server_settings_rest', __name__)
 
@@ -81,8 +80,11 @@ def manage_update_settings():
         original_settings = srv_settings_schema.dump(server_settings)
         new_settings = request.get_json()
 
-        differences = list(diff(original_settings, new_settings))
-        changes = [{difference[1]: difference[2]} for difference in differences if difference[0] == 'change']
+        # Audit the ordered assignment list as a single setting, including additions/removals.
+        changes = [
+            {key: (original_settings[key], value)} for key, value in new_settings.items()
+            if key in original_settings and original_settings[key] != value
+        ]
 
         srv_settings_sc = srv_settings_schema.load(request.get_json(), instance=server_settings)
         db.session.commit()

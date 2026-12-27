@@ -84,6 +84,8 @@ _ALERT_READONLY_UPDATE_FIELDS = frozenset({
     'alert_id',
     'alert_customer_id',
     'alert_creation_time',
+    'closed_or_escalated_at',
+    'completion_owner_id',
     'iocs',
     'alert_iocs',
     'artifacts',

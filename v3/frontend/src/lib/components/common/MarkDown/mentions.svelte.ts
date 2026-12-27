@@ -77,8 +77,7 @@ export const buildSuggestion = (
 	let popup: ReturnType<typeof createPopup> | null = null;
 	let items: MentionItem[] = [];
 	let selectedIndex = 0;
-	// eslint-disable-next-line @typescript-eslint/no-explicit-any
-	let commandRef: ((item: any) => void) | null = null;
+	let commandRef: ((item: MentionItem) => void) | null = null;
 
 	return {
 		char,
@@ -113,7 +112,6 @@ export const buildSuggestion = (
 					items,
 					selectedIndex,
 					(item) => commandRef?.(item),
-					// eslint-disable-next-line @typescript-eslint/no-explicit-any
 					() => (props.clientRect ? (props.clientRect() as DOMRect | null) : null)
 				);
 			},

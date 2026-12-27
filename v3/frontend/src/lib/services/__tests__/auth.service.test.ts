@@ -65,8 +65,8 @@ describe('AuthService', () => {
 
 		// AuthService.setupMfa/verifyMfa uses `{ fetch }` (global fetch)
 		// Ensure it exists in the test runtime
-		if (!(globalThis as any).fetch) {
-			(globalThis as any).fetch = vi.fn();
+		if (!globalThis.fetch) {
+			globalThis.fetch = vi.fn();
 		}
 
 		(auth.getRefreshToken as unknown as Mock).mockReturnValue('refresh-token');
@@ -240,7 +240,7 @@ describe('AuthService', () => {
 				token: '123456',
 				mfa_secret: 'BASE32SECRET'
 			},
-			{ fetch: (globalThis as any).fetch }
+			{ fetch: globalThis.fetch }
 		);
 
 		expect(auth.setMfaSetupComplete).toHaveBeenCalledWith(true);
@@ -273,7 +273,7 @@ describe('AuthService', () => {
 			{
 				token: '123456'
 			},
-			{ fetch: (globalThis as any).fetch }
+			{ fetch: globalThis.fetch }
 		);
 
 		expect(auth.setMfaVerified).toHaveBeenCalledWith(true);

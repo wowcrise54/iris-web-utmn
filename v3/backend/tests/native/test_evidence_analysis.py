@@ -111,21 +111,25 @@ def test_real_isolated_tshark(pcap, pcapng):
 
 
 @pytest.mark.skipif(sys.platform != 'linux', reason='Linux syscall isolation')
-def test_isolation_blocks_even_socket_creation():
+def test_isolation_blocks_even_socket_creation(tmp_path):
+    other = tmp_path / "outside-capture.txt"
+    other.write_text("test data", encoding="utf-8")
     script = """import importlib.util, socket, os, sys
 spec=importlib.util.spec_from_file_location('child', sys.argv[1]); c=importlib.util.module_from_spec(spec); spec.loader.exec_module(c)
 def probe(*args):
     try: socket.socket()
     except PermissionError: print('network denied')
     else: raise AssertionError('socket creation was allowed')
-    try: open('/iriswebapp/app/configuration.py').read()
+    try: open(other).read()
     except PermissionError: print('other files denied'); return
-    raise AssertionError('socket creation was allowed')
+    raise AssertionError('unrelated file was readable')
+other = sys.argv[2]
 os.execve=probe
 sys.argv=['child',sys.argv[1]]
 c.main()
 """
-    result = subprocess.run([sys.executable, '-c', script, str(ENGINE / 'pcap_child.py')], capture_output=True, text=True)
+    result = subprocess.run([sys.executable, '-c', script, str(ENGINE / 'pcap_child.py'), str(other)],
+                            capture_output=True, text=True)
     assert result.returncode == 0, result.stderr
     assert 'network denied' in result.stdout
     assert 'other files denied' in result.stdout

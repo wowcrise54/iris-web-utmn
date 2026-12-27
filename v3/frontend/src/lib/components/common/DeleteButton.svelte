@@ -64,11 +64,11 @@
 				});
 				logger.error('Error deleting item:', errorData);
 			}
-		} catch (error: any) {
+		} catch (error) {
 			logger.error('Error deleting item:', error);
 			toast({
 				title: irisT("Error", $irisLocale),
-				description: error?.message || 'An unexpected error occurred. Please try again.',
+				description: (error instanceof Error && error.message) || 'An unexpected error occurred. Please try again.',
 				variant: 'destructive'
 			});
 		} finally {

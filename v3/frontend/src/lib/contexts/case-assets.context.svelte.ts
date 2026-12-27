@@ -61,15 +61,13 @@ export const createCaseAssetsContext = (getCaseId: () => number | null) => {
 
 	const mutation = $state<{ error: string | null }>({ error: null });
 
-	const currentCaseId = $derived(() => getCaseId());
+	const currentCaseId = () => getCaseId();
 
-	const currentAsset = $derived(() =>
-		ui.selectedAssetId !== undefined ? byId[ui.selectedAssetId] : undefined
-	);
+	const currentAsset = () =>
+		ui.selectedAssetId !== undefined ? byId[ui.selectedAssetId] : undefined;
 
-	const assets = $derived(() =>
-		list.ids.map((id) => byId[id]).filter((asset): asset is Asset => !!asset)
-	);
+	const assets = () =>
+		list.ids.map((id) => byId[id]).filter((asset): asset is Asset => !!asset);
 
 	const replaceListState = (items: Asset[]) => {
 		const nextIds: number[] = [];

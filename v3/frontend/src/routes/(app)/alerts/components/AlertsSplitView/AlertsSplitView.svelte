@@ -1,4 +1,5 @@
 <script lang="ts">
+	import YukiAssessment from "../YukiAssessment.svelte";
 	import { translate as irisT, useLocale } from '$lib/i18n/context';
 	const irisLocale = useLocale();
 
@@ -1107,7 +1108,7 @@
 		{#if selectionBar && selectedCount > 0}
 			<div class="selection-bar">
 				<span class="selection-count"
-					>{selectedCount} {irisT("selected", $irisLocale)}{#if allSelected} {irisT("· whole page", $irisLocale)}{/if}</span
+					>{selectedCount} {irisT("selected", $irisLocale)}{#if allSelected} {irisT("· whole page", $irisLocale)}{/if}</span
 				>
 				<button type="button" class="selection-clear" onclick={() => onSelectAll(false)}
 					>{irisT("Clear", $irisLocale)}</button
@@ -1165,6 +1166,7 @@
 						>
 
 						<span class="row-chips">
+							<YukiAssessment {alert} compact />
 							<!-- Inside a cluster the header already says so; only flag
 							     the alert when it also belongs to other clusters. -->
 							{#if inCluster ? (alert.clusters?.length ?? 0) > 1 : (alert.clusters?.length ?? 0) > 0}
@@ -1554,6 +1556,7 @@
 				<div class="detail-body">
 					<div class="detail-main">
 						{#if activeTab === 'overview'}
+							<YukiAssessment alert={f} />
 							{#if f.alert_description}
 								<section class="section">
 									<div class="section-head copy-row">

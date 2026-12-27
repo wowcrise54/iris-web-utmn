@@ -533,9 +533,8 @@ export const createAlertsContext = (getId: (a: Alert) => number) => {
 		savedFilters.error = null;
 	};
 
-	const alerts = $derived(() =>
-		list.ids.map((id) => byId[id]).filter((a): a is Alert => a !== undefined)
-	);
+	const alerts = () =>
+		list.ids.map((id) => byId[id]).filter((a): a is Alert => a !== undefined);
 
 	return {
 		byId,

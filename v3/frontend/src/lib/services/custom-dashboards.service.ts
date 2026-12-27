@@ -64,10 +64,18 @@ export interface CustomDashboard {
 	updated_at: string | null;
 }
 
+export interface CompletionOwner {
+	id: number;
+	label: string;
+}
+
+export const RESPONSE_METRIC = 'mean_first_response_seconds';
+
 export interface DashboardRenderRequest {
 	definition: DashboardDefinition;
 	timeframe?: { start?: string; end?: string };
 	filters?: {
+		completion_owner_id?: number;
 		customer_id?: number;
 		severity_id?: number;
 		case_status_id?: number;
@@ -120,11 +128,13 @@ export interface RenderedSection {
 }
 
 export interface DashboardRenderResponse {
+	completion_owners?: CompletionOwner[];
 	widgets: RenderedWidget[];
 	sections?: RenderedSection[];
 }
 
 export interface DashboardSchema {
+	completion_owners?: CompletionOwner[];
 	tables: string[];
 	columns: Record<string, string[]>;
 	named_aggregations: Array<{ name: string; label: string; value_format?: string }>;

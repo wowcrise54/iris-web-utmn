@@ -1,4 +1,5 @@
 <script lang="ts">
+	import YukiAssessment from "../YukiAssessment.svelte";
 	import { logger } from '$lib/observability/logger';
 
 	import { translate as irisT, useLocale } from '$lib/i18n/context';
@@ -22,7 +23,7 @@
 		TrashIcon
 	} from 'lucide-svelte';
 	import { Collapsible } from 'bits-ui';
-	import { getContext, onMount } from 'svelte';
+	import { getContext, onMount, untrack } from 'svelte';
 	import { page } from '$app/state';
 	import { USER_CTX, type UserCtx } from '$lib/contexts/user-context.context.svelte';
 	import { CHAT_PANEL_CTX, type ChatPanelContext } from '$lib/contexts/chat-panel.context.svelte';
@@ -107,8 +108,7 @@
 	let isAssignMenuOpen = $state(false);
 	let isSetStatusMenuOpen = $state(false);
 	let isMenuOpen = $state(false);
-	// eslint-disable-next-line svelte/valid-compile
-	let detailsLoaded = $state(alwaysExpanded || expanded);
+	let detailsLoaded = $state(untrack(() => alwaysExpanded || expanded));
 
 	$effect(() => {
 		if (alwaysExpanded || expanded) {
@@ -457,6 +457,9 @@
 				</div>
 			</div>
 		</Card.Header>
+		{#if !isSpent || isFocused}
+			<YukiAssessment {alert} />
+		{/if}
 
 		<!-- No padding while a finished card is collapsed: its description is
 		     hidden, and the empty band would split header from footer. -->

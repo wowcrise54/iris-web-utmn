@@ -203,7 +203,7 @@
 	}
 	const time = (stamp?: number) => (stamp == null ? '' : new Date(stamp * 1000).toISOString());
 	$effect(() => {
-		caseId;
+		void caseId;
 		untrack(() => {
 			selectEpoch++;
 			selected = null;
@@ -226,7 +226,7 @@
 	$effect(() => {
 		const scan = page.url.searchParams.get('scan') ?? '';
 		const log = page.url.searchParams.get('log') ?? '';
-		caseId;
+		void caseId;
 		untrack(() => {
 			if (/^[1-9]\d*$/.test(scan) && /^[1-9]\d*$/.test(log)) {
 				fileId = '';
@@ -251,7 +251,7 @@
 	});
 </script>
 
-<svelte:head><title>{irisT('Evidence analysis', $locale)} · IRIS</title></svelte:head>
+<svelte:head><title>{irisT('Evidence analysis', $locale)} · {irisT('IRIS', $locale)}</title></svelte:head>
 <div class="h-full overflow-auto p-6">
 	<div class="mx-auto max-w-6xl space-y-5">
 		<h1 class="text-xl font-semibold">{irisT('Evidence analysis', $locale)}</h1>

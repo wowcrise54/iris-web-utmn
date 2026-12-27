@@ -1,5 +1,6 @@
 """Native module settings and transactional incident ingestion."""
 import copy
+import logging
 from datetime import datetime, timedelta, timezone
 from ipaddress import ip_address
 from itertools import chain
@@ -11,14 +12,15 @@ from app.models.models import IrisModule
 from app.models.maxpatrol import MaxPatrolReceipt
 from app.iris_engine.mail.secrets import encrypt_secret, decrypt_secret
 from iris_maxpatrol_module.collector import (
-    LOOKBACK_DESCRIPTION, Config, positive_int, event_uuid, render_event_tree, compact_alert_source,
-    incident_description, resolve_incident_description,
+    CLOSE_INCIDENT_PARAMETER, LOOKBACK_DESCRIPTION, Client, Config, positive_int, event_uuid,
+    render_event_tree, compact_alert_source, incident_description, resolve_incident_description,
 )
 from iris_maxpatrol_module.edr import EDR_RESPONSE_PARAMETER, ENABLED_PARAMETER, execution_enabled
 
 MODULE = 'iris_maxpatrol_module'
 NAMESPACE = UUID('dc32cd4f-0440-4f48-b09e-e3aeb86cf716')
 EVENT_REFRESH_WINDOW = timedelta(hours=24)
+log = logging.getLogger(__name__)
 
 
 def _asset_text(value):
@@ -102,7 +104,7 @@ def prepare_parameter(name, value, existing=None):
 
 
 def public_config(parameters):
-    result = with_edr_parameter(parameters)
+    result = with_optional_parameters(parameters)
     for parameter in result:
         if parameter['param_name'] == ENABLED_PARAMETER:
             parameter['value'] = execution_enabled(parameters)
@@ -114,11 +116,44 @@ def public_config(parameters):
     return result
 
 
-def with_edr_parameter(parameters):
+def with_optional_parameters(parameters):
     result = copy.deepcopy(parameters or [])
-    if not any(parameter['param_name'] == ENABLED_PARAMETER for parameter in result):
-        result.append(EDR_RESPONSE_PARAMETER.copy())
+    names = {parameter['param_name'] for parameter in result}
+    for parameter in (EDR_RESPONSE_PARAMETER, CLOSE_INCIDENT_PARAMETER):
+        if parameter['param_name'] not in names:
+            result.append(parameter.copy())
     return result
+
+
+def incident_closure_enabled(parameters):
+    return any(parameter['param_name'] == CLOSE_INCIDENT_PARAMETER['param_name']
+               and parameter.get('value') is True for parameter in parameters or ())
+
+
+def close_linked_incident(alert):
+    if (alert.alert_source != 'MaxPatrol SIEM' or not alert.alert_source_ref
+            or not alert.status or alert.status.status_name != 'Closed'):
+        return
+
+    row = db.session.query(IrisModule).filter_by(module_name=MODULE, is_active=True).first()
+    if not row or not incident_closure_enabled(row.module_config):
+        return
+
+    config = configuration(row)
+    if alert.alert_customer_id != config.customer_id:
+        return
+
+    incident_id = alert.alert_source_ref
+    receipt = db.session.get(MaxPatrolReceipt, (config.source_key, incident_id))
+    if receipt is None or receipt.alert_uuid != alert.alert_uuid:
+        return
+
+    client = Client(config)
+    try:
+        client.close_incident(incident_id, alert.alert_id)
+        log.info('MaxPatrol incident closed: alert_id=%s', alert.alert_id)
+    finally:
+        client.close()
 
 
 class IrisStore:

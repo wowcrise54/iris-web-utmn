@@ -174,9 +174,25 @@ class TestsRestCustomDashboards(TestCase):
         agg_names = [a['name'] for a in response['named_aggregations']]
         self.assertIn('mttd_seconds', agg_names)
         self.assertIn('mttr_seconds', agg_names)
+        self.assertIn('mean_first_response_seconds', agg_names)
         self.assertIn('false_positive_rate', agg_names)
         self.assertIn('escalation_rate', agg_names)
         self.assertIn('alerts_window_count', agg_names)
+
+    def test_first_response_preset_renders_duration(self):
+        presets = self._subject.get('/api/v2/custom-dashboards/presets').json()
+        preset = next(item for item in presets if item['id'] == 'preset-alert-first-response')
+        response = self._subject.create(
+            f'/api/v2/custom-dashboards/{STATISTICS_DASHBOARD_UUID}/render',
+            {'definition': {'name': 'response', 'widgets': [preset]}},
+        )
+        self.assertEqual(200, response.status_code)
+        widget = response.json()['widgets'][0]
+        self.assertEqual('mean_first_response_seconds', widget['computed'])
+        self.assertEqual('duration', widget['options']['value_format'])
+        if widget['value'] is not None:
+            self.assertGreaterEqual(widget['value'], 0)
+            self.assertTrue(widget['formatted_value'])
 
     def test_presets_endpoint_returns_entries(self):
         response = self._subject.get('/api/v2/custom-dashboards/presets').json()

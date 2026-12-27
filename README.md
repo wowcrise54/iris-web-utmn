@@ -6,7 +6,7 @@
 <p align="center">
   Incident Response Investigation System
   <br>
-  <i>Current Version v2.4.29</i>
+  <i>IRIS v3.0.0-beta.6 · FastAPI / SvelteKit</i>
   <br>
   <a href="https://v200.beta.dfir-iris.org">Online Demonstration</a>
 </p>
@@ -20,8 +20,9 @@ Iris is a web collaborative platform aiming to help incident responders sharing 
 
 ## Table of contents
 - [Getting Started](#getting-started)
-  - [Run IrisWeb](#run-irisweb)
+  - [Running Iris](#running-iris)
   - [Configuration](#configuration)
+  - [Testing v3](#testing-v3)
 - [Versioning](#versioning)
 - [Showcase](#showcase)
 - [Documentation](#documentation)
@@ -43,74 +44,37 @@ IrisWeb can work without any modules though defaults ones are preinstalled. Head
 to configure and enable them. 
 
 ### Running Iris
-This checkout runs the backend on **FastAPI / Uvicorn**, with the existing web
-interface, REST endpoints, SQLAlchemy models and Socket.IO events of IRIS v2.4.29.
-The application and worker images are built from the local source.
-The default Compose configuration also builds the PostgreSQL initialization and
-Nginx images from `docker/db` and `docker/nginx`. These four services use
-`pull_policy: build`, so `docker compose up -d` automatically builds local images
-and includes changed source files, while reusing Docker's build cache. RabbitMQ
-uses its official image; Dockerfile base images are downloaded as needed.
-The standard stack requires your `.env` and HTTPS certificates. The isolated
-environment below supplies separate test configuration and certificates.
 
-For the prepared local configuration in this checkout, run `docker compose up -d`
-and open `https://localhost`. The administrator username and password are stored
-in `.env` as `IRIS_ADM_USERNAME` and `IRIS_ADM_PASSWORD`. The localhost certificate
-is signed by the IRIS CA under `certificates/rootCA`; `.env` and certificates are
-excluded from the application Docker build context.
+- **Existing local installation on port 18543** — follow [the v3 runbook](v3/README.md)
+  and [the data preservation checklist](AGENTS.md). Use the project
+  `iris-upgrade-2-4-29-fastapi` with all four Compose files, in order,
+  for every operation, including status and shutdown.
+- **New Linux installation** — follow the [standalone quickstart](v3/LINUX-QUICKSTART.md)
+  with its own project and storage.
 
-For a separate local Docker environment with test data and HTTPS:
-
-```powershell
-python tests/upgrade_2_4_29/prepare_stack.py
-docker compose -p iris-upgrade-2-4-29-fastapi -f docker-compose.upgrade-validation.yml up -d
-```
-
-Open `https://localhost:18543`. The isolated test account is `administrator` with
-password `MySuperAdminPassword!` (configured in `tests/upgrade_2_4_29/public.env`).
-The HTTPS certificate is generated locally. Stop this environment with:
-
-```powershell
-docker compose -p iris-upgrade-2-4-29-fastapi -f docker-compose.upgrade-validation.yml down
-```
-
-Migration verification commands and results are documented in
-[tests/upgrade_2_4_29/README.md](tests/upgrade_2_4_29/README.md).
-
-To ease the installation and upgrades, Iris is shipped in Docker containers. Thanks to Docker compose, 
-it can be ready in a few minutes.  
-
-``` bash
-#  Clone the iris-web repository
-git clone https://github.com/dfir-iris/iris-web.git
-cd iris-web
-
-# Checkout to the last tagged version 
-git checkout v2.4.29
-# Copy the environment file 
-cp .env.model .env
-
-# Build and run this checkout's FastAPI backend
-docker compose up -d
-```
-
-Iris shall be available on the host interface, port 443, protocol HTTPS - ``https://<your_instance_ip>``.  
-By default, an ``administrator`` account is created. The password is printed in stdout the very first time Iris is started. It won't be printed anymore after that.  
-``WARNING :: post_init :: create_safe_admin :: >>>`` can be searched in the logs of the `webapp` docker to find the password.  
-The initial password can be set via the [configuration](https://docs.dfir-iris.org/operations/configuration/).   
-
-Iris is split on 5 Docker services, each with a different role.
-
-- ``app``: The core, including web server, DB management, module management etc.
-- ``db``: A PostgresSQL database
-- ``RabbitMQ``: A RabbitMQ engine to handle jobs queuing and processing
-- ``worker``: Jobs handler relying on RabbitMQ
-- ``nginx``: A NGINX reverse proxy
+The active sources are [FastAPI](v3/backend) and [SvelteKit](v3/frontend).
+The root `source/` and default Compose stack are for the historical v2.4.29
+installation. Using the old validation file alone with the local project name
+can replace services or select a different database. See [recovery notes](AGENTS.md)
+before working with historical storage.
 
 ### Configuration
 There are three different options for configuring the settings and credentials: Azure Key Vault, Environment Variables and Configuration Files. This is also the order of priority, if a settings is not set it will fall back on the next option.
 For all available configuration options see [configuration](https://docs.dfir-iris.org/operations/configuration/).
+
+### Testing v3
+
+See [backend test setup](v3/backend/tests/README.md) for the disposable
+PostgreSQL tests. From `v3/frontend`, use Node 22 and run the same checks as
+[the repository workflow](.github/workflows/ci.yml) in a clean checkout.
+
+```sh
+npm ci --no-audit --no-fund
+npm run check
+npx --no-install eslint src --max-warnings 0
+npm run test:unit -- --run --maxWorkers=2 --minWorkers=1
+npm run build
+```
 
 ## Versioning
 Starting from version 2.0.0, Iris is following the [Semantic Versioning 2.0](https://semver.org/) guidelines.   

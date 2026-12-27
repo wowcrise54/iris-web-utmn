@@ -1,5 +1,5 @@
 <script lang="ts">
-	import { translate as t, useLocale } from '$lib/i18n/context';
+	import { translate as irisT, useLocale } from '$lib/i18n/context';
 	import { Button } from '$lib/components/ui/button';
 	import * as Dialog from '$lib/components/ui/dialog';
 	import type { GraphEdit, GraphNode, GraphRelation, GraphRelationType } from './types';
@@ -111,19 +111,19 @@
 >
 	<Dialog.Content class="max-w-lg">
 		<Dialog.Header>
-			<Dialog.Title>{t(title, $locale)}</Dialog.Title>
+			<Dialog.Title>{irisT(title, $locale)}</Dialog.Title>
 		</Dialog.Header>
 		<form class="space-y-3" onsubmit={submit}>
 			{#if edit.remove}
 				<p class="break-words text-sm">{edit.label}</p>
 				{#if edit.resource === 'nodes'}
 					<p class="text-sm text-muted-foreground">
-						{t('Connections to this node will also be deleted.', $locale)}
+						{irisT('Connections to this node will also be deleted.', $locale)}
 					</p>
 				{/if}
 			{:else}
 				<label class="block space-y-1 text-sm">
-					<span>{t('Name', $locale)}</span>
+					<span>{irisT('Name', $locale)}</span>
 					<input
 						class="w-full rounded-md border bg-background px-2 py-1"
 						bind:value={label}
@@ -135,19 +135,19 @@
 				{#if edit.resource === 'views'}
 					<label class="flex items-center gap-2 text-sm">
 						<input type="checkbox" bind:checked={shared} />
-						{t('Share with case members', $locale)}
+						{irisT('Share with case members', $locale)}
 					</label>
 					<label class="flex items-center gap-2 text-sm">
 						<input type="checkbox" bind:checked={capture} />
-						{t('Save a PNG snapshot', $locale)}
+						{irisT('Save a PNG snapshot', $locale)}
 					</label>
 					<label class="flex items-center gap-2 text-sm">
 						<input type="checkbox" bind:checked={reportDefault} disabled={!reportReady} />
-						{t('Use this view in investigation reports', $locale)}
+						{irisT('Use this view in investigation reports', $locale)}
 					</label>
 				{:else if edit.resource === 'nodes'}
 					<label class="block space-y-1 text-sm">
-						<span>{t('Description', $locale)}</span>
+						<span>{irisT('Description', $locale)}</span>
 						<textarea
 							class="w-full rounded-md border bg-background px-2 py-1"
 							bind:value={description}
@@ -157,16 +157,16 @@
 					</label>
 				{:else if edit.resource === 'edges'}
 					{#snippet endpoints()}
-						<option value="" disabled>{t('Select a node', $locale)}</option>
+						<option value="" disabled>{irisT('Select a node', $locale)}</option>
 						{#each nodes as node (node.key)}
 							<option value={node.key}>{node.label} ({node.key})</option>
 						{/each}
 					{/snippet}
 					<label class="block space-y-1 text-sm">
-						<span>{t('Source', $locale)}</span>
+						<span>{irisT('Source', $locale)}</span>
 						<select
 							class="w-full rounded-md border bg-background px-2 py-1"
-							aria-label={t('Source', $locale)}
+							aria-label={irisT('Source', $locale)}
 							bind:value={source}
 							required
 						>
@@ -174,10 +174,10 @@
 						</select>
 					</label>
 					<label class="block space-y-1 text-sm">
-						<span>{t('Target', $locale)}</span>
+						<span>{irisT('Target', $locale)}</span>
 						<select
 							class="w-full rounded-md border bg-background px-2 py-1"
-							aria-label={t('Target', $locale)}
+							aria-label={irisT('Target', $locale)}
 							bind:value={target}
 							required
 						>
@@ -186,19 +186,19 @@
 					</label>
 					<label class="flex items-center gap-2 text-sm">
 						<input type="checkbox" bind:checked={directed} />
-						{t('Directed connection', $locale)}
+						{irisT('Directed connection', $locale)}
 					</label>
 					<label class="block space-y-1 text-sm">
-						<span>{t('Connection type', $locale)}</span>
+						<span>{irisT('Connection type', $locale)}</span>
 						<select class="w-full rounded-md border bg-background px-2 py-1" bind:value={relation}>
-							<option value="">{t('Unspecified', $locale)}</option>
+							<option value="">{irisT('Unspecified', $locale)}</option>
 							{#each relationTypes as type (type.id)}
-								<option value={type.name}>{t(type.label, $locale)}</option>
+								<option value={type.name}>{irisT(type.label, $locale)}</option>
 							{/each}
 						</select>
 					</label>
 					<label class="block space-y-1 text-sm">
-						<span>{t('Supporting event IDs', $locale)}</span>
+						<span>{irisT('Supporting event IDs', $locale)}</span>
 						<input
 							class="w-full rounded-md border bg-background px-2 py-1"
 							bind:value={eventIds}
@@ -208,13 +208,13 @@
 					</label>
 				{/if}
 			{/if}
-			{#if error}<p class="text-sm text-destructive" role="alert">{t(error, $locale)}</p>{/if}
+			{#if error}<p class="text-sm text-destructive" role="alert">{irisT(error, $locale)}</p>{/if}
 			<div class="flex justify-end gap-2">
 				<Button type="button" variant="outline" disabled={saving} onclick={onClose}
-					>{t('Cancel', $locale)}</Button
+					>{irisT('Cancel', $locale)}</Button
 				>
 				<Button type="submit" variant={edit.remove ? 'destructive' : 'default'} disabled={saving}>
-					{t(edit.remove ? 'Delete' : 'Save', $locale)}
+					{irisT(edit.remove ? 'Delete' : 'Save', $locale)}
 				</Button>
 			</div>
 		</form>

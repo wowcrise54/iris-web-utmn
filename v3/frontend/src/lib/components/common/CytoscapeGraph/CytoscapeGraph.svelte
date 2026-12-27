@@ -14,6 +14,8 @@
   - `nodeTooltip` renders a hover card next to the pointer.
 -->
 <script lang="ts">
+	import { translate as irisT, useLocale } from '$lib/i18n/context';
+	const locale = useLocale();
 	import { onMount, type Snippet } from 'svelte';
 	import { mode } from 'mode-watcher';
 	import type {
@@ -350,7 +352,7 @@
 			? 'ring-2 ring-inset ring-primary/40'
 			: ''}"
 		role="application"
-		aria-label="Graph canvas"
+		aria-label={irisT('Graph canvas', $locale)}
 		tabindex={clickToUse ? 0 : undefined}
 		data-testid="cytoscape-canvas"
 		oncontextmenu={(e) => e.preventDefault()}

@@ -145,6 +145,31 @@ def harness(*, json_deserializer=None):
 
 
 class StorageTests(unittest.TestCase):
+    def test_only_enabled_closure_of_a_verified_import_sends_a_transition(self):
+        with harness() as h, patch.object(h.business, 'Client') as client:
+            module = h.db.session.get(h.Module, 1)
+            settings = h.business.public_config(module.module_config)
+            setting = next(p for p in settings if p['param_name'] == 'close_incident_on_alert_close')
+            self.assertIs(setting['default'], False)
+            alert = types.SimpleNamespace(alert_id=42, alert_uuid=uuid4(), alert_source='MaxPatrol SIEM',
+                alert_source_ref='incident-id', alert_customer_id=h.config.customer_id,
+                status=types.SimpleNamespace(status_name='Closed'))
+            h.business.close_linked_incident(alert)
+            setting['value'] = True
+            module.module_config = [*module.module_config, setting]
+            h.business.close_linked_incident(alert)
+            h.db.session.add(h.models.MaxPatrolReceipt(source_key=h.config.source_key,
+                incident_id=alert.alert_source_ref, alert_uuid=alert.alert_uuid,
+                imported_at=datetime.now(timezone.utc)))
+            h.db.session.commit()
+            alert.status.status_name = 'Merged'
+            h.business.close_linked_incident(alert)
+            client.assert_not_called()
+            alert.status.status_name = 'Closed'
+            h.business.close_linked_incident(alert)
+            client.return_value.close_incident.assert_called_once_with('incident-id', 42)
+            client.return_value.close.assert_called_once()
+
     def test_background_alert_history_persists_without_a_request_user(self):
         with harness() as h, patch.dict(sys.modules, {
                 'app.web': types.SimpleNamespace(current_app=None),

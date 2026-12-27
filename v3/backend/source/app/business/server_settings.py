@@ -4,12 +4,14 @@
 
 """Business-layer re-exports for server-settings persistence."""
 
+from app.datamgmt.alerts.alert_assignment import assignment_candidates
 from app.datamgmt.manage.manage_srv_settings_db import get_alembic_revision
 from app.datamgmt.manage.manage_srv_settings_db import get_server_settings_as_dict
 from app.datamgmt.manage.manage_srv_settings_db import get_srv_settings
 
 
 __all__ = [
+    'assignment_candidates',
     'get_alembic_revision',
     'get_server_settings_as_dict',
     'get_srv_settings',

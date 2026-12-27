@@ -29,7 +29,7 @@
 		'aria-label'?: string;
 		onValueChange?: (value: string) => void;
 		hasError?: boolean;
-		[key: string]: any;
+		[key: string]: unknown;
 	} = $props();
 
 	// Transform IOC types to SearchableSelect items format

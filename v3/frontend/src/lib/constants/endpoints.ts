@@ -1,10 +1,10 @@
-function buildParameters(parameters: Record<string, any>) {
+function buildParameters(parameters: object) {
 	if (!parameters) {
 		return '';
 	}
-	return `?${Object.keys(parameters)
-		.map((key) => {
-			return `${key}=${parameters[key]}`;
+	return `?${Object.entries(parameters)
+		.map(([key, value]) => {
+			return `${key}=${value}`;
 		})
 		.join('&')}`;
 }

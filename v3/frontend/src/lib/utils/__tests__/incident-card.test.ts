@@ -14,8 +14,11 @@ describe('incident card draft', () => {
 				revision: 3,
 				fields: { title: { value: 'X', mode: 'manual', source: 'case', status: 'manual' } },
 				selections: {},
-				meta: { author: 'A' }
-			} as any)
+				meta: { case_id: 2 },
+				derived: { importance: null, priority: null, incident_duration_seconds: null },
+				catalog: { sections: [] },
+				warnings: []
+			})
 		).toEqual({
 			schema_version: 1,
 			revision: 3,
@@ -26,13 +29,13 @@ describe('incident card draft', () => {
 
 describe('live incident calculations', () => {
 	it('recalculates importance, automatic priority and finished duration from current fields', () => {
-		const fields: any = {
-			categories: { value: [2] },
-			prioritization_type: { value: 'target' },
-			priority_override: { value: 9, mode: 'auto' },
-			completed: { value: true },
-			occurred_at: { value: '2026-10-20T00:00:00Z' },
-			incident_ended_at: { value: '2026-10-20T01:30:00Z' }
+		const fields: Parameters<typeof deriveCard>[0] = {
+			categories: { mode: 'auto', source: null, status: 'ok', value: [2] },
+			prioritization_type: { mode: 'auto', source: null, status: 'ok', value: 'target' },
+			priority_override: { mode: 'auto', source: null, status: 'ok', value: 9 },
+			completed: { mode: 'auto', source: null, status: 'ok', value: true },
+			occurred_at: { mode: 'auto', source: null, status: 'ok', value: '2026-10-20T00:00:00Z' },
+			incident_ended_at: { mode: 'auto', source: null, status: 'ok', value: '2026-10-20T01:30:00Z' }
 		};
 		expect(deriveCard(fields)).toEqual({
 			importance: 'high',

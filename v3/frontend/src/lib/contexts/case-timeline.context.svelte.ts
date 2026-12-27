@@ -62,15 +62,13 @@ export const createCaseTimelineContext = (getCaseId: () => number | null) => {
 
 	const mutation = $state<{ error: string | null }>({ error: null });
 
-	const currentCaseId = $derived(() => getCaseId());
+	const currentCaseId = () => getCaseId();
 
-	const currentEvent = $derived(() =>
-		ui.selectedEventId !== undefined ? byId[ui.selectedEventId] : undefined
-	);
+	const currentEvent = () =>
+		ui.selectedEventId !== undefined ? byId[ui.selectedEventId] : undefined;
 
-	const events = $derived(() =>
-		list.eventIds.map((id) => byId[id]).filter((event): event is CaseTimelineEvent => !!event)
-	);
+	const events = () =>
+		list.eventIds.map((id) => byId[id]).filter((event): event is CaseTimelineEvent => !!event);
 
 	const replaceEventsState = (events: CaseTimelineEvent[]) => {
 		for (const k of Object.keys(byId)) delete byId[Number(k)];

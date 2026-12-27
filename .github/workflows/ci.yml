@@ -44,3 +44,67 @@ jobs:
           source venv/bin/activate
           pip install -r requirements.txt
           PYTHONUNBUFFERED=true python -m unittest --verbose
+
+  v3-backend:
+    name: IRIS v3 backend and PostgreSQL migrations
+    runs-on: ubuntu-24.04
+    timeout-minutes: 20
+    permissions:
+      contents: read
+    defaults:
+      run:
+        working-directory: v3/backend
+    services:
+      postgres:
+        image: postgres:18
+        env:
+          POSTGRES_USER: iris_test
+          POSTGRES_PASSWORD: local_ci_only
+          POSTGRES_DB: iris_tests
+        ports:
+          - 5432/tcp
+        options: >-
+          --health-cmd "pg_isready -U iris_test -d iris_tests"
+          --health-interval 5s --health-timeout 5s --health-retries 12
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+          cache: pip
+          cache-dependency-path: v3/backend/tests/requirements*.txt
+      - name: Install test dependencies
+        run: |
+          sudo apt-get update
+          sudo env DEBIAN_FRONTEND=noninteractive apt-get install -y --no-install-recommends tshark libseccomp2 fonts-liberation2
+          python -m pip install -r tests/requirements-unit.txt ruff==0.17.1
+      - run: ruff check source/app
+      - name: Test native modules and bootstrap with disposable PostgreSQL
+        env:
+          IRIS_ASSIGNMENT_TEST_URL: postgresql://iris_test:local_ci_only@127.0.0.1:${{ job.services.postgres.ports['5432'] }}/iris_tests
+          MAXPATROL_TEST_POSTGRES_URL: postgresql://iris_test:local_ci_only@127.0.0.1:${{ job.services.postgres.ports['5432'] }}/iris_tests
+        run: python -m pytest tests -o 'python_files=test_*.py' -q -rs
+
+  v3-frontend:
+    name: IRIS v3 frontend
+    runs-on: ubuntu-24.04
+    timeout-minutes: 25
+    permissions:
+      contents: read
+    defaults:
+      run:
+        working-directory: v3/frontend
+    env:
+      NODE_OPTIONS: --max-old-space-size=6144
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+          cache-dependency-path: v3/frontend/package-lock.json
+      - run: npm ci --no-audit --no-fund
+      - run: npm run check
+      - run: npx --no-install eslint src --max-warnings 0
+      - run: npm run test:unit -- --run --maxWorkers=2 --minWorkers=1
+      - run: npm run build

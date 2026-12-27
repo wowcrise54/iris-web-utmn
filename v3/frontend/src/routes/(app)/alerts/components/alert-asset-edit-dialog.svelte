@@ -3,6 +3,7 @@
   as `alert-ioc-edit-dialog` — see the note there.
 -->
 <script lang="ts">
+	import { untrack } from 'svelte';
 	import { translate as irisT, useLocale } from '$lib/i18n/context';
 	const irisLocale = useLocale();
 
@@ -35,8 +36,7 @@
 	let { open = $bindable(), asset, saving = false, onClose, onSave }: Props = $props();
 
 	// See the IOC dialog: the effect below only runs after first render.
-	// eslint-disable-next-line svelte/valid-compile
-	let form = $state<AlertAssetForm>(alertAssetForm(asset));
+	let form = $state<AlertAssetForm>(untrack(() => alertAssetForm(asset)));
 	let assetTypes = $state<AssetType[]>([]);
 	let optionsLoaded = $state(false);
 

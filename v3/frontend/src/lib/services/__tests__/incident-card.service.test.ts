@@ -15,8 +15,12 @@ describe('incident card service', () => {
 				schema_version: 1,
 				revision: 4,
 				fields: {},
-				selections: {}
-			} as any);
+				selections: {},
+				meta: { case_id: 2 },
+				derived: { importance: null, priority: null, incident_duration_seconds: null },
+				catalog: { sections: [] },
+				warnings: []
+			});
 			expect.fail('must reject');
 		} catch (e) {
 			expect(e).toBeInstanceOf(IncidentCardError);

@@ -200,7 +200,6 @@ class AnthropicProvider(LLMProvider):
                 # (e.g. `ping`, `error`). Handle `error` specially, ignore
                 # anything else forward-compatibly.
                 if event_type == 'error':
-                    err = payload.get('error', {})
                     yield Error(
                         message='Provider stream failed. You can continue the analysis.',
                         provider_code='stream_error',

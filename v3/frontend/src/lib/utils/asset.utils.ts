@@ -14,7 +14,7 @@ export function deduplicateAssets(assetList: Asset[]): Asset[] {
 	});
 }
 
-export function escapeCSVValue(value: any): string {
+export function escapeCSVValue(value: unknown): string {
 	if (value === null || typeof value === 'undefined') {
 		return '';
 	}

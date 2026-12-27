@@ -7,14 +7,14 @@
 	import { Button } from '$lib/components/ui/button';
 	import { RefreshCw } from 'lucide-svelte';
 
-	export let error: any = null;
+	export let error: unknown = null;
 	export let onRetry: (() => void) | null = null;
 	export let showRetryButton = true;
 
 	$: isCors = isCorsError(error);
 	$: errorMessage = getErrorMessage(error);
 
-	function getErrorMessage(err: any): string {
+	function getErrorMessage(err: unknown): string {
 		if (!err) return 'An unknown error occurred';
 
 		if (isCorsError(err)) {

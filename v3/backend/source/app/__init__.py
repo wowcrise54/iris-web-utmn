@@ -17,7 +17,7 @@
 #  Inc., 51 Franklin Street, Fifth Floor, Boston, MA  02110-1301, USA.
 
 import os
-from app import legacy_collections
+from app import legacy_collections as legacy_collections  # Install compatibility aliases before document imports.
 from app.web import IRISApp as Flask
 from app.web import g
 from app.web import request
@@ -30,14 +30,11 @@ from app.extensions import Marshmallow
 from app.socket_transport import SocketIO
 from app.socket_transport import Namespace
 
-from werkzeug.middleware.proxy_fix import ProxyFix
-
 from app.cors import DEV_ORIGINS
 from app.cors import ANY_ORIGIN
 from app.cors import apply_cors_headers
 from app.cors import preflight_response
 from app.flask_dropzone import Dropzone
-from app.socket_io_queue import socket_io_queue_kwargs
 from app.configuration import Config
 from app.iris_engine.tasker.celery import make_celery
 from app.iris_engine.tasker.celery import set_celery_flask_context
@@ -626,7 +623,7 @@ from app.blueprints.socket_io_event_handlers.update_event_handlers import regist
 from app.blueprints.socket_io_event_handlers.notification_event_handlers import register_notification_socket_handlers
 from app.blueprints.socket_io_event_handlers.collab_event_handlers import register_collab_socket_handlers
 
-from app.blueprints.socket_io_event_handlers import graph_event_handlers as _graph_event_handlers
+from app.blueprints.socket_io_event_handlers import graph_event_handlers as graph_event_handlers  # Register socket callbacks.
 
 register_case_event_handlers()
 register_notes_event_handlers()

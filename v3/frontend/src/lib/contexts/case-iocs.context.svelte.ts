@@ -68,13 +68,12 @@ export const createCaseIocsContext = (getCaseId: () => number | null) => {
 
 	const mutation = $state<{ error: string | null }>({ error: null });
 
-	const currentCaseId = $derived(() => getCaseId());
+	const currentCaseId = () => getCaseId();
 
-	const currentIoc = $derived(() =>
-		ui.selectedIocId !== undefined ? byId[ui.selectedIocId] : undefined
-	);
+	const currentIoc = () =>
+		ui.selectedIocId !== undefined ? byId[ui.selectedIocId] : undefined;
 
-	const iocs = $derived(() => list.ids.map((id) => byId[id]).filter((ioc): ioc is Ioc => !!ioc));
+	const iocs = () => list.ids.map((id) => byId[id]).filter((ioc): ioc is Ioc => !!ioc);
 
 	const replaceListState = (items: Ioc[]) => {
 		const nextIds: number[] = [];

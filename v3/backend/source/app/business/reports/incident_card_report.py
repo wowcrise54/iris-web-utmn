@@ -195,7 +195,8 @@ def build_export(snapshot, timezone_name="Asia/Yekaterinburg"):
 
     for index, key in INLINE_FIELDS.items():
         target = paragraph(index)
-        label = target.text.replace("\t", " ").strip()
+        # Only the final line shares space with the value. RAQM expects one line.
+        label = target.text.replace("\t", " ").strip().rsplit("\n", 1)[-1]
         available = max(18, width - font.getlength(label) / 10 * 25.4 / 72 - 7)
         insert_inline(target, fit(key, available))
     for key, indexes in NARRATIVE_FIELDS.items():

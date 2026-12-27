@@ -73,7 +73,21 @@ export default defineConfig({
 		sveltekit()
 	],
 
-	...(uploadSourceMaps && { build: { sourcemap: 'hidden' as const } }),
+	build: {
+		...(uploadSourceMaps && { sourcemap: 'hidden' as const }),
+		rollupOptions: {
+			output: {
+				// Include each engine's dependencies in its chunk. Splitting out only
+				// ProseMirror itself can create a cycle with its orderedmap dependency.
+				manualChunks(id) {
+					if (id.includes('/node_modules/@tiptap/core/')) return 'editor-core';
+					if (id.includes('/node_modules/markdown-it/')) return 'markdown-parser';
+					if (id.includes('/node_modules/yjs/')) return 'collaboration';
+					if (id.includes('/node_modules/zrender/')) return 'zrender';
+				}
+			}
+		}
+	},
 
 	// No `test` block here on purpose — Vitest prefers `vitest.config.ts` and
 	// ignores this file's, so the copy that used to live here was dead config.

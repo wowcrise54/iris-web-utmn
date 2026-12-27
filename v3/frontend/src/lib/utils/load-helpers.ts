@@ -8,7 +8,7 @@ export async function safeLoadData<T>(
 	dataPromise: Promise<T>,
 	fallback: T,
 	context: string
-): Promise<{ data: T; error: any | null }> {
+): Promise<{ data: T; error: unknown }> {
 	try {
 		const data = await dataPromise;
 		return { data, error: null };

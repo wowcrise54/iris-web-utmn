@@ -1633,6 +1633,7 @@ class ServerSettingsSchema(ma.SQLAlchemyAutoSchema):
     # backend DSN — `chatbot_api_key` is load-only so a GET never emits
     # even the ciphertext, and a `chatbot_api_key_set` companion boolean
     # is attached in the read path (see manage_routes/server.py).
+    chatbot_auto_alerts = fields.Boolean(required=False)
     chatbot_enabled: Optional[bool] = fields.Boolean(required=False)
     chatbot_provider: Optional[str] = fields.String(
         required=False, allow_none=True)
@@ -1674,8 +1675,21 @@ class ServerSettingsSchema(ma.SQLAlchemyAutoSchema):
         # `id` is excluded because the row is a singleton — there's
         # only ever id=1 and the API shouldn't expose a way to change
         # it.
-        exclude = ('id',)
+        exclude = ('id', 'alert_assignment_last_id')
         unknown = EXCLUDE
+
+    alert_assignment_users = fields.List(
+        fields.Integer(strict=True, validate=Range(min=1, max=2**63 - 1)), required=False)
+
+    @validates_schema
+    def validate_assignment_users(self, data, **kwargs):
+        from app.datamgmt.alerts.alert_assignment import assignment_candidates
+
+        members = data.get('alert_assignment_users')
+        if members and (len(set(members)) != len(members) or
+                        len(assignment_candidates(db.session, members)) != len(members)):
+            raise ValidationError('Select distinct active analysts with alert read and write access.',
+                                  field_name='alert_assignment_users')
 
 
 class ChatbotPolicySchema(ma.SQLAlchemyAutoSchema):
@@ -2648,6 +2662,13 @@ class AlertSchema(ma.SQLAlchemyAutoSchema):
     owner = ma.Nested(UserSchema, only=['id', 'user_name', 'user_login', 'user_email'])
     iocs = ma.Nested(IocSchema, many=True)
     assets = ma.Nested(CaseAssetsSchema, many=True, exclude=['alerts'])
+    yuki_runs = fields.Method('_analysis_history', dump_only=True)
+
+    def _analysis_history(self, alert):
+        return [dict(id=r.id, state=r.state, updated=r.updated.isoformat(),
+                     model=r.model, coverage=r.coverage, tp=r.tp, reason=r.reason)
+                for r in getattr(alert, 'yuki_runs', ())]
+
     artifacts = fields.Method('_artifacts', dump_only=True)
     resolution_status = ma.Nested(AlertResolutionSchema)
     cases = fields.Pluck(AlertCaseSchema, 'case_id', many=True, required=False)
@@ -2656,6 +2677,7 @@ class AlertSchema(ma.SQLAlchemyAutoSchema):
 
     class Meta:
         model = Alert
+        dump_only = ('closed_or_escalated_at', 'completion_owner_id')
         include_relationships = True
         include_fk = True
         load_instance = True

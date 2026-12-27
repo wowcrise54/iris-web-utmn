@@ -181,21 +181,18 @@ export const createWarRoomNotesContext = (getWarRoomId: () => number | null) => 
 
 	const mutation = $state<{ error: string | null }>({ error: null });
 
-	const currentWarRoomId = $derived(() => getWarRoomId());
+	const currentWarRoomId = () => getWarRoomId();
 
-	const currentNote = $derived(() =>
-		ui.selectedNoteId !== undefined ? byId[ui.selectedNoteId] : undefined
-	);
+	const currentNote = () =>
+		ui.selectedNoteId !== undefined ? byId[ui.selectedNoteId] : undefined;
 
-	const folders = $derived(() =>
+	const folders = () =>
 		list.folderIds
 			.map((id) => foldersById[id])
-			.filter((folder): folder is WarRoomNoteFolderTreeNode => !!folder)
-	);
+			.filter((folder): folder is WarRoomNoteFolderTreeNode => !!folder);
 
-	const notes = $derived(() =>
-		list.noteIds.map((id) => byId[id]).filter((note): note is WarRoomNote => !!note)
-	);
+	const notes = () =>
+		list.noteIds.map((id) => byId[id]).filter((note): note is WarRoomNote => !!note);
 
 	/** Replace the in-memory note reference inside the cached tree. */
 	const updateNoteInTree = (note: WarRoomNote) => {

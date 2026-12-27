@@ -1,4 +1,4 @@
-export interface PageData<T = any> {
+export interface PageData<T = unknown> {
 	// Current page data items
 	items: T[];
 

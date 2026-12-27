@@ -73,6 +73,16 @@
 	let form = $state<Partial<ServerSettings>>({});
 
 	// Backup state
+	const participants = $derived(form.alert_assignment_users ?? []);
+	const candidates = $derived(payload?.alert_assignment_candidates ?? []);
+	const unavailable = $derived(participants.filter((id) => !candidates.some((u) => u.id === id)));
+
+	function toggleParticipant(id: number) {
+		form.alert_assignment_users = participants.includes(id)
+			? participants.filter((member) => member !== id)
+			: [...participants, id];
+	}
+
 	let backupBusy = $state(false);
 	let backupLogs = $state<string[] | null>(null);
 	let backupError = $state<string | null>(null);
@@ -129,6 +139,7 @@
 		if (payload == null) return false;
 		const original = (payload.settings as ServerSettings)[key];
 		const current = (form as Partial<ServerSettings>)[key];
+		if (key === 'alert_assignment_users') return JSON.stringify(original) !== JSON.stringify(current);
 		// Compare with `!==` after normalising null/undefined since
 		// the schema marshals empty strings as null on the wire.
 		return (original ?? null) !== (current ?? null);
@@ -558,6 +569,46 @@
 							/>
 							<span class="text-xs">{irisT("Require at least one digit", $irisLocale)}</span>
 						</label>
+					</div>
+				</section>
+
+				<section class="rounded-md border">
+					<header class="flex items-center justify-between gap-2 border-b bg-muted/30 px-3 py-2">
+						<h2 class="flex items-center gap-2 text-xs font-semibold uppercase tracking-wide text-muted-foreground">
+							<InboxIcon size={14} />
+							{irisT("Automatic alert assignment", $irisLocale)}
+						</h2>
+						{#if participants.length}
+							<Button variant="outline" size="sm" disabled={saving} onclick={() => (form.alert_assignment_users = [])}>
+								{irisT("Clear selection", $irisLocale)}
+							</Button>
+						{/if}
+					</header>
+					<div class="space-y-3 p-4 text-xs">
+						<p class="text-muted-foreground">
+							{irisT("New unassigned alerts rotate in selection order. Users without customer access are skipped. Clear all selections and save to disable.", $irisLocale)}
+						</p>
+						<div class="max-h-64 divide-y overflow-y-auto">
+							{#each candidates as user (user.id)}
+								<label class="flex cursor-pointer items-center gap-2 py-2">
+									<input type="checkbox" disabled={saving} checked={participants.includes(user.id)}
+										onchange={() => toggleParticipant(user.id)} />
+									<span>{user.name || user.login}</span>
+									<span class="text-muted-foreground">@{user.login}</span>
+									{#if participants.includes(user.id)}
+										<span class="ml-auto rounded bg-muted px-2 py-1 font-mono">#{participants.indexOf(user.id) + 1}</span>
+									{/if}
+								</label>
+							{:else}
+								<p>{irisT("No active analysts with alert read and write access.", $irisLocale)}</p>
+							{/each}
+							{#each unavailable as id (id)}
+								<label class="flex items-center gap-2 py-2 text-destructive">
+									<input type="checkbox" checked disabled={saving} onchange={() => toggleParticipant(id)} />
+									#{id} · {irisT("Unavailable. Uncheck to remove from rotation.", $irisLocale)}
+								</label>
+							{/each}
+						</div>
 					</div>
 				</section>
 

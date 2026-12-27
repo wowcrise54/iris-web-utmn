@@ -79,6 +79,10 @@ class Alert(db.Model):
     # modification_history keys.
     date_update = Column(DateTime, nullable=True)
     resolved_at = Column(DateTime, nullable=True)
+    # Independent of the resolution verdict. Set once by the status trigger
+    # or explicitly when a batch is escalated into a newly created case.
+    closed_or_escalated_at = Column(DateTime, nullable=True)
+    completion_owner_id = Column(BigInteger, nullable=True)
 
     owner = relationship('User', foreign_keys=[alert_owner_id])
     severity = relationship('Severity')
@@ -95,6 +99,22 @@ class Alert(db.Model):
     assets = relationship('CaseAssets', secondary=alert_assets_association, back_populates='alerts')
     iocs = relationship('Ioc', secondary=alert_iocs_association, back_populates='alerts')
     artifacts = relationship('AlertArtifact', back_populates='alert', cascade='all, delete-orphan')
+
+    yuki_runs = relationship('AlertAnalysis', order_by='AlertAnalysis.id.desc()',
+                             passive_deletes='all', lazy='selectin')
+
+
+class AlertAnalysis(db.Model):
+    __tablename__ = 'alert_analysis'
+    id = Column(BigInteger, primary_key=True)
+    alert_id = Column(ForeignKey('alerts.alert_id', ondelete='CASCADE'), nullable=False, index=True)
+    state = Column(String(16), nullable=False, server_default='queued')
+    updated = Column(DateTime(timezone=True), nullable=False, server_default=text('now()'))
+    model = Column(Text)
+    coverage = Column(JSON)
+    tp = Column(Integer)
+    reason = Column(Text)
+    tokens = Column(Integer)
 
 
 class Severity(db.Model):

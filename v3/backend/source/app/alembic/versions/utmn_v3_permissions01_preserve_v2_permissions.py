@@ -10,6 +10,7 @@ depends_on = None
 V2_FULL = 0xffff
 V3_FULL = 0xfffffff
 
+
 def translate_mask(mask):
     if mask == V2_FULL:
         return V3_FULL
@@ -24,11 +25,13 @@ def translate_mask(mask):
         result |= 0x4000
     return result
 
+
 def upgrade():
     connection = op.get_bind()
     for group_id, mask in connection.execute(text('SELECT group_id, group_permissions FROM groups')):
         connection.execute(text('UPDATE groups SET group_permissions = :mask WHERE group_id = :id'),
                            {'mask': translate_mask(mask), 'id': group_id})
+
 
 def downgrade():
     raise RuntimeError('Restore the preserved PG12 snapshot to roll back across the v2/v3 schema boundary')

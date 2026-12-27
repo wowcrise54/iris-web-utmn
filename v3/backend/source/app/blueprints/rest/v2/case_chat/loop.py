@@ -250,6 +250,7 @@ def run_one_iteration(
 
 # ---- Internals -----------------------------------------------------
 
+
 def _tool_result_content(result: Any) -> Any:
     """Coerce a `dispatch_tool_call` return into a shape Anthropic
     accepts for `tool_result.content`.

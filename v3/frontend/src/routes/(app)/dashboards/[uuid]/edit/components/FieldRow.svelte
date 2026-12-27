@@ -40,6 +40,12 @@
 		return schema.columns[field.table] ?? [];
 	});
 
+	function columnLabel(column: string) {
+		if (field.table !== 'computed') return column;
+		const metric = schema?.named_aggregations.find((item) => item.name === column);
+		return metric ? irisT(metric.label, $irisLocale) : column;
+	}
+
 	function patch(updates: Partial<DashboardWidgetField>) {
 		onChange({ ...field, ...updates });
 	}
@@ -62,10 +68,10 @@
 		</Select>
 
 		<Select value={field.column ?? ''} onValueChange={(v) => patch({ column: v })} type="single">
-			<SelectTrigger>{field.column || 'Column'}</SelectTrigger>
+			<SelectTrigger>{columnLabel(field.column) || 'Column'}</SelectTrigger>
 			<SelectContent>
 				{#each columnOptions as c (c)}
-					<SelectItem value={c}>{c}</SelectItem>
+					<SelectItem value={c}>{columnLabel(c)}</SelectItem>
 				{/each}
 			</SelectContent>
 		</Select>

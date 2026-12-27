@@ -2,8 +2,8 @@
 	import 'vis-timeline/styles/vis-timeline-graph2d.min.css';
 
 	import { onMount } from 'svelte';
-	import { DataSet } from 'vis-data';
-	import { Timeline, type TimelineOptions } from 'vis-timeline';
+	import { DataSet } from 'vis-data/esnext';
+	import { Timeline, type TimelineOptions } from 'vis-timeline/esnext';
 
 	export type VisTimelineItem = {
 		id: string;

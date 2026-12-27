@@ -75,21 +75,19 @@ export const createCaseDatastoreContext = (getCaseId: () => number | null) => {
 		showAddFolderModal: false
 	});
 
-	const currentCaseId = $derived(() => getCaseId());
+	const currentCaseId = () => getCaseId();
 
-	const files = $derived(() => collectFiles(tree.data));
+	const files = () => collectFiles(tree.data);
 
-	const total = $derived(() => files().length);
+	const total = () => files().length;
 
-	const currentFolder = $derived(() =>
+	const currentFolder = () =>
 		ui.selectedFolderId !== undefined && tree.rootId !== null
 			? findFolderNode(tree.data, ui.selectedFolderId)
-			: null
-	);
+			: null;
 
-	const currentFile = $derived(() =>
-		ui.selectedFileId !== undefined ? fileById[ui.selectedFileId] : undefined
-	);
+	const currentFile = () =>
+		ui.selectedFileId !== undefined ? fileById[ui.selectedFileId] : undefined;
 
 	const loadTree = async (options: ApiOptions = {}) => {
 		const caseId = getCaseId();

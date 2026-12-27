@@ -1,5 +1,5 @@
 <script lang="ts">
-	import { translate, useLocale } from '$lib/i18n/context';
+	import { translate as irisT, useLocale } from '$lib/i18n/context';
 	import { Button } from '$lib/components/ui/button';
 
 	type Row = { id: string; cells: string[]; editable?: boolean };
@@ -26,7 +26,7 @@
 	} = $props();
 
 	const locale = useLocale();
-	const t = (key: string) => translate(key, $locale);
+	const t = (key: string) => irisT(key, $locale);
 	const pageSize = 50;
 	let kind = $state<'nodes' | 'edges'>('nodes');
 	let filter = $state('');
@@ -102,7 +102,7 @@
 </script>
 
 <section
-	aria-label={t('Graph as tables')}
+	aria-label={irisT('Graph as tables', $locale)}
 	class="absolute inset-0 z-20 flex min-h-0 flex-col bg-background text-sm"
 >
 	<div class="flex flex-wrap items-center gap-2 border-b p-2">
@@ -121,7 +121,7 @@
 		<input
 			type="search"
 			class="rounded border bg-background px-2 py-1 text-xs"
-			aria-label={t('Filter rows')}
+			aria-label={irisT('Filter rows', $locale)}
 			placeholder={t('Filter rows')}
 			bind:value={filter}
 			oninput={() => {
@@ -144,7 +144,7 @@
 				<select
 					class="rounded border bg-background px-2 py-1 text-xs"
 					bind:value={relation}
-					aria-label={t('New connection type')}
+					aria-label={irisT('New connection type', $locale)}
 					disabled={bulkBusy}
 				>
 					<option value="">{t('New connection type')}</option>
@@ -181,7 +181,7 @@
 					<th scope="col" class="w-8 px-3">
 						<input
 							type="checkbox"
-							aria-label={t('Select rows on this page')}
+							aria-label={irisT('Select rows on this page', $locale)}
 							checked={pageChecked}
 							disabled={!visible.length}
 							onchange={(event) =>
@@ -213,7 +213,7 @@
 						<td class="px-3">
 							<input
 								type="checkbox"
-								aria-label={t('Select row') + ' · ' + row.cells.join(' · ')}
+								aria-label={irisT('Select row', $locale) + ' · ' + row.cells.join(' · ')}
 								checked={checked.has(row.id)}
 								onchange={(event) => setChecked([row.id], event.currentTarget.checked)}
 							/>
