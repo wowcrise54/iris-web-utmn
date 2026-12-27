@@ -11,19 +11,19 @@
 	const irisLocale = useLocale();
 
 	import { formatDate, formatDateTime, parseServerDate } from '$lib/utils/time-formatter';
-	import { onMount, onDestroy, tick } from 'svelte';
+	import { onMount, onDestroy, tick, untrack } from 'svelte';
+	import { useWarRoomLive } from '$lib/contexts/war-room.context.svelte';
+	import { WAR_ROOM_LIVE_TOPICS } from '$lib/utils/war-room-live';
 	import { page } from '$app/state';
+	import { goto } from '$app/navigation';
 	import {
-		AlertCircle,
-		AlertOctagon,
+		Activity,
 		Archive,
 		ArchiveRestore,
 		BarChart3,
 		Bell,
 		ChevronDown,
 		ChevronRight,
-		FileText,
-		Filter,
 		Gavel,
 		Hash,
 		Loader2,
@@ -32,16 +32,14 @@
 		Pencil,
 		Pin,
 		PinOff,
-		ListChecks,
 		Plus,
 		Search,
 		Send,
 		Slash,
+		SlidersHorizontal,
 		SmilePlus,
 		StickyNote,
 		Trash2,
-		Waypoints,
-		WaypointsIcon,
 		X
 	} from 'lucide-svelte';
 	import { Button } from '$lib/components/ui/button';
@@ -62,14 +60,39 @@
 	} from './components/AttachmentPreviewDialog.svelte';
 	import StreamRefCard from './components/StreamRefCard.svelte';
 	import WarRoomThreadPane from './components/WarRoomThreadPane.svelte';
+	import ActivityRail from './components/ActivityRail.svelte';
+	import { StreamPreferences } from './components/stream-preferences.svelte';
+	import {
+		STREAM_LANES,
+		activityAnchorId,
+		activityQuote,
+		feedKinds,
+		isPlainTextKind,
+		latestTime,
+		messageTime,
+		parseStreamPrefs,
+		serializeStreamPrefs,
+		streamLane,
+		type StreamLaneKey,
+		type StreamPrefs
+	} from './components/activity-rail';
+	import { systemColor, systemIcon } from './components/stream-icons';
 	import MessageReactions from './components/MessageReactions.svelte';
 	import EmojiPickerPopover from './components/EmojiPickerPopover.svelte';
+	import ComposerEmojiButton from './components/ComposerEmojiButton.svelte';
+	import ComposerPendingAttachments from './components/ComposerPendingAttachments.svelte';
+	import { ComposerAttachments } from './components/composer-attachments.svelte';
 	import PollCard from './components/PollCard.svelte';
 	import PollComposer from './components/PollComposer.svelte';
 	import {
+		composerTopicFor,
+		matchesTopics,
+		messageTopicId,
+		unreadByTopic
+	} from './components/stream-topics';
+	import {
 		WarRoomChatService,
 		type ChatMessage,
-		type ChatMessageKind,
 		type ChatPoll,
 		type ChatThreadRoot,
 		type ChatTopic
@@ -81,82 +104,30 @@
 	import { CaseAssetsService } from '$lib/services/case-assets.service';
 	import { CaseTimelineService } from '$lib/services/case-timeline.service';
 	import { CaseTasksService } from '$lib/services/case-tasks.service';
+	import { autoGrow } from '$lib/actions/auto-grow';
 
 	const warRoomId = $derived(Number(page.params.war_room_id));
 
+	// The chat column and the Activity rail are two feeds of the same
+	// endpoint, each fetching its own kinds and paging on its own.
 	let messages = $state<ChatMessage[]>([]);
 	let loading = $state(true);
 	let loadingMore = $state(false);
 	let exhausted = $state(false);
+	let railMessages = $state<ChatMessage[]>([]);
+	let railLoading = $state(true);
+	let railLoadingMore = $state(false);
+	let railExhausted = $state(false);
 	let body = $state('');
 	let sending = $state(false);
 	let composerEl: HTMLTextAreaElement | null = $state(null);
 	let listEl: HTMLDivElement | null = $state(null);
 
-	// --- Composer file attachments (drag-and-drop) ---
-	// Files dropped on the composer are queued as `PendingAttachment`
-	// entries and uploaded to the war-room datastore only when the
-	// operator hits Send. This avoids orphan files if they abandon
-	// the draft (per the "no orphans" UX decision).
-	type PendingAttachment = {
-		id: string;
-		file: File;
-	};
-	let pendingAttachments = $state<PendingAttachment[]>([]);
-	let isDropTarget = $state(false);
-
-	const humanBytes = (n: number): string => {
-		if (n < 1024) return `${n} B`;
-		if (n < 1024 * 1024) return `${(n / 1024).toFixed(1)} KB`;
-		if (n < 1024 * 1024 * 1024) return `${(n / (1024 * 1024)).toFixed(1)} MB`;
-		return `${(n / (1024 * 1024 * 1024)).toFixed(1)} GB`;
-	};
-
-	const queueFiles = (files: FileList | File[] | null) => {
-		if (!files) return;
-		const list = Array.from(files as ArrayLike<File>);
-		const additions: PendingAttachment[] = [];
-		for (const f of list) {
-			// Simple id — good enough for a client-side keyed list.
-			additions.push({
-				id: `${f.name}-${f.size}-${f.lastModified ?? 0}-${additions.length}`,
-				file: f
-			});
-		}
-		if (additions.length) {
-			pendingAttachments = [...pendingAttachments, ...additions];
-		}
-	};
-
-	const removePendingAttachment = (id: string) => {
-		pendingAttachments = pendingAttachments.filter((p) => p.id !== id);
-	};
-
-	const onComposerDragOver = (e: DragEvent) => {
-		if (!e.dataTransfer) return;
-		const types = e.dataTransfer.types;
-		if (!types || !Array.from(types).includes('Files')) return;
-		e.preventDefault();
-		isDropTarget = true;
-		e.dataTransfer.dropEffect = 'copy';
-	};
-
-	const onComposerDragLeave = (e: DragEvent) => {
-		// A `dragleave` fires when the pointer crosses a child boundary;
-		// guard by checking the related target is outside the form.
-		if (!e.currentTarget || !(e.currentTarget instanceof HTMLElement)) return;
-		if (e.relatedTarget && e.currentTarget.contains(e.relatedTarget as Node)) return;
-		isDropTarget = false;
-	};
-
-	const onComposerDrop = (e: DragEvent) => {
-		if (!e.dataTransfer) return;
-		e.preventDefault();
-		isDropTarget = false;
-		if (e.dataTransfer.files && e.dataTransfer.files.length > 0) {
-			queueFiles(e.dataTransfer.files);
-		}
-	};
+	// --- Composer file attachments (drag-and-drop + paste) ---
+	// Queued client-side, uploaded to the war-room datastore on Send.
+	const composerFiles = new ComposerAttachments();
+	// Release thumbnail object URLs when the composer goes away.
+	$effect(() => () => composerFiles.clear());
 
 	// --- Topics ----------------------------------------------------------
 	//
@@ -210,68 +181,28 @@
 	const showTopicChips = $derived(selectedTopicIds.size > 1);
 
 	const topicChipName = (m: ChatMessage): string | null => {
-		if (m.message_id < 0) return null; // user-activity row — no topic
-		const id = m.topic_id ?? mainTopic?.topic_id ?? null;
+		const id = messageTopicId(m, mainTopic?.topic_id ?? null);
 		if (id == null) return null;
 		return topicById.get(id)?.name ?? null;
 	};
 
-	// --- Stream filter model ---------------------------------------------
+	// --- Stream routing ---------------------------------------------------
 	//
-	// The Stream tab shows every kind of war-room event: operator
-	// messages, war-room-level system rows, and the firehose of case
-	// activity mirrored from every attached case. The filter pane lets
-	// the operator turn each lane off individually:
-	//
-	//   * `globalFilters` controls the non-case-activity kinds via a
-	//     single set of opt-in keys (Messages, Tasks, SitReps, Notes,
-	//     System, Case attached/detached).
-	//
-	//   * `excludedCases` opts an entire case out of the stream — useful
-	//     when a quiet case is generating noise during a triage.
-	//
-	//   * `excludedCaseActivities` opts specific activity types out per
-	//     case (so the operator can mute "note.updated" on Case #12 but
-	//     keep seeing IOC events on it).
-	//
-	// Default state: everything on. Exclusions are opt-out, additions are
-	// noticed automatically — a case attached later simply starts
-	// streaming.
-
-	const GLOBAL_FILTERS = [
-		{ key: 'message', label: irisT("Messages", $irisLocale), kinds: ['message'] as const },
-		{ key: 'tasks', label: irisT("Tasks", $irisLocale), kinds: ['task_assigned', 'task_completed'] as const },
-		{ key: 'sitreps', label: irisT("SitReps", $irisLocale), kinds: ['sitrep_published'] as const },
-		{ key: 'notes', label: irisT("Notes / Pins", $irisLocale), kinds: ['note', 'pin'] as const },
-		{ key: 'system', label: irisT("System", $irisLocale), kinds: ['system'] as const },
-		{
-			key: 'case_link',
-			label: irisT("Case attached / detached", $irisLocale),
-			kinds: ['case_attached', 'case_detached'] as const
-		}
-	];
-
-	let globalFilters = $state<Set<string>>(new Set(GLOBAL_FILTERS.map((f) => f.key)));
-
-	// Per-case exclusions. Empty by default — operator opts out.
-	let excludedCases = $state<Set<number>>(new Set());
-	let excludedCaseActivities = $state<Record<number, Set<string>>>({});
-
-	// --- Persistent filter preferences ----------------------------------
+	// People talk in the chat; everything IRIS posts on its own goes to
+	// the Activity rail on the right. Each automatic lane (case activity,
+	// tasks, trackers, ...) is routed by the operator to the rail, inline
+	// in the chat, or nowhere, and per-case / per-type mutes hide rows
+	// wherever their lane goes. The rules live in `activity-rail.ts`, the
+	// reactive state in `StreamPreferences`, the controls in the rail's
+	// settings panel.
 	//
 	// One preference bag per user, keyed as `war_room_stream`, applies
-	// across every war room they open. Loaded once on mount from the
-	// server; saved with a debounce whenever the operator flips a
-	// toggle. Sets aren't JSON — we serialize them as arrays and
-	// rehydrate back into Sets on read. The `filtersHydrated` gate
-	// stops us from persisting the initial-render defaults before the
-	// server round-trip finishes, which would race the server-side
-	// preference back to defaults.
-	type StreamPrefs = {
-		globalFilters: string[];
-		excludedCases: number[];
-		excludedCaseActivities: Record<string, string[]>;
-	};
+	// across every war room they open. Loaded once on mount; saved with a
+	// debounce whenever the operator changes something. The
+	// `filtersHydrated` gate stops us from persisting the initial-render
+	// defaults before the server round-trip finishes, which would race the
+	// server-side preference back to defaults.
+	const streamPrefs = new StreamPreferences();
 	const STREAM_PREF_KEY = 'war_room_stream';
 	let filtersHydrated = $state(false);
 	let savePrefTimer: ReturnType<typeof setTimeout> | null = null;
@@ -281,273 +212,61 @@
 			const res = await UsersService.getMyPreference<StreamPrefs>(STREAM_PREF_KEY);
 			if (res.ok && res.data && typeof res.data !== 'string') {
 				const value = (res.data as { value: StreamPrefs | null }).value;
-				if (value && typeof value === 'object') {
-					if (Array.isArray(value.globalFilters)) {
-						globalFilters = new Set(value.globalFilters);
-					}
-					if (Array.isArray(value.excludedCases)) {
-						excludedCases = new Set(value.excludedCases);
-					}
-					if (value.excludedCaseActivities && typeof value.excludedCaseActivities === 'object') {
-						const next: Record<number, Set<string>> = {};
-						for (const [k, v] of Object.entries(value.excludedCaseActivities)) {
-							const caseId = Number(k);
-							if (Number.isFinite(caseId) && Array.isArray(v)) {
-								next[caseId] = new Set(v);
-							}
-						}
-						excludedCaseActivities = next;
-					}
-				}
+				streamPrefs.apply(parseStreamPrefs(value));
 			}
 		} finally {
 			filtersHydrated = true;
 		}
 	};
 
-	const saveFilterPrefsNow = async () => {
-		const payload: StreamPrefs = {
-			globalFilters: Array.from(globalFilters),
-			excludedCases: Array.from(excludedCases),
-			excludedCaseActivities: Object.fromEntries(
-				Object.entries(excludedCaseActivities).map(([k, v]) => [k, Array.from(v)])
-			)
-		};
-		await UsersService.setMyPreference(STREAM_PREF_KEY, payload);
-	};
-
-	// Every relevant state change schedules a save 500ms later. That
-	// coalesces bursts (e.g. toggling several checkboxes in a row) into
-	// a single PUT while still feeling responsive if the operator moves
-	// on. The `$effect` reads all three states so any of them changing
-	// arms the timer.
+	// Every change schedules a save 500ms later, which coalesces bursts
+	// (several toggles in a row) into a single PUT. Reading `settings`
+	// subscribes the effect to every field.
 	$effect(() => {
-		void globalFilters;
-		void excludedCases;
-		void excludedCaseActivities;
+		const payload = serializeStreamPrefs(streamPrefs.settings);
 		if (!filtersHydrated) return;
 		if (savePrefTimer) clearTimeout(savePrefTimer);
 		savePrefTimer = setTimeout(() => {
-			void saveFilterPrefsNow();
+			void UsersService.setMyPreference(STREAM_PREF_KEY, payload);
 		}, 500);
 	});
 
-	// Grouped activity types. Categories collapse the 27 flat checkboxes
-	// from earlier into 8 expandable groups so the sidebar stays compact
-	// without losing granularity. Each group has its own checkbox: ticking
-	// it toggles every slug in the group at once; the parent shows an
-	// indeterminate state when some — but not all — child slugs are on.
-	const ACTIVITY_GROUPS: {
-		key: string;
-		label: string;
-		slugs: { slug: string; label: string }[];
-	}[] = [
-		{
-			key: 'notes',
-			label: irisT("Notes", $irisLocale),
-			slugs: [
-				{ slug: 'note.created', label: irisT("Created", $irisLocale) },
-				{ slug: 'note.updated', label: irisT("Updated", $irisLocale) },
-				{ slug: 'note.deleted', label: irisT("Deleted", $irisLocale) },
-				{ slug: 'directory.created', label: irisT("Folder created", $irisLocale) },
-				{ slug: 'directory.updated', label: irisT("Folder updated", $irisLocale) },
-				{ slug: 'directory.deleted', label: irisT("Folder deleted", $irisLocale) }
-			]
-		},
-		{
-			key: 'iocs',
-			label: irisT("IOCs", $irisLocale),
-			slugs: [
-				{ slug: 'ioc.created', label: irisT("Created", $irisLocale) },
-				{ slug: 'ioc.updated', label: irisT("Updated", $irisLocale) },
-				{ slug: 'ioc.deleted', label: irisT("Deleted", $irisLocale) }
-			]
-		},
-		{
-			key: 'assets',
-			label: irisT("Assets", $irisLocale),
-			slugs: [
-				{ slug: 'asset.created', label: irisT("Created", $irisLocale) },
-				{ slug: 'asset.updated', label: irisT("Updated", $irisLocale) },
-				{ slug: 'asset.deleted', label: irisT("Deleted", $irisLocale) }
-			]
-		},
-		{
-			key: 'evidence',
-			label: irisT("Evidence", $irisLocale),
-			slugs: [
-				{ slug: 'evidence.created', label: irisT("Added", $irisLocale) },
-				{ slug: 'evidence.updated', label: irisT("Updated", $irisLocale) },
-				{ slug: 'evidence.deleted', label: irisT("Deleted", $irisLocale) }
-			]
-		},
-		{
-			key: 'tasks',
-			label: irisT("Tasks", $irisLocale),
-			slugs: [
-				{ slug: 'task.created', label: irisT("Added", $irisLocale) },
-				{ slug: 'task.updated', label: irisT("Updated", $irisLocale) },
-				{ slug: 'task.deleted', label: irisT("Deleted", $irisLocale) }
-			]
-		},
-		{
-			key: 'events',
-			label: irisT("Timeline events", $irisLocale),
-			slugs: [
-				{ slug: 'event.created', label: irisT("Added", $irisLocale) },
-				{ slug: 'event.updated', label: irisT("Updated", $irisLocale) },
-				{ slug: 'event.deleted', label: irisT("Deleted", $irisLocale) }
-			]
-		},
-		{
-			key: 'case',
-			label: irisT("Case lifecycle", $irisLocale),
-			slugs: [
-				{ slug: 'case.created', label: irisT("Created", $irisLocale) },
-				{ slug: 'case.closed', label: irisT("Closed", $irisLocale) },
-				{ slug: 'case.reopened', label: irisT("Re-opened", $irisLocale) },
-				{ slug: 'case.updated', label: irisT("Updated", $irisLocale) },
-				{ slug: 'case.reviewer_changed', label: irisT("Reviewer changed", $irisLocale) },
-				{ slug: 'alert.linked', label: irisT("Alert linked / unlinked", $irisLocale) }
-			]
-		},
-		{
-			key: 'other',
-			label: irisT("Other", $irisLocale),
-			slugs: [{ slug: 'case.other', label: irisT("Uncategorised", $irisLocale) }]
-		}
-	];
+	// Kinds each feed fetches under the current routes. A route change
+	// refills the feeds whose kinds moved (see the effect below `load`).
+	const feeds = $derived(feedKinds(streamPrefs.routes));
 
-	// Flat list of all known slugs — used by `selectNone`-style bulk ops
-	// and by the bookkeeping when an entire case is muted (not yet wired up).
-	// eslint-disable-next-line @typescript-eslint/no-unused-vars
-	const ALL_ACTIVITY_SLUGS = ACTIVITY_GROUPS.flatMap((g) => g.slugs.map((s) => s.slug));
-
-	const globalKeyForKind = (k: ChatMessageKind): string | null => {
-		for (const f of GLOBAL_FILTERS) {
-			if ((f.kinds as readonly string[]).includes(k)) return f.key;
-		}
-		return null;
-	};
-
-	const visibleMessages = $derived.by(() =>
-		messages.filter((m) => {
-			if (m.deleted_at) return false;
-
-			// Case activity: gated by per-case + per-type exclusions.
-			if (m.kind === 'case_activity') {
-				if (m.ref_case_id == null) return true;
-				if (excludedCases.has(m.ref_case_id)) return false;
-				const slug = m.activity_type ?? 'case.other';
-				const set = excludedCaseActivities[m.ref_case_id];
-				if (set && set.has(slug)) return false;
-				return true;
-			}
-
-			// Case attached / detached are case-scoped too — let the
-			// operator mute a specific case across all event types.
-			if (m.kind === 'case_attached' || m.kind === 'case_detached') {
-				if (m.ref_case_id != null && excludedCases.has(m.ref_case_id)) {
-					return false;
-				}
-				return globalFilters.has('case_link');
-			}
-
-			// Everything else is gated by the global toggles.
-			const key = globalKeyForKind(m.kind);
-			return key ? globalFilters.has(key) : true;
-		})
+	const liveMessages = $derived(messages.filter((m) => !m.deleted_at));
+	const liveRail = $derived(railMessages.filter((m) => !m.deleted_at));
+	// Rows of a feed fetched just before a route change can still point
+	// elsewhere until the refill lands; mutes hide rows in either feed.
+	const visibleMessages = $derived(
+		liveMessages.filter((m) => streamPrefs.destination(m) === 'chat')
 	);
-
-	const toggleGlobal = (key: string) => {
-		const next = new Set(globalFilters);
-		if (next.has(key)) next.delete(key);
-		else next.add(key);
-		globalFilters = next;
-	};
-
-	const toggleCase = (caseId: number) => {
-		const next = new Set(excludedCases);
-		if (next.has(caseId)) next.delete(caseId);
-		else next.add(caseId);
-		excludedCases = next;
-	};
-
-	const toggleCaseActivity = (caseId: number, slug: string) => {
-		const current = excludedCaseActivities[caseId] ?? new Set<string>();
-		const next = new Set(current);
-		if (next.has(slug)) next.delete(slug);
-		else next.add(slug);
-		excludedCaseActivities = { ...excludedCaseActivities, [caseId]: next };
-	};
-
-	const isCaseActivityOn = (caseId: number, slug: string) =>
-		!(excludedCaseActivities[caseId]?.has(slug) ?? false);
-
-	const isCaseOn = (caseId: number) => !excludedCases.has(caseId);
-
-	const selectAll = () => {
-		globalFilters = new Set(GLOBAL_FILTERS.map((f) => f.key));
-		excludedCases = new Set();
-		excludedCaseActivities = {};
-	};
-
-	const selectNone = () => {
-		globalFilters = new Set();
-		excludedCases = new Set(attachedCases.map((c) => c.case_id));
-	};
+	const railItems = $derived(liveRail.filter((m) => streamPrefs.destination(m) === 'rail'));
+	// Loaded automatic rows the mutes hide, for the rail footer. Lanes
+	// switched off aren't fetched at all, the footer names them instead.
+	const hiddenCount = $derived(
+		[...liveMessages, ...liveRail].filter(
+			(m) => streamLane(m.kind) != null && streamPrefs.destination(m) === 'off'
+		).length
+	);
+	const offLanes = $derived(STREAM_LANES.filter((l) => streamPrefs.routes[l.key] === 'off').length);
+	const laneCounts = $derived.by(() => {
+		const counts = Object.fromEntries(STREAM_LANES.map((l) => [l.key, 0])) as Record<
+			StreamLaneKey,
+			number
+		>;
+		for (const m of [...liveMessages, ...liveRail]) {
+			const lane = streamLane(m.kind);
+			if (lane) counts[lane] += 1;
+		}
+		return counts;
+	});
 
 	// Slash-commands reference is low-signal once the operator knows the
-	// vocabulary — fold by default so it doesn't push Threads / Cases
-	// content off the bottom of the sidebar. Click the header to reveal.
+	// vocabulary — fold by default so it doesn't push Threads content off
+	// the bottom of the sidebar. Click the header to reveal.
 	let slashOpen = $state(false);
-
-	// Per-case section expansion (collapsed by default — keeps the pane
-	// short when many cases are attached).
-	let caseSectionsOpen = $state<Record<number, boolean>>({});
-	const toggleCaseSection = (caseId: number) => {
-		caseSectionsOpen = {
-			...caseSectionsOpen,
-			[caseId]: !(caseSectionsOpen[caseId] ?? false)
-		};
-	};
-
-	// Per-(case, group) expansion. Stored under a composite key so we
-	// don't have to reset state when the operator switches cases.
-	let groupSectionsOpen = $state<Record<string, boolean>>({});
-	const groupKey = (caseId: number, groupKey: string) => `${caseId}:${groupKey}`;
-	const toggleGroupSection = (caseId: number, gk: string) => {
-		const k = groupKey(caseId, gk);
-		groupSectionsOpen = { ...groupSectionsOpen, [k]: !groupSectionsOpen[k] };
-	};
-
-	// Aggregate state for a group's parent checkbox: 'all' (every slug on),
-	// 'none' (every slug off) or 'some' (mixed — renders as indeterminate).
-	const groupState = (
-		caseId: number,
-		group: (typeof ACTIVITY_GROUPS)[number]
-	): 'all' | 'none' | 'some' => {
-		const excluded = excludedCaseActivities[caseId] ?? new Set<string>();
-		const onCount = group.slugs.filter((s) => !excluded.has(s.slug)).length;
-		if (onCount === 0) return 'none';
-		if (onCount === group.slugs.length) return 'all';
-		return 'some';
-	};
-
-	const toggleGroup = (caseId: number, group: (typeof ACTIVITY_GROUPS)[number]) => {
-		const current = excludedCaseActivities[caseId] ?? new Set<string>();
-		const next = new Set(current);
-		const state = groupState(caseId, group);
-		// Mixed and all-on collapse to all-off; all-off expands to all-on.
-		// Mirrors the "click an indeterminate checkbox to clear" behaviour
-		// from native tri-state controls.
-		const wantOn = state === 'none';
-		for (const s of group.slugs) {
-			if (wantOn) next.delete(s.slug);
-			else next.add(s.slug);
-		}
-		excludedCaseActivities = { ...excludedCaseActivities, [caseId]: next };
-	};
 
 	// Attached cases drive the attachments picker (events / IOCs / assets
 	// / tasks come from these).
@@ -584,53 +303,22 @@
 		return Array.from(selectedTopicIds);
 	});
 
-	const load = async () => {
-		loading = true;
-		const search = appliedSearch || undefined;
-		const res = await WarRoomChatService.list(warRoomId, {
-			limit: 80,
-			search,
-			topicIds: currentTopicIdsFilter
-		});
-		if (res.ok && Array.isArray(res.data)) {
-			messages = [...res.data].reverse();
-			if (res.data.length < 80) exhausted = true;
-			else exhausted = false;
-		}
-		loading = false;
-		scrollToBottom();
-	};
+	// Bumped whenever what the stream shows changes (topics, search). A
+	// list answer requested under an older generation is dropped: a slow
+	// response for the previous topic must never land in the new one.
+	let streamGeneration = 0;
+	// Highest chat id the unread counters have seen (see `unreadByTopic`).
+	let unreadWatermark: number | null = null;
 
-	const loadOlder = async () => {
-		if (loadingMore || exhausted || messages.length === 0) return;
-		loadingMore = true;
-		const before = messages[0].message_id;
-		const search = appliedSearch || undefined;
-		const res = await WarRoomChatService.list(warRoomId, {
-			before,
-			limit: 80,
-			search,
-			topicIds: currentTopicIdsFilter
-		});
-		loadingMore = false;
-		if (res.ok && Array.isArray(res.data)) {
-			if (res.data.length === 0) {
-				exhausted = true;
-				return;
-			}
-			const prevHeight = listEl?.scrollHeight ?? 0;
-			const prevTop = listEl?.scrollTop ?? 0;
-			messages = [...[...res.data].reverse(), ...messages];
-			await tick();
-			if (listEl) {
-				const delta = listEl.scrollHeight - prevHeight;
-				listEl.scrollTop = prevTop + delta;
-			}
-			if (res.data.length < 80) exhausted = true;
-		}
-	};
+	const PAGE_SIZE = 80;
+	// Resolves once the saved routes are in: both feeds wait on it so the
+	// first page is fetched with the operator's kinds, not the defaults.
+	let prefsReady: Promise<void> = Promise.resolve();
+	// Kinds each feed currently holds, null before its first load.
+	let chatFeedKinds: string | null = null;
+	let railFeedKinds: string | null = null;
+	let railGeneration = 0;
 
-	let pollTimer: ReturnType<typeof setInterval> | null = null;
 	const messageKey = (m: ChatMessage) =>
 		// Live-merged stream mixes real chat ids (positive) and virtual
 		// UserActivity ids (negative) — `message_id` alone isn't ordered
@@ -638,41 +326,196 @@
 		// the poll never appends a row we already have.
 		`${m.message_id}:${m.created_at ?? ''}`;
 
+	// Infinite scroll: a page that doesn't fill the column can't be
+	// scrolled up, so keep loading until it does or the history ends.
+	const fillChat = async () => {
+		await tick();
+		if (listEl && listEl.scrollHeight - listEl.clientHeight < SCROLL_LOAD_THRESHOLD) {
+			await loadOlder();
+		}
+	};
+
+	// `quiet`: a poll refilling an empty chat, no skeleton.
+	const loadChat = async (quiet = false) => {
+		const generation = streamGeneration;
+		if (!quiet) loading = true;
+		await prefsReady;
+		const kinds = feeds.chat;
+		chatFeedKinds = kinds.join(',');
+		const search = appliedSearch || undefined;
+		const res = await WarRoomChatService.list(warRoomId, {
+			limit: PAGE_SIZE,
+			kinds,
+			search,
+			topicIds: currentTopicIdsFilter
+		});
+		if (generation !== streamGeneration) return;
+		if (res.ok && Array.isArray(res.data)) {
+			messages = [...res.data].reverse();
+			exhausted = res.data.length < PAGE_SIZE;
+		}
+		loading = false;
+		await scrollToBottom();
+		await fillChat();
+	};
+
+	const loadRail = async () => {
+		const generation = railGeneration;
+		railLoading = true;
+		await prefsReady;
+		const kinds = feeds.rail;
+		railFeedKinds = kinds.join(',');
+		// No lane routed to the rail: an empty `kinds` would mean "all".
+		if (kinds.length === 0) {
+			railMessages = [];
+			railExhausted = true;
+			railLoading = false;
+			return;
+		}
+		const res = await WarRoomChatService.list(warRoomId, {
+			limit: PAGE_SIZE,
+			kinds,
+			search: appliedSearch || undefined,
+			topicIds: currentTopicIdsFilter
+		});
+		if (generation !== railGeneration) return;
+		if (res.ok && Array.isArray(res.data)) {
+			railMessages = [...res.data].reverse();
+			railExhausted = res.data.length < PAGE_SIZE;
+		}
+		railLoading = false;
+	};
+
+	const load = () => Promise.all([loadChat(), loadRail()]);
+
+	const reloadChat = () => {
+		streamGeneration += 1;
+		exhausted = false;
+		messages = [];
+		return loadChat();
+	};
+
+	const reloadRail = () => {
+		railGeneration += 1;
+		railExhausted = false;
+		railMessages = [];
+		return loadRail();
+	};
+
+	// Start the stream over under the current topics / search.
+	const reloadStream = () => Promise.all([reloadChat(), reloadRail()]);
+
+	// Moving a lane between the rail, the chat and off changes what each
+	// feed has to fetch; only the feeds whose kinds moved start over.
+	$effect(() => {
+		const chat = feeds.chat.join(',');
+		const rail = feeds.rail.join(',');
+		untrack(() => {
+			if (chatFeedKinds != null && chat !== chatFeedKinds) void reloadChat();
+			if (railFeedKinds != null && rail !== railFeedKinds) void reloadRail();
+		});
+	});
+
+	const loadOlder = async () => {
+		if (loading || loadingMore || exhausted || messages.length === 0) return;
+		const generation = streamGeneration;
+		loadingMore = true;
+		const before = messages[0].message_id;
+		const search = appliedSearch || undefined;
+		const res = await WarRoomChatService.list(warRoomId, {
+			before,
+			limit: PAGE_SIZE,
+			kinds: feeds.chat,
+			search,
+			topicIds: currentTopicIdsFilter
+		});
+		loadingMore = false;
+		if (generation !== streamGeneration) return;
+		if (res.ok && Array.isArray(res.data)) {
+			// Read before the DOM update, the loader row included, so what
+			// the operator was reading stays where it was.
+			const prevHeight = listEl?.scrollHeight ?? 0;
+			const prevTop = listEl?.scrollTop ?? 0;
+			const seen = new Set(messages.map(messageKey));
+			messages = [...[...res.data].reverse().filter((m) => !seen.has(messageKey(m))), ...messages];
+			exhausted = res.data.length < PAGE_SIZE;
+			await tick();
+			if (listEl) {
+				const delta = listEl.scrollHeight - prevHeight;
+				listEl.scrollTop = prevTop + delta;
+			}
+			await fillChat();
+		}
+	};
+
+	// The rail keeps its own scroll position when rows land on top.
+	const loadOlderRail = async () => {
+		if (railLoading || railLoadingMore || railExhausted || railMessages.length === 0) return;
+		const generation = railGeneration;
+		railLoadingMore = true;
+		const res = await WarRoomChatService.list(warRoomId, {
+			before: railMessages[0].message_id,
+			limit: PAGE_SIZE,
+			kinds: feeds.rail,
+			search: appliedSearch || undefined,
+			topicIds: currentTopicIdsFilter
+		});
+		railLoadingMore = false;
+		if (generation !== railGeneration) return;
+		if (res.ok && Array.isArray(res.data)) {
+			const seen = new Set(railMessages.map(messageKey));
+			railMessages = [
+				...[...res.data].reverse().filter((m) => !seen.has(messageKey(m))),
+				...railMessages
+			];
+			railExhausted = res.data.length < PAGE_SIZE;
+		}
+	};
+
+	// Scrolled this close to the top, the chat pulls the previous page.
+	const SCROLL_LOAD_THRESHOLD = 300;
+	const onListScroll = () => {
+		if (listEl && listEl.scrollTop < SCROLL_LOAD_THRESHOLD) void loadOlder();
+	};
+
+	let pollTimer: ReturnType<typeof setInterval> | null = null;
+
 	const pollNewer = async () => {
-		if (messages.length === 0) return load();
-		const seen = new Set(messages.map(messageKey));
+		if (loading) return;
+		if (messages.length === 0) return loadChat(true);
+		const generation = streamGeneration;
 		const search = appliedSearch || undefined;
 		// Poll UNFILTERED (no topic filter) so we can (a) show only the
 		// selected topics in the stream and (b) bump unread counters on
 		// the ones the operator isn't currently viewing.
-		const res = await WarRoomChatService.list(warRoomId, { limit: 50, search });
+		const res = await WarRoomChatService.list(warRoomId, {
+			limit: 50,
+			kinds: feeds.chat,
+			search
+		});
+		// The topics or search changed meanwhile: `reloadStream` refills.
+		if (generation !== streamGeneration) return;
 		if (!res.ok || !Array.isArray(res.data)) return;
 		const incoming = res.data as ChatMessage[];
-		// Bump unread counters for any brand-new message on a topic
-		// that isn't in the current selection. Runs BEFORE we filter
-		// down to `matchesTopicFilter` so muted topics still notify.
-		if (topics.length > 0 && selectedTopicIds.size > 0) {
-			const mainId = mainTopic?.topic_id ?? null;
-			for (const m of incoming) {
-				if (seen.has(messageKey(m))) continue;
-				// NULL topic_id on a chat row means Main; skip
-				// user-activity rows (message_id < 0) — those come
-				// from case activity, not a topic.
-				if (m.message_id < 0) continue;
-				const topicId = m.topic_id ?? mainId;
-				if (topicId != null && !selectedTopicIds.has(topicId)) {
-					bumpTopicUnread(topicId);
-				}
-			}
+		const mainId = mainTopic?.topic_id ?? null;
+		// Count new messages on the topics not in view, before filtering
+		// down to the selection so muted topics still notify.
+		const unread = unreadByTopic(
+			incoming,
+			unreadWatermark,
+			topics.length > 0 ? selectedTopicIds : new Set(),
+			mainId
+		);
+		unreadWatermark = unread.watermark;
+		if (topics.length > 0) {
+			for (const [topicId, count] of unread.counts) bumpTopicUnread(topicId, count);
 		}
-		const matchesTopicFilter = (m: ChatMessage) => {
-			if (topics.length === 0 || selectedTopicIds.size === 0) return true;
-			if (m.message_id < 0) return true; // user-activity rows have no topic
-			const mainId = mainTopic?.topic_id ?? null;
-			const topicId = m.topic_id ?? mainId;
-			return topicId != null && selectedTopicIds.has(topicId);
-		};
-		const fresh = incoming.filter((m) => !seen.has(messageKey(m))).filter(matchesTopicFilter);
+		// Taken after the await: `messages` may have been refilled meanwhile.
+		const seen = new Set(messages.map(messageKey));
+		const selection = topics.length > 0 ? selectedTopicIds : new Set<number>();
+		const fresh = incoming
+			.filter((m) => !seen.has(messageKey(m)))
+			.filter((m) => matchesTopics(m, selection, mainId));
 
 		// Merge server state for live-changing fields on rows we
 		// already have. Reactions, polls and edited bodies all mutate
@@ -721,6 +564,27 @@
 		}
 	};
 
+	// Activity rows don't change once posted: the rail only appends.
+	const pollRail = async () => {
+		if (railLoading || feeds.rail.length === 0) return;
+		const generation = railGeneration;
+		const res = await WarRoomChatService.list(warRoomId, {
+			limit: 50,
+			kinds: feeds.rail,
+			search: appliedSearch || undefined,
+			topicIds: currentTopicIdsFilter
+		});
+		if (generation !== railGeneration) return;
+		if (!res.ok || !Array.isArray(res.data)) return;
+		const seen = new Set(railMessages.map(messageKey));
+		const fresh = (res.data as ChatMessage[]).filter((m) => !seen.has(messageKey(m)));
+		if (fresh.length > 0) railMessages = [...railMessages, ...fresh.reverse()];
+	};
+
+	const pollStream = async () => {
+		await Promise.all([pollNewer(), pollRail()]);
+	};
+
 	// Debounced apply — 250ms after the operator stops typing, we
 	// promote the input into `appliedSearch` and reload the stream.
 	// Same feel as the topbar global search's debounce.
@@ -730,9 +594,7 @@
 			const next = streamSearch.trim();
 			if (next === appliedSearch) return;
 			appliedSearch = next;
-			exhausted = false;
-			messages = [];
-			void load();
+			void reloadStream();
 		}, 250);
 	};
 
@@ -741,26 +603,24 @@
 		streamSearch = '';
 		if (appliedSearch !== '') {
 			appliedSearch = '';
-			exhausted = false;
-			messages = [];
-			void load();
+			void reloadStream();
 		}
 	};
 
 	onMount(() => {
-		// Hydrate filter prefs before the first paint so the sidebar
-		// renders with the operator's saved selection rather than the
-		// "everything on" defaults. `void`d intentionally: the load
-		// helpers below don't depend on prefs, they'll rerender when
-		// the filters settle.
-		void loadFilterPrefs();
-		void loadTopics();
-		void load();
+		// Hydrate the stream prefs first: the feeds wait on them so the
+		// first pages are fetched with the operator's routes.
+		prefsReady = loadFilterPrefs();
+		// Topics first: the first page must already be filtered on the
+		// selected topic, or every topic's messages show up under Main.
+		void loadTopics().then((reloaded) => {
+			if (!reloaded) void load();
+		});
 		void loadAttachedCases();
 		void loadThreads();
 		void loadTraceLog();
 		pollTimer = setInterval(() => {
-			void pollNewer();
+			void pollStream();
 			void loadThreads();
 			void loadTraceLog();
 			void loadTopics();
@@ -770,6 +630,17 @@
 	onDestroy(() => {
 		if (pollTimer) clearInterval(pollTimer);
 	});
+
+	// Pulled as soon as someone posts, edits, reacts or votes, instead of
+	// at the next poll tick (which stays as the fallback).
+	useWarRoomLive(['chat'], async () => {
+		await Promise.all([pollStream(), loadThreads(), loadTopics()]);
+	});
+	// Any other change of the room lands in the stream as an activity row
+	useWarRoomLive(
+		WAR_ROOM_LIVE_TOPICS.filter((topic) => topic !== 'chat'),
+		() => pollStream()
+	);
 
 	// Used by the per-bubble delete affordance to decide whether to render
 	// the Trash button. Server-side enforcement is the source of truth
@@ -829,7 +700,7 @@
 			traceLog = traceLog.filter((t) => t.message_id !== messageId);
 		} else {
 			toast({
-				title: irisT("Could not delete message", $irisLocale),
+				title: 'Could not delete message',
 				description:
 					typeof res.data === 'string'
 						? res.data
@@ -843,7 +714,7 @@
 
 	const removeMessage = (m: ChatMessage) => {
 		askConfirm({
-			title: irisT("Delete this message?", $irisLocale),
+			title: 'Delete this message?',
 			message: "It will be hidden from the stream. This can't be undone.",
 			run: () => doRemoveMessage(m.message_id)
 		});
@@ -878,7 +749,7 @@
 		editSaving = false;
 		if (!res.ok) {
 			toast({
-				title: irisT("Could not edit message", $irisLocale),
+				title: 'Could not edit message',
 				description:
 					typeof res.data === 'string'
 						? res.data
@@ -939,8 +810,8 @@
 	const toggleReaction = async (messageId: number, emoji: string) => {
 		if (currentUserId == null) {
 			toast({
-				title: irisT("Not signed in", $irisLocale),
-				description: irisT("Could not identify the current user.", $irisLocale),
+				title: 'Not signed in',
+				description: 'Could not identify the current user.',
 				variant: 'destructive'
 			});
 			return;
@@ -951,7 +822,7 @@
 		const res = await WarRoomChatService.toggleReaction(warRoomId, messageId, emoji);
 		if (!res.ok) {
 			toast({
-				title: irisT("Could not save reaction", $irisLocale),
+				title: 'Could not save reaction',
 				description:
 					typeof res.data === 'string'
 						? res.data
@@ -1039,7 +910,7 @@
 			return true;
 		}
 		toast({
-			title: irisT("Could not create poll", $irisLocale),
+			title: 'Could not create poll',
 			description:
 				typeof res.data === 'string'
 					? res.data
@@ -1067,7 +938,7 @@
 			messages = messages.map((x, i) => (i === idx ? { ...x, poll: nextPoll } : x));
 		} else {
 			toast({
-				title: irisT("Could not save vote", $irisLocale),
+				title: 'Could not save vote',
 				description:
 					typeof res.data === 'string'
 						? res.data
@@ -1090,7 +961,7 @@
 			messages = messages.map((x, i) => (i === idx ? { ...x, poll: nextPoll } : x));
 		} else {
 			toast({
-				title: irisT("Could not close poll", $irisLocale),
+				title: 'Could not close poll',
 				description:
 					typeof res.data === 'string'
 						? res.data
@@ -1130,17 +1001,20 @@
 
 	const send = async () => {
 		const text = body.trim();
-		const hasAttachments = pendingAttachments.length > 0;
-		// Allow attachment-only posts. Body must still be non-empty OR
-		// there must be at least one queued file.
-		if (!text && !hasAttachments) return;
+		const hasAttachments = composerFiles.pending.length > 0;
+		// A quoted activity rides on the next message, but never on a
+		// slash command: the backend would read the quote as the command.
+		const quoted = quote && !text.startsWith('/') ? quote : null;
+		// Allow attachment-only and quote-only posts. Body must still be
+		// non-empty OR there must be a queued file or a quote.
+		if (!text && !hasAttachments && !quoted) return;
 		// Refuse to post when the composer target has been archived out
 		// from under the operator. Should be rare — the button/textarea
 		// are already disabled in that case — but guard anyway.
 		if (composerLocked) {
 			toast({
-				title: irisT("This topic is archived", $irisLocale),
-				description: irisT("Pick a live topic before posting.", $irisLocale),
+				title: 'This topic is archived',
+				description: 'Pick a live topic before posting.',
 				variant: 'destructive'
 			});
 			return;
@@ -1148,46 +1022,44 @@
 		const postingTopicId = effectiveComposerTopic?.topic_id ?? null;
 		sending = true;
 
-		// Upload queued files in sequence — sequential rather than
-		// parallel so a per-file failure clearly identifies the
-		// culprit and we can abort without leaving half the batch
-		// half-uploaded.
-		const uploadedIds: number[] = [];
-		if (hasAttachments) {
-			const { WarRoomDatastoreService } = await import('$lib/services/war-room-datastore.service');
-			for (const item of pendingAttachments) {
-				const up = await WarRoomDatastoreService.upload(warRoomId, item.file);
-				if (
-					up.ok &&
-					up.data &&
-					typeof up.data !== 'string' &&
-					typeof (up.data as { file_id?: number }).file_id === 'number'
-				) {
-					uploadedIds.push((up.data as { file_id: number }).file_id);
-				} else {
-					sending = false;
-					toast({
-						title: irisT("Attachment upload failed", $irisLocale),
-						description: `Could not upload "${item.file.name}".`,
-						variant: 'destructive'
-					});
-					return;
-				}
-			}
+		const uploaded = await composerFiles.upload(warRoomId);
+		if ('failed' in uploaded) {
+			sending = false;
+			toast({
+				title: 'Attachment upload failed',
+				description: `Could not upload "${uploaded.failed.name}".`,
+				variant: 'destructive'
+			});
+			return;
 		}
 
-		const res = await WarRoomChatService.post(warRoomId, text, postingTopicId, uploadedIds);
+		const outgoing = quoted
+			? `${activityQuote(quoted, quoteCaseLabel(quoted))}${text ? `\n\n${text}` : ''}`
+			: text;
+		const res = await WarRoomChatService.post(warRoomId, outgoing, postingTopicId, uploaded.ids);
 		sending = false;
 		if (res.ok) {
 			body = '';
-			pendingAttachments = [];
+			if (quoted && quote === quoted) quote = null;
+			composerFiles.clear();
 			// `/topic <name>` returns the newly-created topic — merge it
 			// into `topics` and switch the view straight away so the
 			// operator lands on the new lane.
-			const created =
+			const payload =
 				res.data && typeof res.data !== 'string'
-					? (res.data as { topic?: ChatTopic }).topic
+					? (res.data as { topic?: ChatTopic; ref_type?: string | null; ref_id?: number | null })
 					: undefined;
+			// `/sitrep` (and `/summary`) open a draft: take the operator
+			// straight to it in edit mode.
+			if (
+				/^\/(sitrep|summary)\b/.test(text) &&
+				payload?.ref_type === 'sitrep' &&
+				payload.ref_id != null
+			) {
+				await goto(`/war-rooms/${warRoomId}/sitreps?sitrep=${payload.ref_id}&edit=1`);
+				return;
+			}
+			const created = payload?.topic;
 			if (created) {
 				const idx = topics.findIndex((t) => t.topic_id === created.topic_id);
 				topics =
@@ -1203,7 +1075,7 @@
 			composerEl?.focus();
 		} else {
 			toast({
-				title: irisT("Could not send message", $irisLocale),
+				title: 'Could not send message',
 				description:
 					typeof res.data === 'string'
 						? res.data
@@ -1263,18 +1135,25 @@
 
 	const SLASH_COMMANDS = [
 		{ cmd: '/note', desc: 'Create a war-room note' },
-		{ cmd: '/pin', desc: 'Highlight a message' },
-		{ cmd: '/decision', desc: 'Log a command decision' },
+		{ cmd: '/pin [text]', desc: 'Pin the last message' },
+		{ cmd: '/decision [@approver] <title>', desc: 'Propose decision D-n' },
 		{ cmd: '/attach <case_id>', desc: 'Attach a case' },
 		{ cmd: '/detach <case_id>', desc: 'Detach a case' },
-		{ cmd: '/task [@user] <title>', desc: 'Create a task' },
-		{ cmd: '/assign @user <title>', desc: 'Create + assign a task' },
-		{ cmd: '/sitrep <title>', desc: 'Start a SitRep draft' },
+		{ cmd: '/task [@user|@team] <title>', desc: 'Create a task' },
+		{ cmd: '/assign @user|@team <title>', desc: 'Create + assign a task' },
+		{ cmd: '/sitrep [title]', desc: 'Open a SitRep draft' },
 		{ cmd: '/summary', desc: 'Auto-fill SitRep from snapshot' },
 		{ cmd: '/state <…>', desc: 'Flip war-room state' },
 		{ cmd: '/priority <…>', desc: 'Stamp a priority banner' },
 		{ cmd: '/thread <title>', desc: 'Open a named thread' },
-		{ cmd: '/topic <name>', desc: 'Create + switch to a topic' }
+		{ cmd: '/topic <name>', desc: 'Create + switch to a topic' },
+		{ cmd: '/asset <name> [#case|all]', desc: 'Add to cases, or stage' },
+		{ cmd: '/ioc <value> [#case|all]', desc: 'Add IOC (type detected)' },
+		{ cmd: '/flag <asset> <flag>', desc: 'Set a flag in every case' },
+		{ cmd: '/unflag <asset> <flag>', desc: 'Remove a flag in every case' },
+		{ cmd: '/push <asset|ioc> <#case|all>', desc: 'Push into cases' },
+		{ cmd: '/share-note <note> <#case|all>', desc: 'Share a note' },
+		{ cmd: '/vuln <identifier> [note]', desc: 'Track a vulnerability' }
 	];
 
 	// --- Threads ---------------------------------------------------------
@@ -1352,6 +1231,112 @@
 
 	const closeThread = () => {
 		openThread = null;
+		railOverThread = false;
+	};
+
+	// --- Activity rail ---------------------------------------------------
+	//
+	// A thread pane and the rail would squeeze the chat to nothing, so an
+	// open thread folds the rail to its strip without touching the saved
+	// preference; toggling it while the thread is open brings it back.
+	let railSettingsOpen = $state(false);
+	let railOverThread = $state(false);
+	let railRef: ReturnType<typeof ActivityRail> | null = $state(null);
+	const railShown = $derived(streamPrefs.railOpen && (openThread == null || railOverThread));
+
+	const toggleRail = () => {
+		if (!railShown && openThread != null) {
+			railOverThread = true;
+			streamPrefs.railOpen = true;
+			return;
+		}
+		streamPrefs.railOpen = !railShown;
+		if (openThread != null) railOverThread = !railShown;
+	};
+
+	const openRailSettings = () => {
+		railSettingsOpen = true;
+		if (!railShown) toggleRail();
+	};
+
+	// Rows that arrived while the rail was hidden, for the strip and the
+	// header button. The mark moves to the newest row whenever the rail is
+	// visible, so it's frozen at the moment it was hidden.
+	let seenAfter = $state(0);
+	$effect(() => {
+		if (railShown && !railLoading) {
+			const latest = latestTime(railItems);
+			untrack(() => {
+				if (latest > seenAfter) seenAfter = latest;
+			});
+		}
+	});
+	const unseen = $derived(railShown ? [] : railItems.filter((m) => messageTime(m) > seenAfter));
+
+	const muteFromRail = (m: ChatMessage) => {
+		const target = streamPrefs.mute(m);
+		if (!target) return;
+		toast({
+			title: 'Muted',
+			description: `${target.label.replace(/^Mute /, '').replace(/^Turn off /, '')} — undo it in the Activity settings.`
+		});
+	};
+
+	// "Discuss in chat": the row rides above the composer as a quote and
+	// is prepended to the next message.
+	let quote = $state<ChatMessage | null>(null);
+	const discussInChat = async (m: ChatMessage) => {
+		quote = m;
+		await tick();
+		composerEl?.focus();
+	};
+	const quoteCaseLabel = (m: ChatMessage): string | null => {
+		if (m.ref_case_id == null) return null;
+		const att = attachedCases.find((c) => c.case_id === m.ref_case_id);
+		return att ? `#${att.case_id} ${att.case_name}` : `#${m.ref_case_id}`;
+	};
+
+	// "Show in activity" links of quoted rows. Capture phase, so the
+	// markdown body's own link handling never sees the click.
+	const onActivityLinkClick = async (e: MouseEvent) => {
+		const a = (e.target as HTMLElement | null)?.closest?.('a');
+		const id = activityAnchorId(a?.getAttribute('href') ?? null);
+		if (id == null) return;
+		e.preventDefault();
+		e.stopPropagation();
+		const find = () => [...liveMessages, ...liveRail].find((m) => m.message_id === id) ?? null;
+		let target = find();
+		// Older than the rail's loaded pages: page back a few times.
+		for (let i = 0; !target && !railExhausted && railMessages.length > 0 && i < 10; i++) {
+			await loadOlderRail();
+			target = find();
+		}
+		const where = target ? streamPrefs.destination(target) : null;
+		if (where === 'rail') {
+			if (!railShown) toggleRail();
+			railSettingsOpen = false;
+			await tick();
+			if (await railRef?.locate(id)) return;
+		} else if (where === 'chat' && target) {
+			await jumpToTrace(target);
+			return;
+		}
+		toast({
+			title: where === 'off' ? 'Hidden by your settings' : 'Not found',
+			description:
+				where === 'off'
+					? 'That activity is muted in the Activity settings.'
+					: 'That activity is far back in the stream, or its lane is off in the Activity settings.'
+		});
+	};
+
+	const onRailKey = (e: KeyboardEvent) => {
+		if (e.key !== ']' || e.metaKey || e.ctrlKey || e.altKey) return;
+		const el = e.target as HTMLElement | null;
+		if (el && (el.isContentEditable || ['INPUT', 'TEXTAREA', 'SELECT'].includes(el.tagName)))
+			return;
+		e.preventDefault();
+		toggleRail();
 	};
 
 	// --- Topics loader / actions ---------------------------------------
@@ -1360,30 +1345,37 @@
 	// / trace-log. Backends predating the topics migration return an
 	// empty list — in that case the sidebar section stays hidden and
 	// the composer/filter fall through to "no topic selection".
-	const loadTopics = async () => {
+	// Resolves true when it reloaded the stream for a new selection.
+	const loadTopics = async (): Promise<boolean> => {
 		const res = await WarRoomChatService.listTopics(warRoomId);
-		if (!res.ok || !Array.isArray(res.data)) return;
+		if (!res.ok || !Array.isArray(res.data)) return false;
 		const next = res.data as ChatTopic[];
 		topics = next;
 		// Seed selection to Main on the very first fetch — subsequent
 		// polls leave the operator's picks alone.
+		let selectionChanged = false;
 		if (selectedTopicIds.size === 0) {
 			const main = next.find((t) => t.is_main);
 			if (main) {
 				selectedTopicIds = new Set([main.topic_id]);
 				composerTopicId = main.topic_id;
+				selectionChanged = true;
 			}
 		}
 		// Any topic that vanished server-side (rare — no hard delete)
 		// gets dropped from the selection so the filter isn't a no-op.
 		const knownIds = new Set(next.map((t) => t.topic_id));
 		const filtered = new Set<number>();
-		let selectionChanged = false;
+		let vanished = false;
 		for (const id of selectedTopicIds) {
 			if (knownIds.has(id)) filtered.add(id);
-			else selectionChanged = true;
+			else vanished = true;
 		}
-		if (selectionChanged) selectedTopicIds = filtered;
+		if (vanished) selectedTopicIds = filtered;
+		// Whatever is on screen was fetched under another selection.
+		if (!selectionChanged && !vanished) return false;
+		void reloadStream();
+		return true;
 	};
 
 	const toggleTopicSelection = (topic: ChatTopic) => {
@@ -1414,9 +1406,9 @@
 			if (!topic.archived_at) composerTopicId = topic.topic_id;
 		}
 		selectedTopicIds = next;
-		exhausted = false;
-		messages = [];
-		void load();
+		// Don't keep posting into a topic just taken out of view.
+		composerTopicId = composerTopicFor(composerTopicId, next, topics, mainTopic?.topic_id ?? null);
+		void reloadStream();
 	};
 
 	const selectOnlyTopic = (topic: ChatTopic) => {
@@ -1426,9 +1418,7 @@
 			const { [topic.topic_id]: _, ...rest } = topicUnread;
 			topicUnread = rest;
 		}
-		exhausted = false;
-		messages = [];
-		void load();
+		void reloadStream();
 	};
 
 	const submitNewTopic = async () => {
@@ -1439,7 +1429,7 @@
 		creatingTopic = false;
 		if (!res.ok || !res.data || typeof res.data === 'string') {
 			toast({
-				title: irisT("Could not create topic", $irisLocale),
+				title: 'Could not create topic',
 				description:
 					typeof res.data === 'string'
 						? res.data
@@ -1469,7 +1459,7 @@
 		const res = await WarRoomChatService.archiveTopic(warRoomId, topic.topic_id);
 		if (!res.ok || !res.data || typeof res.data === 'string') {
 			toast({
-				title: irisT("Could not archive topic", $irisLocale),
+				title: 'Could not archive topic',
 				description:
 					typeof res.data === 'string'
 						? res.data
@@ -1492,7 +1482,7 @@
 		const res = await WarRoomChatService.unarchiveTopic(warRoomId, topic.topic_id);
 		if (!res.ok || !res.data || typeof res.data === 'string') {
 			toast({
-				title: irisT("Could not unarchive topic", $irisLocale),
+				title: 'Could not unarchive topic',
 				description:
 					typeof res.data === 'string'
 						? res.data
@@ -1509,11 +1499,11 @@
 
 	// Poll-tick unread bump. Called from `pollNewer` whenever a fresh
 	// message lands on a topic that isn't currently selected.
-	const bumpTopicUnread = (topicId: number) => {
+	const bumpTopicUnread = (topicId: number, count = 1) => {
 		if (selectedTopicIds.has(topicId)) return;
 		topicUnread = {
 			...topicUnread,
-			[topicId]: (topicUnread[topicId] ?? 0) + 1
+			[topicId]: (topicUnread[topicId] ?? 0) + count
 		};
 	};
 
@@ -1576,11 +1566,9 @@
 						const { [targetTopicId]: _, ...rest } = topicUnread;
 						topicUnread = rest;
 					}
-					exhausted = false;
-					messages = [];
 					// Reload synchronously so the target row is in the DOM
 					// before we try to scroll it into view.
-					await load();
+					await reloadStream();
 					await tick();
 				}
 			}
@@ -1600,8 +1588,8 @@
 			// The row isn't currently paged in — nudge the operator to
 			// scroll back. Cheap and honest; no jarring silent no-op.
 			toast({
-				title: irisT("Message not loaded", $irisLocale),
-				description: irisT("Scroll back with \"Load earlier messages\" to find it.", $irisLocale),
+				title: 'Message not loaded',
+				description: 'Scroll up in the chat to load older messages and find it.',
 				variant: 'warning'
 			});
 		}
@@ -1613,11 +1601,11 @@
 	// paint them with the pin icon since their kind is still 'message'.
 	const traceRowMeta = (t: ChatMessage) => {
 		if (t.kind === 'decision')
-			return { Icon: Gavel, color: 'text-indigo-600 dark:text-indigo-400', label: irisT("Decision", $irisLocale) };
+			return { Icon: Gavel, color: 'text-indigo-600 dark:text-indigo-400', label: 'Decision' };
 		if (t.kind === 'pin')
-			return { Icon: Pin, color: 'text-violet-600 dark:text-violet-400', label: irisT("Pin", $irisLocale) };
-		if (t.is_pinned) return { Icon: Pin, color: 'text-primary', label: irisT("Pinned", $irisLocale) };
-		return { Icon: StickyNote, color: 'text-amber-600 dark:text-amber-400', label: irisT("Note", $irisLocale) };
+			return { Icon: Pin, color: 'text-violet-600 dark:text-violet-400', label: 'Pin' };
+		if (t.is_pinned) return { Icon: Pin, color: 'text-primary', label: 'Pinned' };
+		return { Icon: StickyNote, color: 'text-amber-600 dark:text-amber-400', label: 'Note' };
 	};
 
 	const stripMarkdown = (s: string) =>
@@ -1771,56 +1759,6 @@
 		}
 	};
 
-	const systemIcon = (k: ChatMessageKind) => {
-		switch (k) {
-			case 'task_assigned':
-			case 'task_completed':
-				return ListChecks;
-			case 'case_attached':
-			case 'case_detached':
-			case 'case_activity':
-				return WaypointsIcon;
-			case 'sitrep_published':
-				return FileText;
-			case 'note':
-				return StickyNote;
-			case 'pin':
-				return Pin;
-			case 'decision':
-				return Gavel;
-			case 'priority':
-				return AlertOctagon;
-			case 'system':
-				return AlertCircle;
-			default:
-				return null;
-		}
-	};
-
-	const systemColor = (k: ChatMessageKind) => {
-		switch (k) {
-			case 'task_assigned':
-			case 'task_completed':
-				return 'text-emerald-600 dark:text-emerald-400';
-			case 'case_attached':
-			case 'case_detached':
-			case 'case_activity':
-				return 'text-sky-600 dark:text-sky-400';
-			case 'sitrep_published':
-				return 'text-amber-600 dark:text-amber-400';
-			case 'note':
-				return 'text-amber-600 dark:text-amber-400';
-			case 'pin':
-				return 'text-violet-600 dark:text-violet-400';
-			case 'decision':
-				return 'text-indigo-600 dark:text-indigo-400';
-			case 'priority':
-				return 'text-red-600 dark:text-red-400';
-			default:
-				return 'text-muted-foreground';
-		}
-	};
-
 	// Determine whether to render an avatar / header for this message
 	// vs. an inline continuation of the previous bubble. Groups
 	// consecutive messages from the same author within a 5min window
@@ -1856,34 +1794,29 @@
 		return dt < 5 * 60 * 1000;
 	};
 
-	const totalGlobalFilters = GLOBAL_FILTERS.length;
-	const activeGlobalFilters = $derived(globalFilters.size);
-	const anyExclusion = $derived(
-		excludedCases.size > 0 ||
-			Object.values(excludedCaseActivities).some((s) => s.size > 0) ||
-			activeGlobalFilters < totalGlobalFilters
-	);
+	// Anything routed away from the chat, for the empty state.
+	const anyExclusion = $derived(streamPrefs.customised || railItems.length > 0);
 </script>
 
 <!--
 	Stream layout.
 
-	Left pane (lg+): the firehose filter. Two stacked sections — global
-	kind toggles on top, then a per-case sub-tree where each attached
-	case can be muted entirely or trimmed down to specific activity
-	types (note created, IOC updated, asset deleted, …).
+	Left pane (lg+): conversation navigation — topics, threads,
+	decisions & pins, slash commands.
 
-	Right pane: the rendered stream with composer at the bottom.
+	Middle: the chat, i.e. what people say, with the composer at the
+	bottom; plus the thread side-pane when one is open.
 
-	A new case attached to the war room appears in the left pane
-	automatically — the filter list is keyed off the live
-	`attachedCases` state, not a snapshot — so its activity starts
-	showing up the moment it's attached.
+	Right: the Activity rail with everything IRIS posts on its own. Which
+	lanes land there, inline in the chat or nowhere is the operator's
+	call, in the rail's settings. A case attached later starts streaming
+	automatically — the settings list is keyed off the live
+	`attachedCases` state.
 -->
 <!--
-	Outer split: the filters sidebar on the left is now user-resizable —
-	defaults to ~22 % of the chat surface, drag the handle to widen for a
-	long case list or narrow when threads are the focus. Pane sizes are
+	Outer split: the sidebar on the left is user-resizable — defaults to
+	~22 % of the chat surface, drag the handle to widen for long thread
+	titles or narrow when the chat is the focus. Pane sizes are
 	persisted in localStorage by `paneforge` keyed on `autoSaveId` so the
 	choice survives reloads.
 -->
@@ -1898,32 +1831,24 @@
 		maxSize={45}
 		class="flex min-h-0 flex-col border-r bg-card/40"
 	>
-		<!-- Header row with quick select-all / select-none. shrink-0 keeps
-		     it pinned while the inner list scrolls. -->
+		<!-- Header row. The stream filters moved to the Activity rail's
+		     settings; this pane only navigates the conversation. -->
 		<div class="flex shrink-0 items-center justify-between border-b px-4 py-2.5">
 			<p
 				class="flex items-center gap-1.5 text-2xs font-semibold uppercase tracking-wider text-muted-foreground"
 			>
-				<Filter class="h-3 w-3" />
-				{irisT("Filters", $irisLocale)}
+				<MessageSquare class="h-3 w-3" />
+				Conversation
 			</p>
-			{#if anyExclusion}
-				<button
-					type="button"
-					class="text-2xs text-primary transition-colors hover:underline"
-					onclick={selectAll}
-				>
-					{irisT("Reset", $irisLocale)}
-				</button>
-			{:else}
-				<button
-					type="button"
-					class="text-2xs text-muted-foreground transition-colors hover:text-foreground"
-					onclick={selectNone}
-				>
-					{irisT("Clear all", $irisLocale)}
-				</button>
-			{/if}
+			<button
+				type="button"
+				class="inline-flex items-center gap-1 text-2xs text-muted-foreground transition-colors hover:text-foreground"
+				onclick={openRailSettings}
+				title="Stream filters moved to the Activity settings"
+			>
+				<SlidersHorizontal class="h-3 w-3" />
+				Activity settings
+			</button>
 		</div>
 
 		<!-- The scroll viewport. `min-h-0` on this AND on the parent
@@ -2011,14 +1936,14 @@
 								<Checkbox
 									checked={selected}
 									onCheckedChange={() => toggleTopicSelection(t)}
-									aria-label={`${irisT("Toggle", $irisLocale)} ${t.name}`}
+									aria-label={irisT("Toggle {value1}", $irisLocale, { value1: (t.name) })}
 									class="ml-1"
 								/>
 								<button
 									type="button"
 									class="flex min-w-0 flex-1 items-center gap-1 rounded px-1 py-1 text-left"
 									onclick={() => selectOnlyTopic(t)}
-									title={t.is_main ? irisT("Main topic (cannot be archived)", $irisLocale) : irisT("Show only this topic", $irisLocale)}
+									title={t.is_main ? 'Main topic (cannot be archived)' : 'Show only this topic'}
 								>
 									<Hash
 										class={`h-3 w-3 shrink-0 ${selected ? 'text-foreground' : 'text-muted-foreground'}`}
@@ -2047,7 +1972,7 @@
 										type="button"
 										class="invisible shrink-0 rounded p-1 text-muted-foreground transition-colors hover:bg-muted hover:text-foreground focus:visible group-hover/topic:visible"
 										onclick={() => doArchiveTopic(t)}
-										aria-label={`${irisT("Archive", $irisLocale)} ${t.name}`}
+										aria-label={irisT("Archive {value1}", $irisLocale, { value1: (t.name) })}
 										title={irisT("Archive topic", $irisLocale)}
 									>
 										<Archive class="h-3 w-3" />
@@ -2081,7 +2006,7 @@
 											<Checkbox
 												checked={selected}
 												onCheckedChange={() => toggleTopicSelection(t)}
-												aria-label={`${irisT("Toggle archived", $irisLocale)} ${t.name}`}
+												aria-label={irisT("Toggle archived {value1}", $irisLocale, { value1: (t.name) })}
 												class="ml-1"
 											/>
 											<button
@@ -2099,7 +2024,7 @@
 												type="button"
 												class="invisible shrink-0 rounded p-1 text-muted-foreground transition-colors hover:bg-muted hover:text-foreground focus:visible group-hover/atopic:visible"
 												onclick={() => doUnarchiveTopic(t)}
-												aria-label={`${irisT("Unarchive", $irisLocale)} ${t.name}`}
+												aria-label={irisT("Unarchive {value1}", $irisLocale, { value1: (t.name) })}
 												title={irisT("Restore topic", $irisLocale)}
 											>
 												<ArchiveRestore class="h-3 w-3" />
@@ -2260,7 +2185,7 @@
 											type="button"
 											class="invisible mt-1 shrink-0 rounded p-1 text-destructive transition-colors hover:bg-destructive/10 focus:visible group-hover/trace:visible"
 											onclick={() => removeTraceEntry(t)}
-											aria-label={`${irisT("Delete this", $irisLocale)} ${meta.label.toLowerCase()}`}
+											aria-label={irisT("Delete this {value1}", $irisLocale, { value1: (meta.label.toLowerCase()) })}
 											title={irisT("Delete", $irisLocale)}
 										>
 											<Trash2 class="h-3 w-3" />
@@ -2270,163 +2195,6 @@
 							{/each}
 						</ul>
 					{/if}
-				{/if}
-			</section>
-
-			<!-- Stream lanes toggles: sit below the trace views (Threads,
-			     Decisions & Pins) because in normal operation an IC
-			     spends more time reading those than tweaking which
-			     activity kinds are visible. -->
-			<section class="border-t px-2 py-2">
-				<p
-					class="px-2 pb-1 pt-1 text-2xs font-semibold uppercase tracking-wider text-muted-foreground"
-				>
-					{irisT("Stream lanes", $irisLocale)}
-				</p>
-				<ul class="flex flex-col">
-					{#each GLOBAL_FILTERS as f (f.key)}
-						{@const on = globalFilters.has(f.key)}
-						<li>
-							<label
-								class={[
-									'flex w-full cursor-pointer items-center justify-between rounded-md px-2 py-1.5 text-xs transition-colors',
-									on
-										? 'text-foreground hover:bg-muted/60'
-										: 'text-muted-foreground hover:bg-muted/40'
-								]}
-							>
-								<span>{f.label}</span>
-								<Checkbox
-									checked={on}
-									onCheckedChange={() => toggleGlobal(f.key)}
-									aria-label={`${irisT("Toggle", $irisLocale)} ${f.label}`}
-								/>
-							</label>
-						</li>
-					{/each}
-				</ul>
-			</section>
-
-			<!-- Per-case sub-tree with grouped activity types. The list
-			     itself is capped at a comfortable max-height and scrolls
-			     internally — otherwise a war room with many attached
-			     cases would push the slash-command reference off the
-			     bottom of the sidebar. -->
-			<section class="border-t px-2 py-2">
-				<div class="flex items-center justify-between px-2 pb-1 pt-1">
-					<p
-						class="flex items-center gap-1.5 text-2xs font-semibold uppercase tracking-wider text-muted-foreground"
-					>
-						<Waypoints class="h-3 w-3" />
-						{irisT("Cases (", $irisLocale)}{attachedCases.length})
-					</p>
-				</div>
-
-				{#if attachedCases.length === 0}
-					<p class="px-2 py-2 text-2xs text-muted-foreground">
-						{irisT("No cases attached. Anything attached later will appear here automatically.", $irisLocale)}
-					</p>
-				{:else}
-					<ul class="stream-thin-scroll flex max-h-72 flex-col overflow-y-auto">
-						{#each attachedCases as att (att.case_id)}
-							{@const caseOn = isCaseOn(att.case_id)}
-							{@const caseExpanded = caseSectionsOpen[att.case_id] ?? false}
-							<li>
-								<div
-									class={[
-										'flex items-center gap-1 rounded-md px-2 py-1.5 transition-colors',
-										caseOn ? 'hover:bg-muted/60' : 'opacity-60 hover:bg-muted/40'
-									]}
-								>
-									<button
-										type="button"
-										class="flex flex-1 items-center gap-1.5 text-left"
-										onclick={() => toggleCaseSection(att.case_id)}
-										aria-expanded={caseExpanded}
-									>
-										{#if caseExpanded}
-											<ChevronDown class="h-3 w-3 shrink-0 text-muted-foreground" />
-										{:else}
-											<ChevronRight class="h-3 w-3 shrink-0 text-muted-foreground" />
-										{/if}
-										<span class="min-w-0 flex-1 truncate text-xs" title={att.case_name}>
-											{att.case_name}
-										</span>
-									</button>
-									<Checkbox
-										checked={caseOn}
-										onCheckedChange={() => toggleCase(att.case_id)}
-										aria-label={`${irisT("Toggle case", $irisLocale)} #${att.case_id} ${irisT("in stream", $irisLocale)}`}
-									/>
-								</div>
-
-								{#if caseExpanded}
-									<ul class="ml-4 flex flex-col border-l border-border/40 pl-1">
-										{#each ACTIVITY_GROUPS as g (g.key)}
-											{@const gOpen = groupSectionsOpen[groupKey(att.case_id, g.key)] ?? false}
-											{@const gState = groupState(att.case_id, g)}
-											<li>
-												<div
-													class={[
-														'flex items-center gap-1 rounded-md px-2 py-1 transition-colors',
-														caseOn ? 'hover:bg-muted/50' : 'opacity-60 hover:bg-muted/30'
-													]}
-												>
-													<button
-														type="button"
-														class="flex flex-1 items-center gap-1.5 text-left"
-														onclick={() => toggleGroupSection(att.case_id, g.key)}
-														aria-expanded={gOpen}
-													>
-														{#if gOpen}
-															<ChevronDown class="h-3 w-3 shrink-0 text-muted-foreground" />
-														{:else}
-															<ChevronRight class="h-3 w-3 shrink-0 text-muted-foreground" />
-														{/if}
-														<span class="text-2xs">{g.label}</span>
-													</button>
-													<Checkbox
-														checked={gState === 'all'}
-														indeterminate={gState === 'some'}
-														onCheckedChange={() => toggleGroup(att.case_id, g)}
-														disabled={!caseOn}
-														aria-label={`${irisT("Toggle", $irisLocale)} ${g.label} ${irisT("for case", $irisLocale)} #${att.case_id}`}
-													/>
-												</div>
-
-												{#if gOpen}
-													<ul class="ml-4 flex flex-col border-l border-border/30 pl-1">
-														{#each g.slugs as s (s.slug)}
-															{@const typeOn = isCaseActivityOn(att.case_id, s.slug)}
-															<li>
-																<label
-																	class={[
-																		'flex w-full cursor-pointer items-center justify-between rounded-md px-2 py-0.5 text-2xs transition-colors',
-																		caseOn && typeOn
-																			? 'text-foreground hover:bg-muted/50'
-																			: 'text-muted-foreground hover:bg-muted/30',
-																		!caseOn && 'cursor-not-allowed'
-																	]}
-																>
-																	<span class="truncate">{s.label}</span>
-																	<Checkbox
-																		checked={caseOn && typeOn}
-																		onCheckedChange={() => toggleCaseActivity(att.case_id, s.slug)}
-																		disabled={!caseOn}
-																		aria-label={s.label}
-																	/>
-																</label>
-															</li>
-														{/each}
-													</ul>
-												{/if}
-											</li>
-										{/each}
-									</ul>
-								{/if}
-							</li>
-						{/each}
-					</ul>
 				{/if}
 			</section>
 
@@ -2469,25 +2237,6 @@
 	<!-- Right side: stream column + optional thread side-pane. -->
 	<Resizable.Pane class="flex h-full min-h-0 min-w-0 flex-row">
 		<div class="flex h-full min-h-0 min-w-0 flex-1 flex-col">
-			<!-- Compact summary visible only when sidebar is hidden. -->
-			<div class="flex items-center gap-2 overflow-x-auto border-b px-4 py-2 lg:hidden">
-				<Filter class="h-3.5 w-3.5 shrink-0 text-muted-foreground" />
-				<span class="shrink-0 text-2xs text-muted-foreground">
-					{activeGlobalFilters}/{totalGlobalFilters} {irisT("lanes", $irisLocale)}
-					{#if excludedCases.size > 0}
-						· {excludedCases.size} {irisT("case", $irisLocale)}{excludedCases.size === 1 ? '' : 's'} {irisT("muted", $irisLocale)}{/if}
-				</span>
-				{#if anyExclusion}
-					<button
-						type="button"
-						class="ml-auto shrink-0 rounded-full border border-primary/40 bg-primary/10 px-2 py-0.5 text-2xs text-primary"
-						onclick={selectAll}
-					>
-						{irisT("Reset filters", $irisLocale)}
-					</button>
-				{/if}
-			</div>
-
 			<!--
 		  Top-of-stream quick filter. Hits the server (case-insensitive
 		  ILIKE against the message body + case-activity description),
@@ -2513,9 +2262,7 @@
 								const next = streamSearch.trim();
 								if (next !== appliedSearch) {
 									appliedSearch = next;
-									exhausted = false;
-									messages = [];
-									void load();
+									void reloadStream();
 								}
 							} else if (e.key === 'Escape') {
 								e.preventDefault();
@@ -2543,11 +2290,35 @@
 						{visibleMessages.length} {irisT("match", $irisLocale)}{visibleMessages.length === 1 ? '' : 'es'}
 					</span>
 				{/if}
+				{#if !railShown}
+					<Button
+						variant="outline"
+						size="sm"
+						class="h-8 shrink-0 gap-1.5 text-xs"
+						onclick={toggleRail}
+						title="Show activity  ]"
+					>
+						<Activity class="h-3.5 w-3.5" />
+						{irisT("Activity", $irisLocale)}
+						{#if unseen.length > 0}
+							<span
+								class="rounded-full bg-primary px-1.5 text-2xs font-semibold tabular-nums text-primary-foreground"
+							>
+								{unseen.length > 99 ? '99+' : unseen.length}
+							</span>
+						{/if}
+					</Button>
+				{/if}
 			</div>
 
 			<!-- Stream. min-w-0 above keeps long messages from forcing the
 		     column wider than the grid track allows. -->
-			<div bind:this={listEl} class="flex-1 overflow-y-auto px-4 py-4 sm:px-6">
+			<div
+				bind:this={listEl}
+				class="flex-1 overflow-y-auto px-4 py-4 sm:px-6"
+				onclickcapture={onActivityLinkClick}
+				onscroll={onListScroll}
+			>
 				{#if loading}
 					<div class="flex flex-col gap-3">
 						{#each Array(4) as _}
@@ -2561,20 +2332,19 @@
 						{/each}
 					</div>
 				{:else}
-					{#if !exhausted}
-						<div class="flex justify-center pb-3">
-							<Button
-								variant="ghost"
-								size="sm"
-								class="h-7 text-2xs"
-								onclick={loadOlder}
-								disabled={loadingMore}
-							>
-								{#if loadingMore}
-									<Loader2 class="mr-1 h-3 w-3 animate-spin" />
-								{/if}
-								{irisT("Load earlier messages", $irisLocale)}
-							</Button>
+					<!-- Older pages load as the operator scrolls up. Fixed height
+					     whatever it shows, so a page landing above doesn't jump. -->
+					{#if visibleMessages.length > 0}
+						<div
+							class="mb-3 flex h-6 items-center justify-center text-2xs text-muted-foreground"
+							aria-live="polite"
+						>
+							{#if loadingMore}
+								<Loader2 class="mr-1 h-3 w-3 animate-spin" />
+								Loading older messages…
+							{:else if exhausted}
+								Start of the conversation
+							{/if}
 						</div>
 					{/if}
 
@@ -2584,16 +2354,23 @@
 						>
 							<Send class="h-6 w-6 opacity-30" />
 							<p class="text-sm">
-								{#if appliedSearch && messages.length === 0}{irisT("No stream entries match “", $irisLocale)}{appliedSearch}”.
-								{:else if messages.length === 0}{irisT("No activity yet. Drop the first message or attach a case.", $irisLocale)}{:else}{irisT("No entries match the current filters.", $irisLocale)}{/if}
+								{#if appliedSearch && messages.length === 0}
+									No messages match “{appliedSearch}”.
+								{:else if railItems.length > 0}
+									Nobody has said anything yet. Automatic activity is in the Activity rail.
+								{:else if messages.length === 0}
+									{irisT("No activity yet. Drop the first message or attach a case.", $irisLocale)}
+								{:else}
+									Nothing to show with your Activity settings.
+								{/if}
 							</p>
 							{#if appliedSearch && messages.length === 0}
 								<Button size="sm" variant="ghost" class="h-7 text-2xs" onclick={clearStreamSearch}>
 									{irisT("Clear search", $irisLocale)}
 								</Button>
 							{:else if anyExclusion}
-								<Button size="sm" variant="ghost" class="h-7 text-2xs" onclick={selectAll}>
-									{irisT("Reset filters", $irisLocale)}
+								<Button size="sm" variant="ghost" class="h-7 text-2xs" onclick={openRailSettings}>
+									Activity settings
 								</Button>
 							{/if}
 						</div>
@@ -2613,7 +2390,7 @@
 									{#each g.rows as m, i (m.message_id)}
 										{@const prev = g.rows[i - 1]}
 										{@const cont = isContinuation(m, prev)}
-										{@const Icon = systemIcon(m.kind)}
+										{@const Icon = systemIcon(m.kind, m.activity_type)}
 
 										{#if m.kind === 'poll' && m.poll}
 											<!--
@@ -2688,10 +2465,10 @@
 															type="button"
 															class="inline-flex h-6 w-6 items-center justify-center rounded transition-colors hover:bg-muted {m.is_pinned
 																? 'text-primary'
-																: irisT("text-muted-foreground/70 hover:text-foreground", $irisLocale)}"
+																: 'text-muted-foreground/70 hover:text-foreground'}"
 															onclick={() => void togglePin(m)}
 															aria-label={m.is_pinned ? irisT("Unpin message", $irisLocale) : irisT("Pin message", $irisLocale)}
-															title={m.is_pinned ? irisT("Unpin", $irisLocale) : irisT("Pin", $irisLocale)}
+															title={m.is_pinned ? 'Unpin' : 'Pin'}
 														>
 															{#if m.is_pinned}
 																<PinOff class="h-3.5 w-3.5" />
@@ -2723,7 +2500,9 @@
 												]}
 											>
 												{#if Icon}
-													<Icon class={`h-3.5 w-3.5 shrink-0 ${systemColor(m.kind)}`} />
+													<Icon
+														class={`h-3.5 w-3.5 shrink-0 ${systemColor(m.kind, m.activity_type)}`}
+													/>
 												{/if}
 												<span class="min-w-0 flex-1 break-words text-muted-foreground">
 													{#if actor}
@@ -2736,18 +2515,24 @@
 															{actor}
 														</span>
 													{/if}
-													<!--
+													{#if isPlainTextKind(m.kind)}
+														<!-- Activity and tracker lines quote names and tool ids
+														     verbatim: plain text, never markdown (see PLAIN_TEXT_KINDS). -->
+														<span>{m.body ?? ''}</span>
+													{:else}
+														<!--
 												  `inline` so the generated one-liner keeps
 												  flowing after the actor pill instead of
 												  dropping onto its own row.
 												-->
-													<ChatMessageBody
-														body={m.body ?? ''}
-														attachments={m.attachments}
-														{warRoomId}
-														onAttachmentClick={openPreview}
-														inline
-													/>
+														<ChatMessageBody
+															body={m.body ?? ''}
+															attachments={m.attachments}
+															{warRoomId}
+															onAttachmentClick={openPreview}
+															inline
+														/>
+													{/if}
 												</span>
 												<!--
 											  Reference card: a clickable chip pointing at the
@@ -2916,10 +2701,10 @@
 															type="button"
 															class="inline-flex h-6 w-6 items-center justify-center rounded transition-colors hover:bg-muted {m.is_pinned
 																? 'text-primary'
-																: irisT("text-muted-foreground/70 hover:text-foreground", $irisLocale)}"
+																: 'text-muted-foreground/70 hover:text-foreground'}"
 															onclick={() => void togglePin(m)}
 															aria-label={m.is_pinned ? irisT("Unpin message", $irisLocale) : irisT("Pin message", $irisLocale)}
-															title={m.is_pinned ? irisT("Unpin", $irisLocale) : irisT("Pin", $irisLocale)}
+															title={m.is_pinned ? 'Unpin' : 'Pin'}
 														>
 															{#if m.is_pinned}
 																<PinOff class="h-3.5 w-3.5" />
@@ -3081,10 +2866,10 @@
 															type="button"
 															class="inline-flex h-6 w-6 items-center justify-center rounded transition-colors hover:bg-muted {m.is_pinned
 																? 'text-primary'
-																: irisT("text-muted-foreground/70 hover:text-foreground", $irisLocale)}"
+																: 'text-muted-foreground/70 hover:text-foreground'}"
 															onclick={() => void togglePin(m)}
 															aria-label={m.is_pinned ? irisT("Unpin message", $irisLocale) : irisT("Pin message", $irisLocale)}
-															title={m.is_pinned ? irisT("Unpin", $irisLocale) : irisT("Pin", $irisLocale)}
+															title={m.is_pinned ? 'Unpin' : 'Pin'}
 														>
 															{#if m.is_pinned}
 																<PinOff class="h-3.5 w-3.5" />
@@ -3130,17 +2915,17 @@
 			<form
 				class={[
 					'relative border-t bg-background/80 px-4 py-3 transition-colors',
-					isDropTarget && 'bg-primary/5'
+					composerFiles.isDropTarget && 'bg-primary/5'
 				]}
-				ondragover={onComposerDragOver}
-				ondragleave={onComposerDragLeave}
-				ondrop={onComposerDrop}
+				ondragover={composerFiles.onDragOver}
+				ondragleave={composerFiles.onDragLeave}
+				ondrop={composerFiles.onDrop}
 				onsubmit={(e) => {
 					e.preventDefault();
 					void send();
 				}}
 			>
-				{#if isDropTarget}
+				{#if composerFiles.isDropTarget}
 					<div
 						class="pointer-events-none absolute inset-2 flex items-center justify-center rounded-md border-2 border-dashed border-primary/60 bg-primary/5 text-xs font-medium text-primary"
 					>
@@ -3148,25 +2933,35 @@
 					</div>
 				{/if}
 
-				{#if pendingAttachments.length > 0}
-					<div class="mb-2 flex flex-wrap gap-1.5 px-1">
-						{#each pendingAttachments as p (p.id)}
-							<div class="flex items-center gap-1.5 rounded border bg-muted/50 px-2 py-1 text-2xs">
-								<Paperclip class="h-3 w-3 text-muted-foreground" />
-								<span class="max-w-[16rem] truncate">{p.file.name}</span>
-								<span class="text-muted-foreground">
-									{humanBytes(p.file.size)}
-								</span>
-								<button
-									type="button"
-									class="text-muted-foreground hover:text-destructive"
-									onclick={() => removePendingAttachment(p.id)}
-									aria-label={irisT("Remove attachment", $irisLocale)}
-								>
-									<X class="h-3 w-3" />
-								</button>
-							</div>
-						{/each}
+				<ComposerPendingAttachments attachments={composerFiles} />
+				{#if quote}
+					{@const QuoteIcon = systemIcon(quote.kind, quote.activity_type)}
+					<div
+						class="mb-1.5 flex items-start gap-2 rounded-md border-l-2 border-primary/60 bg-muted/50 px-2.5 py-1.5 text-xs"
+					>
+						{#if QuoteIcon}
+							<QuoteIcon
+								class={`mt-0.5 h-3.5 w-3.5 shrink-0 ${systemColor(quote.kind, quote.activity_type)}`}
+							/>
+						{/if}
+						<p class="line-clamp-2 min-w-0 flex-1 text-muted-foreground">
+							<span class="font-medium text-foreground">
+								{quote.author_name ?? quote.author_login ?? 'IRIS'}
+							</span>
+							{quote.body ?? ''}
+							{#if quoteCaseLabel(quote)}
+								<span class="text-2xs">· {quoteCaseLabel(quote)}</span>
+							{/if}
+						</p>
+						<button
+							type="button"
+							class="shrink-0 rounded p-0.5 text-muted-foreground hover:bg-muted hover:text-foreground"
+							onclick={() => (quote = null)}
+							aria-label={irisT("Remove quoted activity", $irisLocale)}
+							title="Remove quote"
+						>
+							<X class="h-3 w-3" />
+						</button>
 					</div>
 				{/if}
 				<!-- Topic chip — shows the operator which topic the composer will
@@ -3185,10 +2980,10 @@
 								]}
 								disabled={liveTopics.length <= 1}
 								title={composerLocked
-									? irisT("The selected topic is archived — pick a live one.", $irisLocale)
+									? 'The selected topic is archived — pick a live one.'
 									: liveTopics.length <= 1
 										? undefined
-										: irisT("Change target topic", $irisLocale)}
+										: 'Change target topic'}
 							>
 								<Hash class="h-3 w-3" />
 								<span class="font-medium">
@@ -3344,14 +3139,18 @@
 						</Popover.Content>
 					</Popover.Root>
 
+					<ComposerEmojiButton textarea={composerEl} {body} onChangeBody={(v) => (body = v)} />
+
 					<textarea
 						bind:this={composerEl}
+						use:autoGrow={{ value: body, max: 240 }}
 						value={body}
 						oninput={onInput}
 						onkeydown={onKey}
-						placeholder={irisT("Type a message, /command, @user or #resource…", $irisLocale)}
+						onpaste={composerFiles.onPaste}
+						placeholder="Type a message, /command, @user, #resource or :emoji…"
 						rows="1"
-						class="flex-1 resize-none bg-transparent text-sm leading-relaxed outline-none placeholder:text-muted-foreground"
+						class="flex-1 resize-none bg-transparent py-1 text-sm leading-relaxed outline-none placeholder:text-muted-foreground"
 					></textarea>
 
 					<ChatComposerMentions
@@ -3368,7 +3167,7 @@
 						size="sm"
 						class="h-8 gap-1.5"
 						disabled={sending ||
-							(!body.trim() && pendingAttachments.length === 0) ||
+							(!body.trim() && composerFiles.pending.length === 0 && !quote) ||
 							composerLocked}
 					>
 						{#if sending}
@@ -3386,7 +3185,9 @@
 					<kbd class="rounded border bg-muted px-1 py-0.5 font-mono text-[10px]">{irisT("Shift+Enter", $irisLocale)}</kbd>
 					{irisT("for newline ·", $irisLocale)}
 					<kbd class="rounded border bg-muted px-1 py-0.5 font-mono text-[10px]">/</kbd>
-					{irisT("for commands", $irisLocale)}
+					for commands ·
+					<kbd class="rounded border bg-muted px-1 py-0.5 font-mono text-[10px]">]</kbd>
+					activity
 				</p>
 			</form>
 		</div>
@@ -3401,8 +3202,32 @@
 				onChanged={loadThreads}
 			/>
 		{/if}
+
+		<ActivityRail
+			bind:this={railRef}
+			bind:settingsOpen={railSettingsOpen}
+			{warRoomId}
+			items={railItems}
+			{unseen}
+			open={railShown}
+			prefs={streamPrefs}
+			{attachedCases}
+			{laneCounts}
+			{hiddenCount}
+			{offLanes}
+			loading={railLoading}
+			loadingOlder={railLoadingMore}
+			exhausted={railExhausted}
+			onLoadOlder={loadOlderRail}
+			onToggle={toggleRail}
+			onDiscuss={discussInChat}
+			onMute={muteFromRail}
+			onAttachmentClick={openPreview}
+		/>
 	</Resizable.Pane>
 </Resizable.PaneGroup>
+
+<svelte:window onkeydown={onRailKey} />
 
 <AttachmentPreviewDialog
 	bind:open={previewOpen}

@@ -18,6 +18,9 @@ mocking Flask.
 import datetime
 import re
 
+from app.business.categories import categories_resolve_id
+from app.datamgmt.manage.manage_common import get_severity_by_id
+from app.datamgmt.manage.manage_users_db import get_user
 from app.datamgmt.war_rooms.war_rooms_db import apply_search_filter as _apply_search_filter
 from app.datamgmt.war_rooms.war_rooms_db import state_priority_expr as _state_priority_expr_builder
 from app.datamgmt.war_rooms.war_rooms_db import war_room_case_attachments_rows
@@ -29,6 +32,7 @@ from app.models.authorization import (
     WarRoomAccessLevel,
 )
 from app.models.cases import Cases
+from app.models.categories import CATEGORY_KIND_WAR_ROOM
 from app.models.errors import BusinessProcessingError
 from app.models.errors import ObjectNotFoundError
 from app.models.war_rooms import (
@@ -66,6 +70,14 @@ def _validate_color(color):
     if not isinstance(color, str) or not _HEX_COLOR_RE.match(color):
         raise BusinessProcessingError('Color must be a hex string like #RRGGBB')
     return color
+
+
+def _validate_severity(severity_id):
+    if severity_id is None:
+        return None
+    if isinstance(severity_id, bool) or not isinstance(severity_id, int) or get_severity_by_id(severity_id) is None:
+        raise BusinessProcessingError('Unknown severity_id')
+    return severity_id
 
 
 def _validate_state(state):
@@ -197,10 +209,13 @@ def war_room_unarchive(war_room_id):
 
 
 def war_room_create(name, description=None, state=None, severity_id=None,
-                    color=None, created_by_id=None, custom_attributes=None):
+                    color=None, created_by_id=None, custom_attributes=None,
+                    category_id=None):
     name = _validate_name(name)
     color = _validate_color(color)
     state = _validate_state(state) or WarRoomState.open.value
+    severity_id = _validate_severity(severity_id)
+    category_id = categories_resolve_id(CATEGORY_KIND_WAR_ROOM, category_id)
 
     war_room = WarRoom()
     war_room.name = name
@@ -210,6 +225,7 @@ def war_room_create(name, description=None, state=None, severity_id=None,
     war_room.color = color
     war_room.created_by_id = created_by_id
     war_room.custom_attributes = custom_attributes
+    war_room.category_id = category_id
     db.session.add(war_room)
     db.session.commit()
 
@@ -246,6 +262,9 @@ def war_room_update(war_room_id, name=None, description=None, state=None,
     war_room = war_room_get(war_room_id)
 
     previous_state = war_room.state
+    previous_name = war_room.name
+    previous = {'description': war_room.description, 'severity_id': war_room.severity_id,
+                'color': war_room.color, 'custom_attributes': war_room.custom_attributes}
     if name is not None:
         war_room.name = _validate_name(name)
     if description is not None:
@@ -270,14 +289,39 @@ def war_room_update(war_room_id, name=None, description=None, state=None,
 
     db.session.commit()
 
-    if state is not None and war_room.state != previous_state:
+    if war_room.name != previous_name:
+        track_activity(f'renamed war room "{previous_name}" to "{war_room.name}"', war_room_id=war_room_id)
+    if war_room.state != previous_state:
         track_activity(
             f'changed war room "{war_room.name}" state from {previous_state} to {war_room.state}',
             war_room_id=war_room_id,
         )
-    else:
+    if war_room.description != previous['description']:
+        track_activity('updated war room summary', war_room_id=war_room_id)
+    if war_room.severity_id != previous['severity_id']:
+        severity = get_severity_by_id(war_room.severity_id) if war_room.severity_id else None
+        target = severity.severity_name if severity else 'none'
+        track_activity(f'set war room "{war_room.name}" severity to {target}', war_room_id=war_room_id)
+    if war_room.color != previous['color'] or war_room.custom_attributes != previous['custom_attributes']:
         track_activity(f'updated war room "{war_room.name}"', war_room_id=war_room_id)
+    if war_room.name != previous_name:
+        # Renames the locked "War room · <name>" mirror directories.
+        from app.business.war_room_note_shares import war_room_note_shares_reconcile_safe
+        war_room_note_shares_reconcile_safe(war_room_id)
     war_room = call_modules_hook('on_postload_war_room_update', war_room)
+    return war_room
+
+
+def war_room_set_category(war_room_id, category_id):
+    """File the room under a war-room category, or none (`None`).
+    The caller has checked write access to the room."""
+    war_room = war_room_get(war_room_id)
+    category_id = categories_resolve_id(CATEGORY_KIND_WAR_ROOM, category_id)
+    if war_room.category_id != category_id:
+        war_room.category_id = category_id
+        db.session.commit()
+        target = f'category "{war_room.category.name}"' if war_room.category else 'no category'
+        track_activity(f'moved war room "{war_room.name}" to {target}', war_room_id=war_room_id)
     return war_room
 
 
@@ -294,6 +338,14 @@ def war_room_delete(war_room_id):
 
 
 # ------------------------------------------------------------ Members ----
+
+def war_room_user_label(user_id):
+    """How the war-room activity names a user."""
+    user = get_user(user_id) if user_id else None
+    if user is None:
+        return f'user #{user_id}'
+    return user.name or user.user
+
 
 def war_room_members_list(war_room_id):
     from app.models.authorization import User
@@ -332,6 +384,7 @@ def war_room_add_member(war_room_id, user_id, role=None, added_by_id=None,
         war_room_id=war_room_id, user_id=user_id
     ).first()
     was_new = existing is None
+    previous_role = None if was_new else existing.role
     if was_new:
         member = WarRoomMember()
         member.war_room_id = war_room_id
@@ -346,11 +399,12 @@ def war_room_add_member(war_room_id, user_id, role=None, added_by_id=None,
     from app.business.war_rooms_access import set_user_war_room_access
     set_user_war_room_access(user_id, war_room_id, access_level)
 
-    verb = 'added' if was_new else 'updated'
-    track_activity(
-        f'{verb} war room member (user #{user_id}, role {role})',
-        war_room_id=war_room_id,
-    )
+    label = war_room_user_label(user_id)
+    if was_new:
+        track_activity(f'added {label} to the war room as {role}', war_room_id=war_room_id)
+    elif role != previous_role:
+        track_activity(f'changed the war room role of {label} from {previous_role} to {role}',
+                       war_room_id=war_room_id)
     call_modules_hook('on_postload_war_room_member_add',
                       {'war_room_id': war_room_id, 'user_id': user_id,
                        'role': role, 'access_level': access_level,
@@ -358,7 +412,7 @@ def war_room_add_member(war_room_id, user_id, role=None, added_by_id=None,
 
 
 def war_room_remove_member(war_room_id, user_id):
-    WarRoomMember.query.filter_by(
+    removed = WarRoomMember.query.filter_by(
         war_room_id=war_room_id, user_id=user_id
     ).delete()
     db.session.commit()
@@ -366,10 +420,9 @@ def war_room_remove_member(war_room_id, user_id):
     from app.business.war_rooms_access import remove_user_war_room_access
     remove_user_war_room_access(user_id, war_room_id)
 
-    track_activity(
-        f'removed war room member (user #{user_id})',
-        war_room_id=war_room_id,
-    )
+    if removed:
+        track_activity(f'removed {war_room_user_label(user_id)} from the war room',
+                       war_room_id=war_room_id)
     call_modules_hook('on_postload_war_room_member_remove',
                       {'war_room_id': war_room_id, 'user_id': user_id})
 
@@ -438,6 +491,11 @@ def war_room_attach_case(war_room_id, case_id, attached_by_id=None, note=None):
     # transition visible immediately rather than on the next turn.
     _archive_stale_war_room_conversations(war_room_id)
 
+    # Shared war-room notes: extend include_future shares, then mirror
+    # into the new case (best effort, never fails the attach).
+    from app.business.war_room_note_shares import war_room_note_shares_on_case_attached
+    war_room_note_shares_on_case_attached(war_room_id, case_id, actor_id=attached_by_id)
+
     link = call_modules_hook('on_postload_war_room_case_attach', link, caseid=case_id)
     return link
 
@@ -493,6 +551,9 @@ def war_room_detach_case(war_room_id, case_id):
         f'detached case {case_label} from war room "{war_room.name}"',
         caseid=case_id, war_room_id=war_room_id,
     )
+    # Remove this room's mirrors from the detached case (best effort).
+    from app.business.war_room_note_shares import war_room_note_shares_on_case_detached
+    war_room_note_shares_on_case_detached(war_room_id, case_id)
     call_modules_hook('on_postload_war_room_case_detach',
                       {'war_room_id': war_room_id, 'case_id': case_id},
                       caseid=case_id)
@@ -520,13 +581,14 @@ def war_rooms_for_case(case_id):
 
 # --------------------------------------------- Default timeline guarantee
 
-def war_room_people(war_room_id):
+def war_room_people(war_room_id, readable_case_ids):
     """Return the people working on the war.
 
     Three lanes merged on `user_id`:
       1. Explicit members of the war room (carry their `role` here).
-      2. Users with effective access to any case attached to the room.
-      3. The case owners themselves (already covered by lane 2, but
+      2. Users with effective access to an attached case among
+         `readable_case_ids` (the attached cases the caller can read).
+      3. The owners of those cases (already covered by lane 2, but
          we surface them as `is_owner=True` so the SPA can promote
          them in the banner).
 
@@ -540,6 +602,7 @@ def war_room_people(war_room_id):
         WarRoomAccessLevel,
     )
 
+    readable = set(readable_case_ids or ())
     attached_case_ids = [
         r.case_id
         for r in (
@@ -548,6 +611,7 @@ def war_room_people(war_room_id):
             .filter(WarRoomCase.war_room_id == war_room_id)
             .all()
         )
+        if r.case_id in readable
     ]
 
     members = (

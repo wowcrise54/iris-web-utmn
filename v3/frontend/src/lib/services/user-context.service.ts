@@ -16,6 +16,7 @@
  */
 import { ApiService } from './api.service';
 import type { ApiOptions, RequestResponse } from './api.service';
+import { maskHas } from '$lib/utils/permission-mask';
 
 /**
  * Mirrors `Permissions` in `source/app/models/authorization.py`. The
@@ -52,7 +53,14 @@ export const Permission = {
 	investigation_flows_write: 0x1000000,
 	asset_manager_read: 0x2000000,
 	asset_manager_write: 0x4000000,
-	case_access_manage: 0x8000000
+	case_access_manage: 0x8000000,
+	vulnerabilities_write: 0x10000000,
+	vulnerabilities_read: 0x20000000,
+	vulnerabilities_create: 0x40000000,
+	// Bits >= 0x80000000 don't survive JS bitwise operators (32-bit
+	// signed). Always test masks through `$lib/utils/permission-mask`.
+	ai_workflows_read: 0x80000000,
+	ai_workflows_write: 0x100000000
 } as const;
 
 export type PermissionName = keyof typeof Permission;
@@ -63,6 +71,8 @@ export interface UserPreferences {
 	timezone?: string;
 	/** Clock: `24h`, `12h` or `locale`. Absent on older backends. */
 	time_format?: string;
+	/** War-room section tab keys in the user's order; empty = default. Absent on older backends. */
+	war_room_tab_order?: string[];
 }
 
 export interface UserContext {
@@ -93,8 +103,7 @@ export class UserContextService {
 
 export function hasPermission(ctx: UserContext | null, perm: PermissionName): boolean {
 	if (!ctx) return false;
-	const flag = Permission[perm];
-	return (ctx.permissions.mask & flag) === flag;
+	return maskHas(ctx.permissions.mask, Permission[perm]);
 }
 
 export function hasAnyPermission(ctx: UserContext | null, perms: PermissionName[]): boolean {

@@ -21,7 +21,7 @@
 		statuses: TaskStatus[];
 	} = $props();
 	const locale = useLocale();
-	const path = $derived(`/api/v2/war-rooms/${warRoomId}/tasks/${taskId}/fan-out`);
+	const path = $derived(`/api/v2/war-rooms/${warRoomId}/tasks/${taskId}/legacy-fan-out`);
 	let destinations = $state<Destination[]>([]);
 	let selected = $state<number[]>([]);
 	let assignOwner = $state(true);

@@ -621,7 +621,7 @@
 										{irisT("Description — what the analyst should do and check", $irisLocale)}
 									</p>
 									{#key step.step_id}
-										<div class="[&_.tiptap]:min-h-[50vh]">
+										<div class="[&_.cm-content]:min-h-[50vh]">
 											<MarkDownEditor
 												value={step.step_description ?? ''}
 												onChange={(v: string) => {
@@ -770,7 +770,7 @@
 	bind:open={deleteOpen}
 	title={irisT("Delete flow?", $irisLocale)}
 	message={selected
-		? irisT("Delete \"{name}\" and all its steps? This cannot be undone.", $irisLocale, { name: selected.flow_name })
+		? irisT("Delete \"{value1}\" and all its steps? Alerts and clusters using it lose their checklist and its progress. This cannot be undone.", $irisLocale, { value1: (selected.flow_name) })
 		: irisT("Delete this flow?", $irisLocale)}
 	confirmText="Delete"
 	confirmButtonVariant="destructive"

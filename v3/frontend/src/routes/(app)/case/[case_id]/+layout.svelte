@@ -12,8 +12,7 @@
 		HardDriveUploadIcon,
 		PlayIcon,
 		RotateCcwIcon,
-		ThumbsUpIcon,
-		ZapIcon
+		ThumbsUpIcon
 	} from 'lucide-svelte';
 	import { current_user } from '$lib/stores/auth.store';
 	import { CASES_CTX, type CasesContext } from '$lib/contexts/cases.context.svelte';
@@ -47,6 +46,7 @@
 		createCaseDatastoreContext,
 		type CaseDatastoreContext
 	} from '$lib/contexts/case-datastore.context.svelte';
+	import { DATASTORE_CTX, type DatastoreContext } from '$lib/contexts/datastore.context';
 	import {
 		CASE_ACCESS_CTX,
 		createCaseAccessContext,
@@ -71,10 +71,7 @@
 	import {
 		DropdownMenuItem,
 		DropdownMenuLabel,
-		DropdownMenuSeparator,
-		DropdownMenuSub,
-		DropdownMenuSubContent,
-		DropdownMenuSubTrigger
+		DropdownMenuSeparator
 	} from '$lib/components/ui/dropdown-menu';
 	import { toast } from '$lib/components/ui/toast';
 	import CaseTopbar from './components/CaseTopbar.svelte';
@@ -82,7 +79,8 @@
 	import ReviewBanner from './components/ReviewBanner.svelte';
 	import CaseUnavailable from './components/CaseUnavailable.svelte';
 	import RequestReviewDialog from './components/RequestReviewDialog.svelte';
-	import { callHook, hookOptionKey } from '$lib/utils/hooks';
+	import CaseReportDialog from './components/CaseReportDialog.svelte';
+	import type { CaseReportType } from '$lib/services/case-reports.service';
 	import { APP_CTX, type AppContext } from '$lib/contexts/app.context.svelte';
 	import type { Case } from '$lib/types/resources/case';
 	import type { UserInfo } from '$lib/services/auth.service';
@@ -115,6 +113,7 @@
 	setContext<CaseTasksContext>(CASE_TASKS_CTX, caseTasks);
 	setContext<CaseEvidencesContext>(CASE_EVIDENCES_CTX, caseEvidences);
 	setContext<CaseDatastoreContext>(CASE_DATASTORE_CTX, caseDatastore);
+	setContext<DatastoreContext>(DATASTORE_CTX, caseDatastore);
 	setContext<CaseAccessContext>(CASE_ACCESS_CTX, caseAccess);
 
 	const commentsPanel = createCommentsPanelContext();
@@ -147,6 +146,13 @@
 
 	let hookOptions = $state<HookOption[]>([]);
 	let showRequestReview = $state(false);
+	let showReport = $state(false);
+	let reportType = $state<CaseReportType>('Investigation');
+
+	function openReport(type: CaseReportType) {
+		reportType = type;
+		showReport = true;
+	}
 
 	const refresh = async () => {
 		const id = cases.currentCaseId();
@@ -199,15 +205,6 @@
 				variant: 'destructive'
 			});
 		}
-	};
-
-	const callModule = async (hookOption: HookOption) => {
-		const id = cases.currentCaseId();
-		const result = await callHook(id, 'case', [id], hookOption);
-		toast({
-			variant: result?.status === 'error' ? 'destructive' : 'success',
-			title: result?.message
-		});
 	};
 
 	// Review status IDs are seeded in a fixed order by post_init.py:
@@ -367,12 +364,18 @@
 </script>
 
 {#snippet caseMenuItems()}
-	<DropdownMenuLabel>{irisT("Reports", $irisLocale)}</DropdownMenuLabel>
-	<DropdownMenuItem>
-		<ClipboardPasteIcon class="mr-2 size-4" /> {irisT("Generate report", $irisLocale)}
+	<DropdownMenuLabel>Reports</DropdownMenuLabel>
+	<DropdownMenuItem
+		onclick={() => openReport('Investigation')}
+		data-testid="case-menu-generate-report"
+	>
+		<ClipboardPasteIcon class="mr-2 size-4" /> Generate report
 	</DropdownMenuItem>
-	<DropdownMenuItem>
-		<ChartLineIcon class="mr-2 size-4" /> {irisT("Activity report", $irisLocale)}
+	<DropdownMenuItem
+		onclick={() => openReport('Activities')}
+		data-testid="case-menu-activity-report"
+	>
+		<ChartLineIcon class="mr-2 size-4" /> Activity report
 	</DropdownMenuItem>
 
 	{#if caseAccess.canEdit()}
@@ -381,20 +384,6 @@
 		<DropdownMenuItem>
 			<HardDriveUploadIcon class="mr-2 size-4" /> {irisT("Pipelines", $irisLocale)}
 		</DropdownMenuItem>
-		{#if hookOptions.length}
-			<DropdownMenuSub>
-				<DropdownMenuSubTrigger>
-					<ZapIcon class="mr-2 size-4" /> {irisT("Processors", $irisLocale)}
-				</DropdownMenuSubTrigger>
-				<DropdownMenuSubContent>
-					{#each hookOptions as hookOption (hookOptionKey(hookOption))}
-						<DropdownMenuItem onclick={() => callModule(hookOption)}>
-							{hookOption.manual_hook_ui_name}
-						</DropdownMenuItem>
-					{/each}
-				</DropdownMenuSubContent>
-			</DropdownMenuSub>
-		{/if}
 	{/if}
 	{#if caseAccess.canEdit() || isReviewer}
 		<DropdownMenuSeparator />
@@ -460,7 +449,7 @@
 	  view"). Pinning the height here keeps the scroll inside the panes.
 	-->
 	<div class="flex h-full min-h-0 w-full grow flex-col bg-background">
-		<CaseTopbar menuItems={caseMenuItems} />
+		<CaseTopbar menuItems={caseMenuItems} {hookOptions} />
 
 		{#if caseAccess.isReadOnly()}
 			<ReadOnlyBanner />
@@ -552,3 +541,4 @@
 />
 
 <RequestReviewDialog bind:open={showRequestReview} onConfirm={(admin) => setReviewer(admin)} />
+<CaseReportDialog bind:open={showReport} caseId={Number(page.params.case_id)} {reportType} />

@@ -2,12 +2,12 @@
 	import { translate as irisT, useLocale } from '$lib/i18n/context';
 	const irisLocale = useLocale();
 
-	import type { CaseTimelineEvent } from '$lib/services/case-timeline.service';
+	import type { CaseTimelineEvent, EventLinkRole } from '$lib/services/case-timeline.service';
 	import type { CaseTimeline } from '$lib/services/case-timelines.service';
 	import type { EventCategory } from '$lib/services/event-categories.service';
 	import type { Asset } from '$lib/types/resources/asset';
 	import type { Ioc } from '$lib/types/resources/ioc';
-	import { PlusIcon, RotateCwIcon } from 'lucide-svelte';
+	import { ClockIcon, PlusIcon, RotateCwIcon, WandSparklesIcon } from 'lucide-svelte';
 	import { Input } from '$lib/components/ui/input';
 	import { Checkbox } from '$lib/components/ui/checkbox';
 	import { Button } from '$lib/components/ui/button';
@@ -21,6 +21,8 @@
 		hasCustomAttributes
 	} from '$lib/stores/custom-attributes.store.svelte';
 	import { onMount } from 'svelte';
+	import { nowEventDateTime } from '../event-datetime';
+	import EventLinkRoles from './event-link-roles.svelte';
 
 	onMount(() => {
 		void ensureHasCustomAttributes('event');
@@ -39,6 +41,10 @@
 		parent_event_id: number | null;
 		event_assets: number[];
 		event_iocs: number[];
+		// Investigation graph role of each linked asset / IOC (`involved`
+		// when absent).
+		event_assets_roles: Record<number, EventLinkRole>;
+		event_iocs_roles: Record<number, EventLinkRole>;
 		event_in_summary: boolean;
 		event_in_graph: boolean;
 		event_sync_iocs_assets: boolean;
@@ -50,7 +56,7 @@
 		custom_attributes: Record<string, Record<string, unknown>>;
 	};
 
-	type FieldValue = string | number | boolean | number[] | null;
+	type FieldValue = string | number | boolean | number[] | Record<number, EventLinkRole> | null;
 
 	type Props = {
 		data: TimelineEventFormData;
@@ -71,6 +77,13 @@
 		onAddAsset?: () => void;
 		onRefreshIocs?: () => void | Promise<void>;
 		onAddIoc?: () => void;
+		// Optional "magic" date converter: parses a pasted free-form date
+		// and fills date/time/TZ. Resolves to an error message, or null on
+		// success. The wand button only renders when provided.
+		onConvertDate?: (value: string) => Promise<string | null>;
+		// Case the event belongs to: where images pasted into the
+		// description are stored.
+		caseId?: number | null;
 		onUpdateField: (field: keyof TimelineEventFormData, value: FieldValue) => void;
 	};
 
@@ -85,8 +98,37 @@
 		onAddAsset,
 		onRefreshIocs,
 		onAddIoc,
+		onConvertDate,
+		caseId = null,
 		onUpdateField
 	}: Props = $props();
+
+	let showDateConverter = $state(false);
+	let dateConverterValue = $state('');
+	let dateConverterError = $state('');
+	let isConvertingDate = $state(false);
+
+	const toggleDateConverter = () => {
+		showDateConverter = !showDateConverter;
+		dateConverterError = '';
+	};
+
+	const convertDate = async () => {
+		const value = dateConverterValue.trim();
+		if (!onConvertDate || !value || isConvertingDate) return;
+
+		isConvertingDate = true;
+		try {
+			const error = await onConvertDate(value);
+			dateConverterError = error ?? '';
+			if (!error) {
+				showDateConverter = false;
+				dateConverterValue = '';
+			}
+		} finally {
+			isConvertingDate = false;
+		}
+	};
 
 	const timelineOptions = $derived<SelectOption[]>(
 		timelines.map((t) => ({
@@ -123,6 +165,11 @@
 		}))
 	);
 
+	const assetLabel = (id: number) =>
+		assets.find((a) => a.asset_id === id)?.asset_name ?? `Asset #${id}`;
+
+	const iocLabel = (id: number) => iocs.find((i) => i.ioc_id === id)?.ioc_value ?? `IOC #${id}`;
+
 	const colorOptions = [
 		'#1572E899',
 		'#6861CE99',
@@ -134,6 +181,13 @@
 
 	const updateTextField = (field: keyof TimelineEventFormData, value: string) => {
 		onUpdateField(field, value);
+	};
+
+	const setNow = () => {
+		const now = nowEventDateTime();
+		onUpdateField('event_date', now.date);
+		onUpdateField('event_time', now.time);
+		onUpdateField('event_tz', now.tz);
 	};
 </script>
 
@@ -150,6 +204,7 @@
 							oninput={(e) => updateTextField('event_title', (e.target as HTMLInputElement).value)}
 							placeholder={irisT("Event title", $irisLocale)}
 							class="mt-1"
+							data-tour="event-title"
 						/>
 					</div>
 				</div>
@@ -177,9 +232,10 @@
 							<p class="text-sm font-medium text-muted-foreground">{irisT("Time *", $irisLocale)}</p>
 
 							<Input
+								type="time"
+								step="0.001"
 								value={data.event_time}
 								oninput={(e) => updateTextField('event_time', (e.target as HTMLInputElement).value)}
-								placeholder="00:00:00.000"
 								class="mt-1"
 							/>
 						</div>
@@ -195,8 +251,67 @@
 							/>
 						</div>
 					</div>
+
+					<Button
+						variant="ghost"
+						size="icon"
+						class="mt-6 h-9 w-9 shrink-0 text-muted-foreground hover:text-foreground"
+						onclick={setNow}
+						title="Set to now (local time and timezone)"
+						aria-label={irisT("Set date and time to now", $irisLocale)}
+					>
+						<ClockIcon class="h-4 w-4" />
+					</Button>
+
+					{#if onConvertDate}
+						<Button
+							variant={showDateConverter ? 'secondary' : 'ghost'}
+							size="icon"
+							class="mt-6 h-9 w-9 shrink-0 text-muted-foreground hover:text-foreground"
+							onclick={toggleDateConverter}
+							title="Auto-parse a date in any format"
+							aria-label={irisT("Auto-parse a date in any format", $irisLocale)}
+							aria-expanded={showDateConverter}
+							data-tour="event-date-parse"
+						>
+							<WandSparklesIcon class="h-4 w-4" />
+						</Button>
+					{/if}
 				</div>
 			</div>
+
+			{#if onConvertDate && showDateConverter}
+				<div class="rounded-lg bg-card/40 p-4 md:col-span-2">
+					<p class="text-sm font-medium text-muted-foreground">Auto-parse date</p>
+
+					<div class="mt-1 flex items-center gap-2">
+						<Input
+							bind:value={dateConverterValue}
+							onkeydown={(e) => {
+								if (e.key === 'Enter') {
+									e.preventDefault();
+									void convertDate();
+								}
+							}}
+							placeholder="Paste a date in any format (ISO 8601, syslog, epoch, ...) and press Enter"
+							class="flex-1"
+							autofocus
+							data-tour="event-date-parse-input"
+						/>
+						<Button
+							variant="outline"
+							disabled={isConvertingDate || !dateConverterValue.trim()}
+							onclick={convertDate}
+						>
+							{isConvertingDate ? 'Parsing...' : 'Apply'}
+						</Button>
+					</div>
+
+					{#if dateConverterError}
+						<p class="mt-1 text-xs text-destructive">{dateConverterError}</p>
+					{/if}
+				</div>
+			{/if}
 
 			<div class="rounded-lg bg-card/40 p-4">
 				<div class="flex items-start gap-3">
@@ -228,6 +343,7 @@
 								options={parentEventOptions}
 								placeholder={irisT("Select parent event", $irisLocale)}
 								searchPlaceholder="Search event..."
+								clearLabel="None"
 								onChange={(value) => onUpdateField('parent_event_id', value ? Number(value) : null)}
 							/>
 						</div>
@@ -247,6 +363,8 @@
 				value={data.event_content}
 				onChange={(value) => updateTextField('event_content', value)}
 				onSave={() => {}}
+				{caseId}
+				collabMode="none"
 			/>
 		</div>
 	</section>
@@ -318,6 +436,13 @@
 						onChange={(value) => onUpdateField('event_assets', (value as string[]).map(Number))}
 					/>
 				</div>
+				<EventLinkRoles
+					ids={data.event_assets}
+					roles={data.event_assets_roles}
+					labelOf={assetLabel}
+					noun="asset"
+					onChange={(roles) => onUpdateField('event_assets_roles', roles)}
+				/>
 			</div>
 
 			<div class="rounded-lg bg-card/40 p-4">
@@ -363,6 +488,13 @@
 						onChange={(value) => onUpdateField('event_iocs', (value as string[]).map(Number))}
 					/>
 				</div>
+				<EventLinkRoles
+					ids={data.event_iocs}
+					roles={data.event_iocs_roles}
+					labelOf={iocLabel}
+					noun="IOC"
+					onChange={(roles) => onUpdateField('event_iocs_roles', roles)}
+				/>
 			</div>
 
 			{#if timelines.length > 0}
@@ -383,6 +515,13 @@
 						/>
 					</div>
 				</div>
+			{/if}
+
+			{#if data.event_assets.length || data.event_iocs.length}
+				<p class="-mt-3 text-2xs text-muted-foreground md:col-span-2">
+					Roles give the event a direction in the investigation graph: with at least one source and
+					one target, each source is linked to each target and involved objects to both sides.
+				</p>
 			{/if}
 		</div>
 	</section>

@@ -22,9 +22,13 @@
 	import MarkDownEditor from '$lib/components/common/MarkDown/MarkDownEditor.svelte';
 	import { toast } from '$lib/components/ui/toast';
 	import NoteHeader from './note-header.svelte';
+	import NoteShareStrip from './note-share-strip.svelte';
+	import { editorLeaveReason, guardLeave } from '$lib/hooks/leave-guard';
+	import { useWarRoomNoteShares } from '../note-shares.svelte';
+	import { USER_CTX, type UserCtx } from '$lib/contexts/user-context.context.svelte';
 
 	let {
-		warRoomId: _warRoomId,
+		warRoomId,
 		noteId,
 		onAfterDelete
 	}: {
@@ -41,8 +45,38 @@
 	// gain a read-only role later, wire it into `canEdit` here.
 	const canEdit = true;
 
-	let draftContent = $state('');
+	// Sharing into attached cases (optional: absent outside the layout).
+	const shares = useWarRoomNoteShares();
+	const userCtx = getContext<UserCtx | undefined>(USER_CTX);
+	const canShare = $derived(!!shares && userCtx?.can('war_rooms_write') === true);
+	const directShares = $derived(shares ? shares.forNote(noteId) : []);
+	const folderShares = $derived.by(() => {
+		if (!shares || !note) return [];
+		const out: { share: (typeof directShares)[number]; folderName: string }[] = [];
+		const seen = new Set<number>();
+		let folderId = note.folder_id ?? null;
+		while (folderId != null && !seen.has(folderId)) {
+			seen.add(folderId);
+			const folder = notes.foldersById[folderId];
+			if (!folder) break;
+			for (const share of shares.forFolder(folderId)) out.push({ share, folderName: folder.name });
+			folderId = folder.parent_id;
+		}
+		return out;
+	});
+	const openShare = () => {
+		if (!shares || !note) return;
+		shares.openDialog({ kind: 'note', id: note.note_id, label: note.title || 'Untitled note' });
+	};
+
+	// The saved content, as the server has it
 	let baseContent = $state('');
+	// The editor's content once it has reported any. Kept apart from the
+	// baseline, which the note load sets when it lands: the collaborative
+	// editor ignores `value`, so overwriting this would report unsaved
+	// edits as saved.
+	let editorContent = $state<string | null>(null);
+	const draftContent = $derived(editorContent ?? baseContent);
 	let saving = $state(false);
 	let lastError = $state<string | null>(null);
 	let savedAt = $state(0);
@@ -50,6 +84,13 @@
 	let typingTimeout: ReturnType<typeof setTimeout> | null = null;
 
 	let dirty = $derived(draftContent !== baseContent);
+	// `dirty` also flips on a peer's edits: only ours warrant a prompt
+	let editedHere = $state(false);
+	let unsynced = $state(false);
+
+	guardLeave(() =>
+		note && canEdit ? editorLeaveReason({ unsynced, unsaved: editedHere && dirty }) : null
+	);
 
 	// Track which note we've initialised for so navigating between
 	// notes resets the draft/base without clobbering in-progress edits
@@ -63,7 +104,9 @@
 
 		loadedForNoteId = id;
 		baseContent = '';
-		draftContent = '';
+		editorContent = null;
+		editedHere = false;
+		unsynced = false;
 		lastError = null;
 		typingUser = null;
 
@@ -72,24 +115,29 @@
 			if (!fresh) return;
 
 			baseContent = fresh.content ?? '';
-			draftContent = baseContent;
 		});
 	});
 
 	const saveNote = async () => {
 		if (!note) return;
 
+		const content = draftContent;
 		saving = true;
 		lastError = null;
 
 		try {
 			const result = await notes.patchNote(note.note_id, {
 				title: note.title,
-				content: draftContent
+				content
 			});
 
 			if (result) {
-				baseContent = draftContent;
+				baseContent = content;
+				// Edits made while saving are not part of this save
+				if (editorContent === content) {
+					editorContent = null;
+					editedHere = false;
+				}
 				savedAt = Date.now();
 			} else {
 				lastError = 'Failed to save note';
@@ -102,7 +150,7 @@
 	};
 
 	const handleRemoteSave = (content: string) => {
-		draftContent = content;
+		editorContent = content;
 		baseContent = content;
 		if (note) note.content = content;
 	};
@@ -136,7 +184,8 @@
 		// so what the user sees matches what was restored.
 		const next = fresh.content ?? '';
 		baseContent = next;
-		draftContent = next;
+		editorContent = null;
+		editedHere = false;
 	};
 </script>
 
@@ -153,6 +202,12 @@
 				onSaveNote={saveNote}
 				onDeleteNote={handleDelete}
 				onRestoreRevision={handleRestoredRevision}
+				onShare={canShare ? openShare : undefined}
+			/>
+			<NoteShareStrip
+				direct={directShares}
+				viaFolder={folderShares}
+				onManage={canShare ? openShare : undefined}
 			/>
 		</div>
 
@@ -161,15 +216,18 @@
 				<MarkDownEditor
 					value={draftContent}
 					onChange={(v) => {
-						draftContent = v;
+						editorContent = v;
 						note.content = v;
 					}}
 					onSave={saveNote}
 					warRoomNoteId={note.note_id}
+					{warRoomId}
 					collabMode="war-room-note"
 					{savedAt}
 					onRemoteSave={handleRemoteSave}
 					onRemoteChange={handleRemoteChange}
+					onLocalEdit={() => (editedHere = true)}
+					onSyncStateChange={(v) => (unsynced = v)}
 					readOnly={!canEdit}
 				/>
 			{/key}

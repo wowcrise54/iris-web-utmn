@@ -17,11 +17,13 @@
 #  Inc., 51 Franklin Street, Fifth Floor, Boston, MA  02110-1301, USA.
 
 from sqlalchemy import and_
+from sqlalchemy import inspect
 from sqlalchemy import or_
 from sqlalchemy.exc import IntegrityError
 from datetime import datetime
 from app.extensions import Pagination
 
+from app.datamgmt.case.case_graph_db import case_graph_db_delete_edges_touching
 from app.datamgmt.db_operations import db_create
 from app.datamgmt.db_operations import db_delete
 from app.db import db
@@ -50,10 +52,26 @@ def get_note(note_id):
     return note
 
 
+def get_note_persisted_content(note: Notes):
+    """The content `note` has in the database, before the pending changes.
+
+    Read from the instance's attribute history, so no query. Only holds
+    until the session flushes: past that point the pending content is the
+    persisted one."""
+    history = inspect(note).attrs.note_content.history
+    if history.deleted:
+        return history.deleted[0]
+    return note.note_content
+
+
 def get_directory(directory_id):
-    return NoteDirectory.query.filter(and_(
-        NoteDirectory.id == directory_id
-    )).first()
+    # Pure read, also called while a loaded-but-unvalidated note or
+    # directory is pending: autoflushing it here would raise the FK
+    # violation outside the caller's persistence error handling.
+    with db.session.no_autoflush:
+        return NoteDirectory.query.filter(and_(
+            NoteDirectory.id == directory_id
+        )).first()
 
 
 def get_case_root_directory(case_id):
@@ -61,11 +79,13 @@ def get_case_root_directory(case_id):
 
     A case has no directory at all until someone creates one (only case
     templates pre-populate the tree), so callers that need a directory
-    to write into must handle the None.
+    to write into must handle the None. Locked war-room mirror
+    directories are never returned: nothing may be written into them.
     """
     return NoteDirectory.query.filter(and_(
         NoteDirectory.case_id == case_id,
-        NoteDirectory.parent_id.is_(None)
+        NoteDirectory.parent_id.is_(None),
+        NoteDirectory.mirror_war_room_id.is_(None)
     )).order_by(NoteDirectory.id).first()
 
 
@@ -91,6 +111,7 @@ def delete_directory(directory: NoteDirectory):
 
     for current in reversed(directories):
         for note in current.notes:
+            case_graph_db_delete_edges_touching('note', [note.note_id], case_id=case_id)
             delete_note(note.note_id, case_id)
         db_delete(current)
 

@@ -34,6 +34,8 @@ from __future__ import annotations
 
 READ_ONLY_TOOLS: frozenset[str] = frozenset({
     'iris_cases_list', 'iris_cases_filter', 'iris_cases_get',
+    'iris_case_access_list',
+    'iris_customers_get', 'iris_customers_list',
     'iris_alerts_list', 'iris_alerts_get', 'iris_alerts_related_get',
     'iris_alerts_source_get', 'iris_alerts_events_get',
     # Alerts — lookup reads (needed before iris_alerts_update)
@@ -43,6 +45,7 @@ READ_ONLY_TOOLS: frozenset[str] = frozenset({
     'iris_case_assets_list', 'iris_case_assets_get',
     'iris_case_notes_list', 'iris_case_notes_get',
     'iris_case_notes_directories_list',
+    'iris_case_events_list', 'iris_case_evidences_list',
     'iris_case_tasks_list', 'iris_case_tasks_get',
     'iris_case_graph_get', 'iris_case_graph_neighbours',
     'iris_case_graph_paths', 'iris_case_graph_gaps',
@@ -57,27 +60,61 @@ READ_ONLY_TOOLS: frozenset[str] = frozenset({
     'iris_war_room_sitreps_list',
     'iris_war_room_notes_list',
     'iris_war_room_tasks_list',
+    'iris_war_room_decisions_list',
+    'iris_war_room_cases_list', 'iris_war_room_members_list',
+    'iris_war_room_board_get', 'iris_war_room_teams_list',
+    'iris_war_room_datastore_list',
+    'iris_war_room_timelines_list', 'iris_war_room_timeline_events_list',
+    'iris_war_room_linked_case_timelines_list', 'iris_war_room_linked_case_events_list',
+    'iris_war_room_scope_assets_list', 'iris_war_room_scope_iocs_list',
+    'iris_war_room_scope_registry_assets_list', 'iris_war_room_scope_staging_list',
+    # Vulnerabilities — reads
+    'iris_vulnerabilities_search', 'iris_vulnerabilities_get',
+    'iris_case_vulnerabilities_list',
+    'iris_war_room_vulnerabilities_matrix',
 })
 
 WRITE_TOOLS: frozenset[str] = frozenset({
     # Cases
     'iris_cases_create', 'iris_cases_update',
     'iris_cases_close', 'iris_cases_reopen',
+    'iris_case_access_set_user', 'iris_case_access_set_group',
     # Alerts
-    'iris_alerts_update',
+    'iris_alerts_create', 'iris_alerts_update',
     'iris_alerts_escalate', 'iris_alerts_merge',
     # IOCs / assets / notes / tasks (case-scoped mutating ops)
     'iris_case_iocs_create', 'iris_case_iocs_update', 'iris_case_iocs_delete',
     'iris_case_assets_create', 'iris_case_assets_update', 'iris_case_assets_delete',
+    'iris_case_events_create', 'iris_case_events_update', 'iris_case_events_delete',
     'iris_case_notes_create', 'iris_case_notes_update',
     'iris_case_notes_directories_create',
+    'iris_case_datastore_files_create',
     'iris_case_tasks_create', 'iris_case_tasks_update',
     'iris_case_tasks_set_status',
+    'iris_case_graph_edge_create',
     # War rooms — writes
+    'iris_war_rooms_create',
+    'iris_war_room_cases_attach', 'iris_war_room_members_add',
     'iris_war_room_chat_post',
     'iris_war_room_sitreps_create',
     'iris_war_room_notes_create', 'iris_war_room_notes_update',
     'iris_war_room_tasks_create',
+    'iris_war_room_decisions_create',
+    'iris_war_rooms_update',
+    'iris_war_room_sitreps_update',
+    'iris_war_room_tasks_update',
+    'iris_war_room_decisions_update',
+    'iris_war_room_timeline_events_create', 'iris_war_room_timeline_events_update',
+    'iris_war_room_scope_assets_create', 'iris_war_room_scope_iocs_create',
+    'iris_war_room_scope_assets_push', 'iris_war_room_scope_iocs_push',
+    'iris_war_room_scope_assets_flag', 'iris_war_room_scope_assets_status',
+    'iris_war_room_scope_registry_assets_attach',
+    'iris_war_room_scope_staging_create', 'iris_war_room_scope_staging_push',
+    'iris_war_room_vulnerabilities_track',
+    # Vulnerabilities
+    'iris_vulnerabilities_create', 'iris_case_vulnerabilities_create',
+    'iris_vulnerabilities_update', 'iris_case_vulnerabilities_update',
+    'iris_vulnerabilities_delete', 'iris_case_vulnerabilities_delete',
 })
 
 

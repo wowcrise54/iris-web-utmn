@@ -921,7 +921,7 @@
 				{irisT("Import", $irisLocale)}
 			</Button>
 
-			<Button size="sm" onclick={() => (cases.ui.showAddModal = true)}>
+			<Button size="sm" onclick={() => (cases.ui.showAddModal = true)} data-tour="case-new">
 				<PlusIcon />
 				{irisT("Open a case", $irisLocale)}
 			</Button>

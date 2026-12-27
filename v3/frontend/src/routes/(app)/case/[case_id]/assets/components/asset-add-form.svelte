@@ -88,6 +88,7 @@
 						</div>
 
 						<Textarea
+							data-tour="asset-name"
 							value={addData.asset_names}
 							onchange={(e) => updateField('asset_names', (e.target as HTMLTextAreaElement).value)}
 							placeholder={addData.one_per_line ? irisT("One asset per line", $irisLocale) : irisT("Asset name", $irisLocale)}

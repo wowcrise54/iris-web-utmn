@@ -13,8 +13,8 @@
 
 	let showNewFolder = $state<boolean>(false);
 
-	const newFolder = async (name: string) => {
-		await notes.createFolder({ name });
+	const newFolder = async (name: string, parentId: number | null) => {
+		await notes.createFolder({ name, parent_id: parentId ?? undefined });
 
 		notes.loadTree();
 
@@ -38,6 +38,7 @@
 
 <NotesNewFolderDialog
 	bind:open={showNewFolder}
-	onSubmit={(name) => newFolder(name)}
+	tree={notes.list.tree}
+	onSubmit={(name, parentId) => newFolder(name, parentId)}
 	onCancel={() => (showNewFolder = false)}
 />

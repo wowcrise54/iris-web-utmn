@@ -15,7 +15,8 @@
 -->
 <script lang="ts">
 	import { translate as irisT, useLocale } from '$lib/i18n/context';
-	const locale = useLocale();
+	const irisLocale = useLocale();
+
 	import { onMount, type Snippet } from 'svelte';
 	import { mode } from 'mode-watcher';
 	import type {
@@ -352,7 +353,7 @@
 			? 'ring-2 ring-inset ring-primary/40'
 			: ''}"
 		role="application"
-		aria-label={irisT('Graph canvas', $locale)}
+		aria-label={irisT("Graph canvas", $irisLocale)}
 		tabindex={clickToUse ? 0 : undefined}
 		data-testid="cytoscape-canvas"
 		oncontextmenu={(e) => e.preventDefault()}

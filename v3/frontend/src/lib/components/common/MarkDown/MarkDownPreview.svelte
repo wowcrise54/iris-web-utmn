@@ -1,18 +1,26 @@
 <script lang="ts">
-	import DOMPurify from 'dompurify';
 	import { cn } from '$lib/utils';
-	import { converter } from './converter';
 	import { authenticateDatastoreImages } from './authenticate-datastore-images';
 	import { decorateMentionChips } from './decorate-mention-chips';
-	import { normalizeLegacyContent } from './legacy-content';
+	import { highlightCodeBlocks } from './highlight-code-blocks';
+	import { renderMarkdown } from './render-markdown';
+	import { sanitizeUntrustedMarkdown } from './untrusted-markdown';
 
 	// `class` tunes the prose container for a caller whose surroundings
 	// disagree with the defaults below — war-room chat, for one, is denser
 	// than a note pane and needs the inherited font size back.
-	let { markdown = '', class: className = '' }: { markdown?: string; class?: string } = $props();
+	//
+	// `untrusted` switches to the strict profile for machine-generated text
+	// (AI workflow output): no forms / images / styles, only `/`, `#` and
+	// `https:` links, external links show their URL. See untrusted-markdown.ts.
+	let {
+		markdown = '',
+		class: className = '',
+		untrusted = false
+	}: { markdown?: string; class?: string; untrusted?: boolean } = $props();
 
 	const safeHtml = $derived(
-		DOMPurify.sanitize(converter.makeHtml(normalizeLegacyContent(markdown ?? '')))
+		untrusted ? sanitizeUntrustedMarkdown(markdown) : renderMarkdown(markdown)
 	);
 
 	let containerEl = $state<HTMLDivElement | null>(null);
@@ -23,19 +31,27 @@
 	// datastore image to a bearer-authenticated blob URL.
 	$effect(() => {
 		void safeHtml; // re-run on every render
-		if (!containerEl) return;
+		if (!containerEl || untrusted) return;
 		const dispose = authenticateDatastoreImages(containerEl);
 		return dispose;
 	});
 
 	// Chips the backend wrote (alert links appended by escalate/merge) carry
-	// the data attributes but none of the utility classes tiptap bakes in,
+	// the data attributes but none of the utility classes TipTap used to bake in,
 	// so they'd render as bare text here. Decorate them post-render, which
 	// also makes them visible to any enclosing ChipHoverHost.
 	$effect(() => {
 		void safeHtml;
-		if (!containerEl) return;
+		if (!containerEl || untrusted) return;
 		decorateMentionChips(containerEl);
+	});
+
+	// Fenced code in the editor's colours. Text only, so the untrusted
+	// profile gets it too.
+	$effect(() => {
+		void safeHtml;
+		if (!containerEl) return;
+		highlightCodeBlocks(containerEl);
 	});
 </script>
 

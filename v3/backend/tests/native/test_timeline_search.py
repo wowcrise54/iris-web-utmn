@@ -89,7 +89,7 @@ def test_lucene_matches_fields_and_reports_unknown_names(monkeypatch):
     events = Table('events', metadata, Column('id', Integer, primary_key=True),
                    Column('event_title', String), Column('event_content', String),
                    Column('event_source', String), Column('event_tags', String))
-    compiler = load('datamgmt/lucene/event_query_compiler.py', {
+    compiler = load('datamgmt/lucene/legacy_event_query_compiler.py', {
         'CasesEvent': events.c, 'or_': or_, 'lucene_parse': parser.lucene_parse,
         'TermValue': parser.TermValue, 'SearchQueryError': errors.SearchQueryError,
         'LIKE_ESCAPE_CHARACTER': '\\', '_substring_pattern': shared._substring_pattern,

@@ -14,17 +14,17 @@ from app.blueprints.rest.endpoints import (
     response_api_not_found,
     response_api_success,
 )
-from app.business.case_trackers import InvalidTrackerRow, TrackerSchema
+from app.business.legacy_case_trackers import InvalidTrackerRow, TrackerSchema
 from app.business.cases import cases_exists
 from app.datamgmt.case.case_tracker_items_db import ITEMS, InvalidTrackerItem, list_tracker_items
-from app.datamgmt.case.case_trackers_db import list_trackers, save_tracker
+from app.datamgmt.case.legacy_case_trackers_db import list_trackers, save_tracker
 from app.db import db
 from app.models.authorization import CaseAccessLevel
 from app.web import Blueprint, request
 
 
-case_trackers_blueprint = Blueprint(
-    'case_trackers_rest_v2', __name__, url_prefix='/<int:case_identifier>/trackers',
+legacy_case_trackers_blueprint = Blueprint(
+    'legacy_case_trackers_rest_v2', __name__, url_prefix='/<int:case_identifier>/legacy-trackers',
 )
 
 
@@ -36,7 +36,7 @@ def _access_error(case_id, levels):
     return None
 
 
-@case_trackers_blueprint.get('')
+@legacy_case_trackers_blueprint.get('')
 @ac_api_requires()
 @api_doc(tags=['Case trackers'], summary='List case response trackers')
 def get_trackers(case_identifier):
@@ -46,7 +46,7 @@ def get_trackers(case_identifier):
     return response_api_success(list_trackers(case_identifier))
 
 
-@case_trackers_blueprint.get('/items/<kind>')
+@legacy_case_trackers_blueprint.get('/items/<kind>')
 @ac_api_requires()
 @api_doc(tags=['Case trackers'], summary='Find case items linkable from a response tracker')
 def get_tracker_items(case_identifier, kind):
@@ -86,21 +86,21 @@ def _write(case_id, tracker_id=None, version=None, *, delete=False):
     return response_api_created(tracker) if tracker_id is None else response_api_success(tracker)
 
 
-@case_trackers_blueprint.post('')
+@legacy_case_trackers_blueprint.post('')
 @ac_api_requires()
 @api_doc(tags=['Case trackers'], summary='Create a case response tracker')
 def create_tracker(case_identifier):
     return _write(case_identifier)
 
 
-@case_trackers_blueprint.put('/<int:tracker_id>/<int:version>')
+@legacy_case_trackers_blueprint.put('/<int:tracker_id>/<int:version>')
 @ac_api_requires()
 @api_doc(tags=['Case trackers'], summary='Update a case response tracker')
 def update_tracker(case_identifier, tracker_id, version):
     return _write(case_identifier, tracker_id, version)
 
 
-@case_trackers_blueprint.delete('/<int:tracker_id>/<int:version>')
+@legacy_case_trackers_blueprint.delete('/<int:tracker_id>/<int:version>')
 @ac_api_requires()
 @api_doc(tags=['Case trackers'], summary='Delete a case response tracker')
 def delete_tracker(case_identifier, tracker_id, version):

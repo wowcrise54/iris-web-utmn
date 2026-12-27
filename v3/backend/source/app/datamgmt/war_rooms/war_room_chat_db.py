@@ -32,6 +32,11 @@ def probe_column_exists(sql):
         return False, e
 
 
+def escape_like(value):
+    """Escape the LIKE wildcards of a user search; use with `escape='\\'`."""
+    return value.replace('\\', '\\\\').replace('%', '\\%').replace('_', '\\_')
+
+
 def build_case_activity_query(attached_ids, before_dt, search, limit):
     from app.models.authorization import User
     from app.models.models import UserActivity
@@ -61,9 +66,44 @@ def build_case_activity_query(attached_ids, before_dt, search, limit):
         q = q.filter(UserActivity.activity_date < before_dt)
     needle = search.strip() if isinstance(search, str) else None
     if needle:
-        q = q.filter(UserActivity.activity_desc.ilike(f'%{needle}%'))
+        q = q.filter(UserActivity.activity_desc.ilike(f'%{escape_like(needle)}%', escape='\\'))
 
     return q.order_by(desc(UserActivity.activity_date)).limit(limit).all()
+
+
+def build_war_room_activity_query(war_room_id, before_dt, search, limit, excluded_patterns=()):
+    """Activity recorded on the war room itself (`war_room_id` set, no
+    case: the activity of a case is read with the case's own access).
+    `excluded_patterns` are case-insensitive LIKE patterns left out."""
+    from app.models.authorization import User
+    from app.models.models import UserActivity
+
+    q = (
+        db.session.query(
+            UserActivity.id,
+            UserActivity.user_id,
+            UserActivity.case_id,
+            UserActivity.activity_date,
+            UserActivity.activity_desc,
+            User.user.label('user_login'),
+            User.name.label('user_name'),
+        )
+        .outerjoin(User, User.id == UserActivity.user_id)
+        .filter(
+            UserActivity.war_room_id == war_room_id,
+            UserActivity.case_id.is_(None),
+            UserActivity.display_in_ui == True,
+        )
+    )
+    for pattern in excluded_patterns:
+        q = q.filter(UserActivity.activity_desc.notilike(pattern))
+    if before_dt is not None:
+        q = q.filter(UserActivity.activity_date < before_dt)
+    needle = search.strip() if isinstance(search, str) else None
+    if needle:
+        q = q.filter(UserActivity.activity_desc.ilike(f'%{escape_like(needle)}%', escape='\\'))
+
+    return q.order_by(desc(UserActivity.activity_date), desc(UserActivity.id)).limit(limit).all()
 
 
 def apply_topic_filter(query, topic_ids, main_id):
@@ -97,6 +137,9 @@ def build_threads_query(war_room_id, limit):
         )
         .filter(WarRoomChatMessage.war_room_id == war_room_id)
         .filter(WarRoomChatMessage.parent_message_id.isnot(None))
+        # Soft-deleted replies are hidden in the thread pane — don't
+        # count them either.
+        .filter(WarRoomChatMessage.deleted_at.is_(None))
         .group_by(WarRoomChatMessage.parent_message_id)
         .subquery()
     )

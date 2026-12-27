@@ -49,11 +49,17 @@ mcp_blueprint = Blueprint('rest_v2_mcp', __name__, url_prefix='/mcp')
 from app.blueprints.rest.v2.mcp import transport as _transport
 from app.blueprints.rest.v2.mcp import resources as _resources
 from app.blueprints.rest.v2.mcp.tools import cases as _tools_cases
+from app.blueprints.rest.v2.mcp.tools import case_access as _tools_case_access
+from app.blueprints.rest.v2.mcp.tools import customers as _tools_customers
 from app.blueprints.rest.v2.mcp.tools import alerts as _tools_alerts
 from app.blueprints.rest.v2.mcp.tools import iocs as _tools_iocs
 from app.blueprints.rest.v2.mcp.tools import assets as _tools_assets
 from app.blueprints.rest.v2.mcp.tools import notes as _tools_notes
+from app.blueprints.rest.v2.mcp.tools import events as _tools_events
+from app.blueprints.rest.v2.mcp.tools import evidences as _tools_evidences
+from app.blueprints.rest.v2.mcp.tools import datastore as _tools_datastore
 from app.blueprints.rest.v2.mcp.tools import tasks as _tools_tasks
+from app.blueprints.rest.v2.mcp.tools import case_graph as _tools_case_graph
 from app.blueprints.rest.v2.mcp.tools import search as _tools_search
 from app.blueprints.rest.v2.mcp.tools import profile as _tools_profile
 from app.blueprints.rest.v2.mcp.tools import taxonomies as _tools_taxonomies
@@ -61,4 +67,5 @@ from app.blueprints.rest.v2.mcp.tools import war_rooms as _tools_war_rooms
 from app.blueprints.rest.v2.mcp.tools import sandbox as _tools_sandbox
 
 from app.blueprints.rest.v2.mcp.tools import evidence_analysis as _tools_evidence_analysis
-from app.blueprints.rest.v2.mcp.tools import case_graph as _tools_case_graph
+from app.blueprints.rest.v2.mcp.tools import war_room_scope as _tools_war_room_scope
+from app.blueprints.rest.v2.mcp.tools import vulnerabilities as _tools_vulnerabilities

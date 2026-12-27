@@ -18,12 +18,7 @@
 
 from app.web import Blueprint
 from app.web import request
-from marshmallow import fields
 from marshmallow.exceptions import ValidationError
-from marshmallow.validate import OneOf
-
-from app.datamgmt.case.case_events_db import get_event_roles
-from app.models.models import CaseEventsAssets, CaseEventsIoc
 
 from app.blueprints.access_controls import ac_api_requires
 from app.blueprints.access_controls import ac_fast_check_current_user_has_case_access
@@ -34,50 +29,34 @@ from app.blueprints.rest.endpoints import response_api_deleted
 from app.blueprints.rest.endpoints import response_api_error
 from app.blueprints.rest.endpoints import response_api_not_found
 from app.blueprints.access_controls import ac_api_return_access_denied
+from app.business.events import events_convert_date
 from app.business.events import events_create
 from app.business.events import events_get
 from app.business.events import events_get_assets_ids
 from app.business.events import events_get_iocs_ids
+from app.business.events import events_get_assets_roles
+from app.business.events import events_get_iocs_roles
 from app.business.events import events_list_filtered
 from app.business.events import events_update
 from app.business.events import events_delete
+from app.business.events import events_set_flag
+from app.business.events_search import EVENTS_SEARCH_DEFAULT_LIMIT
+from app.business.events_search import events_search
+from app.business.events_search import events_search_fields
+from app.business.events_search import events_search_histogram_buckets
+from app.business.events_search import events_search_parse_date
+from app.business.events_search import events_search_vocabulary
 from app.models.cases import CasesEvent
+from app.models.case_graph import CASE_GRAPH_EVENT_ROLES
 from app.schema.marshables import EventSchema
 from app.models.errors import BusinessProcessingError
-from app.models.errors import ObjectNotFoundError
 from app.models.errors import SearchQueryError
+from app.models.errors import ObjectNotFoundError
 from app.business.cases import cases_exists
 from app.iris_engine.utils.collab import notify
 from app.models.authorization import CaseAccessLevel
 from app.iris_engine.module_handler.module_handler import call_deprecated_on_preload_modules_hook
 from app.blueprints.iris_user import iris_current_user
-
-
-_ROLE_MAP = fields.Dict(
-    keys=fields.Integer(strict=False),
-    values=fields.String(validate=OneOf(('source', 'target', 'involved'))),
-)
-
-
-def _read_event_roles(data, kind):
-    field = f'event_{kind}_roles'
-    if field not in data:
-        return None
-    try:
-        return _ROLE_MAP.deserialize(data[field])
-    except ValidationError as exc:
-        raise ValidationError(exc.messages, field_name=field) from exc
-
-
-def _dump_event_roles(event):
-    return {
-        'event_assets_roles': get_event_roles(
-            CaseEventsAssets, CaseEventsAssets.asset_id, event.event_id, event.case_id,
-        ),
-        'event_iocs_roles': get_event_roles(
-            CaseEventsIoc, CaseEventsIoc.ioc_id, event.event_id, event.case_id,
-        ),
-    }
 
 
 class Events:
@@ -103,10 +82,7 @@ class Events:
                 case_identifier, [CaseAccessLevel.read_only, CaseAccessLevel.full_access]):
             return ac_api_return_access_denied(caseid=case_identifier)
 
-        try:
-            filters = _read_filter_args(request.args)
-        except ValueError as e:
-            return response_api_error(str(e))
+        filters = _read_filter_args(request.args)
 
         try:
             page = max(1, int(request.args.get('page', 1)))
@@ -144,12 +120,14 @@ class Events:
             sync_iocs_assets = request_data.get('event_sync_iocs_assets', False)
             timeline_ids = request_data.get('timeline_ids')
 
+            event_assets_roles = _read_roles(request_data, 'event_assets_roles')
+            event_iocs_roles = _read_roles(request_data, 'event_iocs_roles')
+
             event = events_create(case_identifier, event, event_category_id, event_assets,
                                   event_iocs, sync_iocs_assets, timeline_ids=timeline_ids,
-                                  asset_roles=_read_event_roles(request_data, 'assets'),
-                                  ioc_roles=_read_event_roles(request_data, 'iocs'))
+                                  event_assets_roles=event_assets_roles, event_iocs_roles=event_iocs_roles)
             result = self._schema.dump(event)
-            result.update(_dump_event_roles(event))
+            _stamp_roles(result, event)
             # Stamp the timeline membership on the response so the SPA
             # doesn't need a second round-trip to know where the event
             # ended up.
@@ -161,6 +139,26 @@ class Events:
 
         except ValidationError as e:
             return response_api_error('Data error', data=e.normalized_messages())
+        except BusinessProcessingError as e:
+            return response_api_error(e.get_message(), data=e.get_data())
+
+    @staticmethod
+    def convert_date(case_identifier):
+        if not cases_exists(case_identifier):
+            return response_api_not_found()
+        if not ac_fast_check_current_user_has_case_access(
+                case_identifier, [CaseAccessLevel.read_only, CaseAccessLevel.full_access]):
+            return ac_api_return_access_denied(caseid=case_identifier)
+
+        request_data = request.get_json(silent=True) or {}
+        date_value = request_data.get('date_value')
+        if not isinstance(date_value, str):
+            return response_api_error('date_value must be a string')
+
+        try:
+            return response_api_success(events_convert_date(date_value))
+        except BusinessProcessingError as e:
+            return response_api_error(e.get_message(), data=e.get_data())
 
     def read(self, case_identifier, identifier):
         if not cases_exists(case_identifier):
@@ -173,12 +171,12 @@ class Events:
                 return ac_api_return_access_denied(caseid=event.case_id)
 
             result = self._schema.dump(event)
-            result.update(_dump_event_roles(event))
             # event_assets / event_iocs are association rows, not model
             # attributes: they're only present on the instance after a
             # schema load (create/update), so a plain read must stamp them.
             result['event_assets'] = events_get_assets_ids(event)
             result['event_iocs'] = events_get_iocs_ids(event)
+            _stamp_roles(result, event)
             from app.business.case_timelines import get_event_timeline_ids
             result['timeline_ids'] = get_event_timeline_ids(event.event_id)
             return response_api_success(result)
@@ -207,13 +205,15 @@ class Events:
             event_sync_iocs_assets = request_data.get('event_sync_iocs_assets')
             timeline_ids = request_data.get('timeline_ids')
 
+            event_assets_roles = _read_roles(request_data, 'event_assets_roles')
+            event_iocs_roles = _read_roles(request_data, 'event_iocs_roles')
+
             event = events_update(event, event_category_id, event_assets, event_iocs,
                                   event_sync_iocs_assets, timeline_ids=timeline_ids,
-                                  asset_roles=_read_event_roles(request_data, 'assets'),
-                                  ioc_roles=_read_event_roles(request_data, 'iocs'))
+                                  event_assets_roles=event_assets_roles, event_iocs_roles=event_iocs_roles)
 
             result = self._schema.dump(event)
-            result.update(_dump_event_roles(event))
+            _stamp_roles(result, event)
             from app.business.case_timelines import get_event_timeline_ids
             result['timeline_ids'] = get_event_timeline_ids(event.event_id)
             notify(case_identifier, 'events', 'updated', identifier, object_data=result)
@@ -243,6 +243,34 @@ class Events:
             return response_api_not_found()
         except BusinessProcessingError as e:
             return response_api_error(e.get_message(), data=e.get_data())
+
+
+def _read_roles(request_data, field):
+    """`{object_id: role}` from the optional `event_assets_roles` /
+    `event_iocs_roles` object of the request; None when absent (the
+    roles already stored are then kept)."""
+    value = request_data.get(field)
+    if value is None:
+        return None
+    if not isinstance(value, dict):
+        raise BusinessProcessingError(f'{field} must be an object', data={field: 'must be an object'})
+    roles = {}
+    for object_id, role in value.items():
+        try:
+            object_id = int(object_id)
+        except (TypeError, ValueError):
+            raise BusinessProcessingError(f'Invalid id {object_id!r} in {field}',
+                                          data={field: f'invalid id {object_id!r}'})
+        if role not in CASE_GRAPH_EVENT_ROLES:
+            raise BusinessProcessingError(f'Invalid role {role!r} in {field}',
+                                          data={field: f'role must be one of {", ".join(CASE_GRAPH_EVENT_ROLES)}'})
+        roles[object_id] = role
+    return roles
+
+
+def _stamp_roles(result, event):
+    result['event_assets_roles'] = {str(k): v for k, v in events_get_assets_roles(event).items()}
+    result['event_iocs_roles'] = {str(k): v for k, v in events_get_iocs_roles(event).items()}
 
 
 _MULTI_VALUE_FILTER_KEYS = (
@@ -291,13 +319,6 @@ def _read_filter_args(args):
         except (TypeError, ValueError):
             pass
 
-    timeline_ids = args.getlist('timeline_id')
-    if timeline_ids:
-        try:
-            filters['timeline_ids'] = [int(v) for v in timeline_ids]
-        except (TypeError, ValueError):
-            raise ValueError('timeline_id must contain integers') from None
-
     start_date = args.get('start_date')
     if start_date:
         filters['start_date'] = start_date
@@ -319,13 +340,7 @@ case_events_blueprint = Blueprint('case_events_rest_v2', __name__, url_prefix='/
 
 @case_events_blueprint.get('')
 @ac_api_requires()
-@api_doc(tags=['CaseEvents'], summary='List case events',
-         query_params=[
-             ('query', 'string', 'Case-insensitive literal search in event title, description or source.'),
-             ('lucene_query', 'string', 'Lucene expression over title, description, source and tag.'),
-             ('timeline_id', 'integer[]', 'Include events from any of the selected timelines.'),
-             ('include_stats', 'boolean', 'Include histogram and field summaries for the complete result.'),
-         ])
+@api_doc(tags=['CaseEvents'], summary='List case events')
 def list_events(case_identifier):
     return events.list(case_identifier)
 
@@ -336,6 +351,13 @@ def list_events(case_identifier):
          tags=['CaseEvents'], summary='Create a case event')
 def create_event(case_identifier):
     return events.create(case_identifier)
+
+
+@case_events_blueprint.post('/convert-date')
+@ac_api_requires()
+@api_doc(tags=['CaseEvents'], summary='Parse a free-form date into event date, time and timezone')
+def convert_event_date(case_identifier):
+    return events.convert_date(case_identifier)
 
 
 @case_events_blueprint.get('/<int:identifier>')
@@ -358,3 +380,161 @@ def update_event(case_identifier, identifier):
 @api_doc(response_shape='deleted', tags=['CaseEvents'], summary='Delete a case event')
 def delete_event(case_identifier, identifier):
     return events.delete(case_identifier, identifier)
+
+
+_SEARCH_QUERY_PARAM_DESCRIPTION = (
+    'Lucene-style search expression, the grammar of the alert search bar. '
+    '`category:Lateral*`, `asset:dc01`, `ioc:none`, `timeline:"Initial access"`, '
+    '`date:[2026-01-01 TO 2026-01-31]`, `author:me`, `is:flagged`. A bare term '
+    'searches title, description, source, tags and raw data. GET '
+    '/cases/<id>/events/search-schema lists every alias. A malformed expression '
+    'returns 400 with the character offset in `data.position`.'
+)
+
+_SEARCH_SCOPE_PARAMS = [
+    ('query', 'string', _SEARCH_QUERY_PARAM_DESCRIPTION),
+    ('start', 'string', 'ISO 8601 lower bound of the event date, inclusive'),
+    ('end', 'string', 'ISO 8601 upper bound of the event date, exclusive'),
+    ('timeline_id', 'integer', 'Keep events on any of these timelines; repeatable'),
+]
+
+
+def _read_search_scope(args):
+    """The scope shared by the search, histogram and fields routes."""
+    timeline_ids = []
+    for value in args.getlist('timeline_id'):
+        try:
+            timeline_ids.append(int(value))
+        except (TypeError, ValueError):
+            raise BusinessProcessingError('timeline_id must be an integer')
+
+    return {
+        'query': args.get('query', ''),
+        'start': events_search_parse_date(args.get('start'), 'start'),
+        'end': events_search_parse_date(args.get('end'), 'end'),
+        'timeline_ids': timeline_ids,
+        'user_identifier': iris_current_user.id,
+    }
+
+
+def _search_read_access_denied(case_identifier):
+    if not cases_exists(case_identifier):
+        return response_api_not_found()
+    if not ac_fast_check_current_user_has_case_access(
+            case_identifier, [CaseAccessLevel.read_only, CaseAccessLevel.full_access]):
+        return ac_api_return_access_denied(caseid=case_identifier)
+    return None
+
+
+# The `int` converter of `/<int:identifier>` cannot match the literal
+# segments below, so their declaration order is irrelevant.
+@case_events_blueprint.get('/search')
+@ac_api_requires()
+@api_doc(tags=['CaseEvents'], summary='Search case events, one keyset page at a time',
+         query_params=_SEARCH_SCOPE_PARAMS + [
+             ('order', 'string', "'asc' (default) or 'desc' on the event date"),
+             ('cursor', 'string', 'Opaque `next_cursor` of the previous page'),
+             ('limit', 'integer', 'Page size (default 200, at most 1000)'),
+             ('full', 'boolean', 'Return descriptions and raw data whole rather than cut (exports)'),
+         ])
+def search_events_route(case_identifier):
+    """Matching events with their links, comment and child counts.
+
+    `total` is set on the first page only. Descriptions and raw data are
+    cut at 4096 characters, flagged by `event_content_truncated` and
+    `event_raw_truncated`; GET /events/<id> returns them whole, as does
+    this route with `full=true`.
+    """
+    denied = _search_read_access_denied(case_identifier)
+    if denied is not None:
+        return denied
+
+    try:
+        limit = int(request.args.get('limit', EVENTS_SEARCH_DEFAULT_LIMIT))
+    except (TypeError, ValueError):
+        return response_api_error('limit must be an integer')
+
+    order = request.args.get('order', 'asc')
+    if order not in ('asc', 'desc'):
+        return response_api_error("order must be 'asc' or 'desc'")
+
+    try:
+        result = events_search(case_identifier, descending=order == 'desc',
+                               cursor=request.args.get('cursor'), limit=limit,
+                               full_text=request.args.get('full', '').lower() in ('1', 'true'),
+                               **_read_search_scope(request.args))
+    except BusinessProcessingError as e:
+        return response_api_error(e.get_message(), data=e.get_data())
+
+    return response_api_success(result)
+
+
+@case_events_blueprint.get('/histogram')
+@ac_api_requires()
+@api_doc(tags=['CaseEvents'], summary='Count matching case events per date bucket',
+         query_params=_SEARCH_SCOPE_PARAMS)
+def events_histogram_route(case_identifier):
+    """Dense buckets over `[start, end)`, or over the matching events'
+    own span when no range is given. The bucket width is picked so the
+    span fits in about 120 bars."""
+    denied = _search_read_access_denied(case_identifier)
+    if denied is not None:
+        return denied
+
+    try:
+        result = events_search_histogram_buckets(case_identifier, **_read_search_scope(request.args))
+    except BusinessProcessingError as e:
+        return response_api_error(e.get_message(), data=e.get_data())
+
+    return response_api_success(result)
+
+
+@case_events_blueprint.get('/fields')
+@ac_api_requires()
+@api_doc(tags=['CaseEvents'], summary='Most frequent values of the main fields of matching case events',
+         query_params=_SEARCH_SCOPE_PARAMS)
+def events_fields_route(case_identifier):
+    denied = _search_read_access_denied(case_identifier)
+    if denied is not None:
+        return denied
+
+    try:
+        result = events_search_fields(case_identifier, **_read_search_scope(request.args))
+    except BusinessProcessingError as e:
+        return response_api_error(e.get_message(), data=e.get_data())
+
+    return response_api_success(result)
+
+
+@case_events_blueprint.get('/search-schema')
+@ac_api_requires()
+@api_doc(tags=['CaseEvents'], summary='List the fields the event search expression understands')
+def events_search_schema_route(case_identifier):
+    denied = _search_read_access_denied(case_identifier)
+    if denied is not None:
+        return denied
+
+    return response_api_success({'fields': events_search_vocabulary()})
+
+
+@case_events_blueprint.post('/flag')
+@ac_api_requires()
+@api_doc(tags=['CaseEvents'], summary='Flag or unflag several case events at once')
+def flag_events_route(case_identifier):
+    """Body: `{"event_ids": [..], "flagged": true}`."""
+    if not cases_exists(case_identifier):
+        return response_api_not_found()
+    if not ac_fast_check_current_user_has_case_access(case_identifier, [CaseAccessLevel.full_access]):
+        return ac_api_return_access_denied(caseid=case_identifier)
+
+    request_data = request.get_json(silent=True) or {}
+    flagged = request_data.get('flagged')
+    if not isinstance(flagged, bool):
+        return response_api_error('flagged must be a boolean')
+
+    try:
+        changed = events_set_flag(case_identifier, request_data.get('event_ids'), flagged)
+    except BusinessProcessingError as e:
+        return response_api_error(e.get_message(), data=e.get_data())
+
+    return response_api_success({'changed': changed})

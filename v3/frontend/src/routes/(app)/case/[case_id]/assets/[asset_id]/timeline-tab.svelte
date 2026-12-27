@@ -44,6 +44,7 @@
 	import type { Ioc } from '$lib/types/resources/ioc';
 	import TimelineView from '../../timeline/components/timeline-view.svelte';
 	import TimelineEventDialog from '../../timeline/components/timeline-event-dialog.svelte';
+	import { eventWallClockDate } from '../../timeline/event-datetime';
 
 	type TimelineGroup = {
 		date: string;
@@ -250,8 +251,7 @@
 		const payload: UpdateCaseTimelineEventBody = {
 			event_title: ev.event_title,
 			event_category_id: ev.event_category_id ?? 1,
-			event_date: ev.event_date,
-			event_tz: ev.event_tz,
+			...eventWallClockDate(ev),
 			event_assets: ev.event_assets ?? [],
 			event_iocs: ev.event_iocs ?? [],
 			event_raw: ev.event_raw ?? '',
@@ -275,8 +275,7 @@
 			{
 				event_title: `DUPLICATED - ${ev.event_title}`,
 				event_category_id: ev.event_category_id ?? 1,
-				event_date: ev.event_date,
-				event_tz: ev.event_tz,
+				...eventWallClockDate(ev),
 				event_assets: ev.event_assets ?? [],
 				event_iocs: ev.event_iocs ?? [],
 				event_raw: ev.event_raw ?? '',

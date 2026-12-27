@@ -16,6 +16,7 @@
 	import { translate as irisT, useLocale } from '$lib/i18n/context';
 	const irisLocale = useLocale();
 
+	import { getContext } from 'svelte';
 	import * as Dialog from '$lib/components/ui/dialog';
 	import * as Tabs from '$lib/components/ui/tabs';
 	import { Button } from '$lib/components/ui/button';
@@ -28,6 +29,13 @@
 	import AssetSightingsTab from './AssetSightingsTab.svelte';
 	import AssetTimelineTab from './AssetTimelineTab.svelte';
 	import AssetAuditTab from './AssetAuditTab.svelte';
+	import AssetVulnerabilitiesTab from './AssetVulnerabilitiesTab.svelte';
+	import {
+		canReadVulnerabilities,
+		canWriteFindings,
+		vulnerabilityTabFallback
+	} from '$lib/components/vulnerabilities/permissions';
+	import { USER_CTX, type UserCtx } from '$lib/contexts/user-context.context.svelte';
 	import type { ManagedAssetDetail } from '$lib/types/resources/managed-asset';
 
 	type Props = {
@@ -35,6 +43,8 @@
 		asset: ManagedAssetDetail | null;
 		loading?: boolean;
 		canWrite?: boolean;
+		/** Tab shown when an asset opens (e.g. 'vulnerabilities'). */
+		initialTab?: string;
 		onClose: () => void;
 		onEdit: (asset: ManagedAssetDetail) => void;
 		onSaveAttributes: (
@@ -48,6 +58,7 @@
 		asset,
 		loading = false,
 		canWrite = false,
+		initialTab = 'overview',
 		onClose,
 		onEdit,
 		onSaveAttributes
@@ -55,10 +66,21 @@
 
 	let tab = $state('overview');
 
-	// A different asset means the tabs must remount, and the panel should
-	// open where it always opens rather than on whatever tab was last read.
+	// Registry findings need `vulnerabilities_read` on top of the asset
+	// manager access; writing them needs `asset_manager_write` and create.
+	const userCtx = getContext<UserCtx>(USER_CTX);
+	const canReadVulns = $derived(canReadVulnerabilities(userCtx));
+	const canWriteVulns = $derived(canWriteFindings(userCtx, canWrite));
 	$effect(() => {
-		if (asset?.managed_asset_id !== undefined) tab = 'overview';
+		const next = vulnerabilityTabFallback(tab, canReadVulns, userCtx.ready, 'overview');
+		if (next !== tab) tab = next;
+	});
+
+	// A different asset means the tabs must remount, and the panel should
+	// open where it was asked to (the overview by default) rather than on
+	// whatever tab was last read.
+	$effect(() => {
+		if (asset?.managed_asset_id !== undefined) tab = initialTab;
 	});
 
 	const formatDate = (iso: string | null | undefined) => {
@@ -178,11 +200,14 @@
 				<div class="flex min-h-0 min-w-0 flex-1 flex-col">
 					<Tabs.Root bind:value={tab} class="flex min-h-0 flex-1 flex-col">
 						<Tabs.List class="w-full justify-start rounded-none border-b px-5 pr-12">
-							<Tabs.Trigger value="overview">{irisT("Overview", $irisLocale)}</Tabs.Trigger>
-							<Tabs.Trigger value="sightings">{irisT("Sightings (", $irisLocale)}{sightingTotal})</Tabs.Trigger>
-							<Tabs.Trigger value="timeline">{irisT("Timeline", $irisLocale)}</Tabs.Trigger>
-							<Tabs.Trigger value="audit">{irisT("Changes", $irisLocale)}</Tabs.Trigger>
-							<Tabs.Trigger value="attributes">{irisT("Attributes", $irisLocale)}</Tabs.Trigger>
+							<Tabs.Trigger value="overview">Overview</Tabs.Trigger>
+							<Tabs.Trigger value="sightings">Sightings ({sightingTotal})</Tabs.Trigger>
+							<Tabs.Trigger value="timeline">Timeline</Tabs.Trigger>
+							{#if canReadVulns}
+								<Tabs.Trigger value="vulnerabilities">Vulnerabilities</Tabs.Trigger>
+							{/if}
+							<Tabs.Trigger value="audit">Changes</Tabs.Trigger>
+							<Tabs.Trigger value="attributes">Attributes</Tabs.Trigger>
 						</Tabs.List>
 
 						<div class="min-h-0 flex-1 overflow-y-auto px-5 py-4">
@@ -277,6 +302,18 @@
 								{#if tab === 'timeline'}
 									{#key asset.managed_asset_id}
 										<AssetTimelineTab assetId={asset.managed_asset_id} />
+									{/key}
+								{/if}
+							</Tabs.Content>
+
+							<Tabs.Content value="vulnerabilities" class="mt-0">
+								{#if tab === 'vulnerabilities' && canReadVulns}
+									{#key asset.managed_asset_id}
+										<AssetVulnerabilitiesTab
+											assetId={asset.managed_asset_id}
+											assetName={asset.name}
+											canWrite={canWriteVulns}
+										/>
 									{/key}
 								{/if}
 							</Tabs.Content>

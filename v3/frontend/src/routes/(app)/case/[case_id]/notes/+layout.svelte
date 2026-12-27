@@ -5,7 +5,14 @@
 	const irisLocale = useLocale();
 
 	import { setContext, type Snippet, onDestroy } from 'svelte';
-	import { FilePlusIcon, FolderPlusIcon, FileText, SearchIcon, XIcon } from 'lucide-svelte';
+	import {
+		FilePlusIcon,
+		FolderPlusIcon,
+		FileText,
+		RefreshCwIcon,
+		SearchIcon,
+		XIcon
+	} from 'lucide-svelte';
 	import { goto } from '$app/navigation';
 	import { page } from '$app/state';
 	import { toast } from '$lib/stores/toast.store';
@@ -32,6 +39,7 @@
 	import { getNoteUrl, newNote } from './helpers';
 	import NotesNewFolderDialog from './components/notes-new-folder-dialog.svelte';
 	import CaseWorkspace from '../components/CaseWorkspace.svelte';
+	import { collectLockedFolderIds, isMirroredNote } from '$lib/utils/note-mirror';
 
 	let { children }: { children: Snippet } = $props();
 
@@ -41,6 +49,16 @@
 	setContext<CaseNotesContext>(CASE_NOTES_CTX, notes);
 
 	const canEdit = $derived(caseAccess?.canEdit() ?? false);
+
+	// Folders holding war-room mirrors (and everything under them) are
+	// read-only: no rename / move / delete, nothing dropped or created
+	// inside. The backend enforces the same rules; this only keeps the
+	// UI from offering actions that would be refused.
+	const lockedFolderIds = $derived(collectLockedFolderIds(notes.list.tree));
+	const isFolderLocked = (folderId?: number | null): boolean =>
+		folderId != null && lockedFolderIds.has(folderId);
+	const isNoteLocked = (noteId?: number, folderId?: number | null): boolean =>
+		isFolderLocked(folderId) || (noteId != null && isMirroredNote(notes.byId[noteId]));
 
 	let showNewFolder = $state<boolean>(false);
 	let showConfirmDelete = $state<boolean>(false);
@@ -87,6 +105,11 @@
 		if (directoryId !== undefined) notes.selectFolder(directoryId);
 		notes.selectNote(noteId);
 		goto(getNoteUrl(noteId));
+	};
+
+	const refreshNotes = async () => {
+		await notes.loadTree();
+		if (searchTerm.trim()) await notes.searchNotes(searchTerm);
 	};
 
 	let contextMenu = $state<ContextMenu>({
@@ -148,6 +171,9 @@
 	) => {
 		event.preventDefault();
 
+		// Nothing to offer on a locked mirror folder.
+		if (source === 'folder' && isFolderLocked(folderId)) return;
+
 		if (source === 'note') {
 			notes.selectNote(noteId);
 			contextMenu.noteId = noteId;
@@ -158,6 +184,8 @@
 
 		notes.selectFolder(folderId);
 
+		contextMenu.locked =
+			source === 'folder' ? isFolderLocked(folderId) : isNoteLocked(noteId, folderId);
 		contextMenu.open = true;
 		contextMenu.x = event.clientX;
 		contextMenu.y = event.clientY;
@@ -166,18 +194,29 @@
 		contextMenu.name = name;
 	};
 
-	const newFolder = async (name = 'New Folder') => {
+	// Preselect the current folder as parent; the dialog lets the user
+	// pick another one, including the top level.
+	const newFolderParentId = $derived.by(() => {
+		const selected = notes.ui.selectedFolderId;
+		return selected == null || isFolderLocked(selected) ? null : selected;
+	});
+
+	const newFolder = async (name = 'New Folder', parentId: number | null = null) => {
 		showNewFolder = false;
 
 		closeContextMenu();
 
 		await notes.createFolder({
 			name,
-			parent_id: notes.ui.selectedFolderId
+			parent_id: parentId === null || isFolderLocked(parentId) ? undefined : parentId
 		});
 	};
 
 	const renameItem = (name: string) => {
+		if (contextMenu.locked) {
+			showRename = false;
+			return;
+		}
 		if (contextMenu.source === 'folder' && contextMenu.folderId) {
 			notes.patchFolder(contextMenu.folderId, { name });
 		}
@@ -190,6 +229,10 @@
 	};
 
 	const moveItem = (folderId: number | null) => {
+		if (contextMenu.locked || isFolderLocked(folderId)) {
+			showMove = false;
+			return;
+		}
 		if (contextMenu.source === 'folder' && contextMenu.folderId) {
 			notes.patchFolder(contextMenu.folderId, { parent_id: folderId ?? undefined });
 		}
@@ -202,6 +245,7 @@
 	};
 
 	const deleteItem = async () => {
+		if (contextMenu.locked) return;
 		if (contextMenu.source === 'folder' && contextMenu.folderId) {
 			if (await notes.removeFolder(contextMenu.folderId)) {
 				toast({ title: irisT("Folder deleted", $irisLocale), variant: 'success' });
@@ -257,6 +301,14 @@
 			return;
 		}
 
+		const draggedLocked =
+			dragItem.type === 'note' ? isNoteLocked(dragItem.id) : isFolderLocked(dragItem.id);
+		if (isFolderLocked(targetFolderId) || draggedLocked) {
+			clearDrag();
+
+			return;
+		}
+
 		if (dragItem.type === 'note') {
 			await notes.patchNote(dragItem.id, { directory_id: targetFolderId });
 
@@ -297,6 +349,18 @@
 		>
 			<div class="flex flex-row items-center gap-1 px-3 pb-2 pt-3">
 				<h2 class="w-full text-lg font-semibold">{irisT("Notes", $irisLocale)}</h2>
+
+				<Button
+					variant="ghost"
+					size="icon"
+					aria-label={irisT("Refresh notes", $irisLocale)}
+					title={irisT("Refresh", $irisLocale)}
+					class="h-8 w-8"
+					disabled={notes.list.status === 'loading'}
+					onclick={refreshNotes}
+				>
+					<RefreshCwIcon class="h-4 w-4 {notes.list.status === 'loading' ? 'animate-spin' : ''}" />
+				</Button>
 
 				{#if canEdit}
 					<Button
@@ -426,7 +490,7 @@
 			{#if contextMenu.open}
 				<NotesContextMenu
 					{contextMenu}
-					{canEdit}
+					canEdit={canEdit && !contextMenu.locked}
 					onNewNote={() => {
 						closeContextMenu();
 
@@ -526,7 +590,9 @@
 
 <NotesNewFolderDialog
 	bind:open={showNewFolder}
-	onSubmit={(name) => newFolder(name)}
+	tree={notes.list.tree}
+	initialParentId={newFolderParentId}
+	onSubmit={(name, parentId) => newFolder(name, parentId)}
 	onCancel={() => (showNewFolder = false)}
 />
 

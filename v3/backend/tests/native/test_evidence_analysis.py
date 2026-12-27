@@ -182,9 +182,13 @@ def test_partial_chat_output_is_persisted_on_gateway_failure(events, failure):
                  ChatEvent=lambda name,payload: SimpleNamespace(name=name,payload=payload),
                  _TurnResult=SimpleNamespace, _finalise_turn=finalize,
                  case_chat_biz=SimpleNamespace(finalise_egress=Mock()))
-    consume = extract(SOURCE / 'app/blueprints/rest/v2/case_chat/loop.py', '_consume_stream', scope)
+    path = SOURCE / 'app/blueprints/rest/v2/case_chat/loop.py'
+    scope.update(_session_id=lambda c: str(c.id), prompt_cache_note_request=lambda *args: None,
+                 _interruptible_events=lambda stream, run: stream)
+    extract(path, '_drain_stream', scope)
+    consume = extract(path, '_consume_stream', scope)
     consume(provider=SimpleNamespace(name='test', stream_completion=stream), model='m', system='s', history=[],
-            tools=[], conversation=SimpleNamespace(id=1), audit_row=SimpleNamespace(id=2), emit=emitted.append)
+            tools=[], conversation=SimpleNamespace(id=1), audit_row=SimpleNamespace(id=2), run=SimpleNamespace(interrupted=False), emit=emitted.append)
     assert saved[0]['text'] == 'Important partial findings'
     assert saved[0]['tool_uses'] == []
     assert emitted[-1].name == 'error'

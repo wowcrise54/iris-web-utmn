@@ -28,7 +28,7 @@ def config(**overrides):
     values = dict(enabled=True, provider='custom', api_key='test-key',
                   model='test-model', base_url='https://provider.example/api/v1',
                   max_turns_per_conversation=25, max_tool_calls_per_turn=8,
-                  auto_execute_read_tools=True, auto_approve_write_tools=False,
+                  auto_execute_read_tools=True, allow_auto_approve_write_tools=False,
                   daily_token_budget_per_user=1000, daily_token_budget_org=1000,
                   redact_ips=False, redact_emails=False, redact_hashes=False)
     return client.ChatbotConfig(**(values | overrides))

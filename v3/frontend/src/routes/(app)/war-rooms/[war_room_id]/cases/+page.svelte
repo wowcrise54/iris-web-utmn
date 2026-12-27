@@ -15,6 +15,7 @@
 
 	import { formatDate } from '$lib/utils/time-formatter';
 	import { onMount } from 'svelte';
+	import { useWarRoomLive } from '$lib/contexts/war-room.context.svelte';
 	import { page } from '$app/state';
 	import {
 		Building2,
@@ -77,8 +78,8 @@
 	let selectedCache = $state<Record<number, Case>>({});
 	let attachNote = $state('');
 
-	const load = async () => {
-		loading = true;
+	const load = async (silent = false) => {
+		if (!silent) loading = true;
 		const res = await WarRoomsService.listCases(warRoomId);
 		if (res.ok && Array.isArray(res.data)) {
 			attachments = res.data;
@@ -86,7 +87,9 @@
 		loading = false;
 	};
 
-	onMount(load);
+	onMount(() => load());
+	// Attached / detached elsewhere, or an attached case changed (state, closure)
+	useWarRoomLive(['cases'], () => load(true));
 
 	let searchTimer: ReturnType<typeof setTimeout> | null = null;
 	const onSearchCandidates = (value: string) => {
@@ -275,8 +278,8 @@
 				{irisT("Cases pulled into this war room for coordinated triage. Click a row to peek at the case\n\t\t\t\tdetails.", $irisLocale)}
 			</p>
 		</div>
-		<Button onclick={openAttach}>
-			<Plus class="mr-1 h-4 w-4" /> {irisT("Attach cases", $irisLocale)}
+		<Button onclick={openAttach} data-tour="war-room-attach">
+			<Plus class="mr-1 h-4 w-4" /> Attach cases
 		</Button>
 	</div>
 
@@ -291,8 +294,8 @@
 			<p class="text-sm text-muted-foreground">
 				{irisT("No cases attached yet. Attach cases to start coordinating them from this war room.", $irisLocale)}
 			</p>
-			<Button variant="outline" onclick={openAttach}>
-				<Plus class="mr-1 h-4 w-4" /> {irisT("Attach cases", $irisLocale)}
+			<Button variant="outline" onclick={openAttach} data-tour="war-room-attach">
+				<Plus class="mr-1 h-4 w-4" /> Attach cases
 			</Button>
 		</div>
 	{:else}
@@ -496,7 +499,10 @@
   case names; the candidates list owns the scroll inside that frame.
 -->
 <Dialog bind:open={attachOpen}>
-	<DialogContent class="flex max-h-[85vh] flex-col gap-0 overflow-hidden p-0 sm:max-w-2xl">
+	<DialogContent
+		class="flex max-h-[85vh] flex-col gap-0 overflow-hidden p-0 sm:max-w-2xl"
+		data-tour="war-room-attach-form"
+	>
 		<DialogHeader class="border-b px-6 py-4">
 			<DialogTitle>{irisT("Attach cases", $irisLocale)}</DialogTitle>
 			<DialogDescription>
@@ -510,6 +516,7 @@
 					class="pointer-events-none absolute left-2 top-1/2 h-3.5 w-3.5 -translate-y-1/2 text-muted-foreground"
 				/>
 				<Input
+					data-tour="war-room-attach-search"
 					value={caseSearch}
 					oninput={(e) => onSearchCandidates((e.target as HTMLInputElement).value)}
 					placeholder={irisT("Search by case name, customer, or id", $irisLocale)}

@@ -25,7 +25,9 @@
 		Star,
 		Tag,
 		Unlink2,
-		UserRound
+		UserRound,
+		ChevronDownIcon,
+		ZapIcon
 	} from 'lucide-svelte';
 	import { goto } from '$app/navigation';
 	import { AlertService } from '$lib/services/alerts.service';
@@ -76,16 +78,19 @@
 		CASE_ACCESS_CTX,
 		type CaseAccessContext
 	} from '$lib/contexts/case-access.context.svelte';
-	import CaseAddDropdown from './CaseAddDropdown.svelte';
 	import CaseExportDialog from './CaseExportDialog.svelte';
 	import CaseQuickAddButton from './CaseQuickAddButton.svelte';
+	import BulkHooksMenu from '$lib/components/common/BulkHooksMenu.svelte';
+	import type { HookOption } from '$lib/services/hooks.service';
 	import type { Snippet } from 'svelte';
 
 	type Props = {
 		menuItems?: Snippet;
+		/** Manual hooks of the case itself, behind the "Run" button. */
+		hookOptions?: HookOption[];
 	};
 
-	let { menuItems }: Props = $props();
+	let { menuItems, hookOptions = [] }: Props = $props();
 
 	const cases = getContext<CasesContext>(CASES_CTX);
 	const activityPanel = getContext<ActivityPanelContext | undefined>(ACTIVITY_PANEL_CTX);
@@ -154,7 +159,7 @@
 
 		const containerWidth = el.clientWidth;
 		const gapPx = 4;
-		const overflowChipPx = 36;
+		const overflowChipPx = 30;
 
 		const tagChips = Array.from(el.querySelectorAll<HTMLElement>('[data-tag-chip]'));
 
@@ -661,7 +666,10 @@
 				class="min-w-0 truncate text-[15px] font-semibold leading-tight tracking-tight text-foreground"
 				title={caseData?.case_name}
 			>
-				{caseData?.case_name?.split(' - ')[1] ?? caseData?.case_name}
+				<!-- Strip only the `#id - ` prefix the backend bakes into the
+				     name: splitting on ' - ' dropped everything after a second
+				     dash ("X - Y - Z" showed as "Y"). -->
+				{caseData?.case_name?.replace(/^#\d+\s*-\s*/, '')}
 			</h2>
 
 			<!--
@@ -731,13 +739,16 @@
 			</Popover.Root>
 		</div>
 
-		<!-- Inline metadata: only on md+ to keep small screens uncluttered. -->
-		<div
-			class="hidden flex-wrap items-center gap-x-1 gap-y-0.5 text-2xs text-muted-foreground md:flex"
-		>
+		<!--
+		  Inline metadata, then the tags: only on md+ to keep small screens
+		  uncluttered. The tags take whatever the metadata leaves and
+		  collapse the rest into a +N popover, so the row never wraps and
+		  the title above keeps the full width up to the right cluster.
+		-->
+		<div class="hidden min-w-0 items-center gap-x-1 text-2xs text-muted-foreground md:flex">
 			{#if caseData?.case_customer?.customer_name}
 				<span
-					class="inline-flex items-center gap-1 rounded-md px-1.5 py-0.5 transition-colors hover:bg-muted"
+					class="inline-flex shrink-0 items-center gap-1 rounded-md px-1.5 py-0.5 transition-colors hover:bg-muted"
 				>
 					<Building2 size={11} class="opacity-70" />
 					<span class="max-w-[14rem] truncate">{caseData.case_customer.customer_name}</span>
@@ -747,7 +758,7 @@
 			{#if caseData?.case_soc_id}
 				<span class="opacity-30">·</span>
 				<span
-					class="inline-flex items-center gap-1 rounded-md px-1.5 py-0.5 transition-colors hover:bg-muted"
+					class="inline-flex shrink-0 items-center gap-1 rounded-md px-1.5 py-0.5 transition-colors hover:bg-muted"
 				>
 					<FileDigit size={11} class="opacity-70" />
 					<span class="max-w-[12rem] truncate">{irisT("SOC #", $irisLocale)}{caseData.case_soc_id}</span>
@@ -757,7 +768,7 @@
 			{#if caseData?.owner?.user_name}
 				<span class="opacity-30">·</span>
 				<span
-					class="inline-flex items-center gap-1 rounded-md px-1.5 py-0.5 transition-colors hover:bg-muted"
+					class="inline-flex shrink-0 items-center gap-1 rounded-md px-1.5 py-0.5 transition-colors hover:bg-muted"
 				>
 					<UserRound size={11} class="opacity-70" />
 					<span class="max-w-[10rem] truncate">{caseData.owner.user_name}</span>
@@ -767,66 +778,64 @@
 			{#if formattedDate}
 				<span class="opacity-30">·</span>
 				<span
-					class="inline-flex items-center gap-1 rounded-md px-1.5 py-0.5 transition-colors hover:bg-muted"
+					class="inline-flex shrink-0 items-center gap-1 rounded-md px-1.5 py-0.5 transition-colors hover:bg-muted"
 				>
 					<Clock size={11} class="opacity-70" />
 					<span>{formattedDate}</span>
 				</span>
 			{/if}
-		</div>
-	</div>
 
-	<!-- Tags: show as many as fit, collapse the rest into a clickable +N popover. -->
-	{#if caseData?.tags?.length}
-		{@const totalTags = caseData.tags.length}
-		<div
-			bind:this={tagsContainerEl}
-			class="hidden min-w-0 flex-1 items-center justify-end gap-1 overflow-hidden md:flex"
-		>
-			{#each caseData.tags as tag, i}
+			{#if caseData?.tags?.length}
+				{@const totalTags = caseData.tags.length}
+				<span class="opacity-30">·</span>
 				<div
-					data-tag-chip
-					class="flex shrink-0 items-center gap-1 rounded-full border bg-muted/50 px-2.5 py-1 text-xs"
-					class:hidden={i >= visibleTagCount}
+					bind:this={tagsContainerEl}
+					class="flex min-w-0 flex-1 items-center gap-1 overflow-hidden"
 				>
-					<Tag size={12} class="opacity-70" />
-					<span class="max-w-[10rem] truncate">{tag.tag_title}</span>
-				</div>
-			{/each}
-
-			{#if visibleTagCount < totalTags}
-				<Popover.Root>
-					<Popover.Trigger>
+					{#each caseData.tags as tag, i}
 						<div
-							class="shrink-0 cursor-pointer rounded-full border bg-muted/50 px-2.5 py-1 text-xs text-muted-foreground transition-colors hover:bg-muted"
+							data-tag-chip
+							class="flex shrink-0 items-center gap-1 rounded-full border bg-muted/50 px-2 py-px text-2xs text-foreground/80"
+							class:hidden={i >= visibleTagCount}
 						>
-							+{totalTags - visibleTagCount}
+							<Tag size={10} class="opacity-70" />
+							<span class="max-w-[10rem] truncate">{tag.tag_title}</span>
 						</div>
-					</Popover.Trigger>
-					<Popover.Content align="start" class="w-64 p-3">
-						<div class="mb-2 text-xs font-semibold">{irisT("Tags", $irisLocale)}</div>
-						<div class="flex flex-wrap gap-1">
-							{#each caseData.tags as tag}
-								<div
-									class="flex items-center gap-1 rounded-full border bg-muted/50 px-2.5 py-1 text-xs"
-								>
-									<Tag size={12} class="opacity-70" />
-									<span class="max-w-[10rem] truncate">{tag.tag_title}</span>
+					{/each}
+
+					{#if visibleTagCount < totalTags}
+						<Popover.Root>
+							<Popover.Trigger
+								class="shrink-0 rounded-full border bg-muted/50 px-2 py-px text-2xs text-muted-foreground transition-colors hover:bg-muted"
+								aria-label={irisT("All tags", $irisLocale)}
+							>
+								+{totalTags - visibleTagCount}
+							</Popover.Trigger>
+							<Popover.Content align="start" class="w-64 p-3">
+								<div class="mb-2 text-xs font-semibold">Tags</div>
+								<div class="flex flex-wrap gap-1">
+									{#each caseData.tags as tag}
+										<div
+											class="flex items-center gap-1 rounded-full border bg-muted/50 px-2.5 py-1 text-xs"
+										>
+											<Tag size={12} class="opacity-70" />
+											<span class="max-w-[10rem] truncate">{tag.tag_title}</span>
+										</div>
+									{/each}
 								</div>
-							{/each}
-						</div>
-					</Popover.Content>
-				</Popover.Root>
+							</Popover.Content>
+						</Popover.Root>
+					{/if}
+				</div>
 			{/if}
 		</div>
-	{/if}
+	</div>
 
 	<!--
 		Right cluster: status/severity grouped, then action buttons.
 		Side-panel toggles (DataStore, Activity) are icon-only to shed
 		bar width — their labels live in tooltips. The generic "Add Item"
-		dropdown is now folded into the "…" overflow since the
-		section-aware quick-add already covers the primary create flow.
+		menu lives in the chevron of the section-aware Add button.
 	-->
 	<!--
 	  Right cluster: status/severity pills + linked-alerts, followers,
@@ -1012,8 +1021,8 @@
 
 		<!--
 			Linked-alerts indicator: count is loaded eagerly on case change
-			and shown both as a red badge on the bell and as an inline
-			"N linked alerts" label when there's horizontal room. The popover
+			and shown as a bare count next to the bell — the words
+			live in the tooltip and the popover header. The popover
 			lists up to ALERTS_PER_PAGE alerts; the footer link jumps to the
 			Alerts page pre-filtered by this case.
 		-->
@@ -1037,14 +1046,12 @@
 			<Popover.Root>
 				<Popover.Trigger
 					class="inline-flex items-center gap-1 rounded-sm bg-transparent text-sm text-muted-foreground transition-colors hover:text-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-2"
-					aria-label={`${linkedAlertsTotal} ${irisT(linkedAlertsTotal === 1 ? "linked alert" : "linked alerts", $irisLocale)}`}
+					aria-label={irisT("{value1} linked alert{value2}", $irisLocale, { value1: (linkedAlertsTotal), value2: (linkedAlertsTotal === 1 ? '' : 's') })}
+					title={`${linkedAlertsTotal} linked alert${linkedAlertsTotal === 1 ? '' : 's'}`}
 				>
 					<BellIcon size={14} />
 					<span class="tabular-nums">
 						{linkedAlertsTotal > 99 ? '99+' : linkedAlertsTotal}
-					</span>
-					<span class="hidden sm:inline">
-						{irisT("linked alert", $irisLocale)}{linkedAlertsTotal === 1 ? '' : 's'}
 					</span>
 				</Popover.Trigger>
 				<Popover.Content align="end" class="w-80 p-0">
@@ -1171,16 +1178,14 @@
 		<Popover.Root>
 			<Popover.Trigger
 				class="inline-flex h-7 items-center gap-1 rounded-sm border bg-transparent px-1.5 text-xs font-medium transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring sm:px-2 {isFollowing
-					? irisT("border-amber-500/40 bg-amber-50 text-amber-700 dark:border-amber-500/50 dark:bg-amber-950/40 dark:text-amber-300", $irisLocale)
-					: irisT("border-border text-muted-foreground hover:text-foreground", $irisLocale)}"
+					? 'border-amber-500/40 bg-amber-50 text-amber-700 dark:border-amber-500/50 dark:bg-amber-950/40 dark:text-amber-300'
+					: 'border-border text-muted-foreground hover:text-foreground'}"
 				aria-label={isFollowing ? irisT("Unfollow case", $irisLocale) : irisT("Follow case", $irisLocale)}
+				title={`${isFollowing ? 'You follow this case' : 'Follow this case'} · ${followers?.length ?? 0} follower${followers?.length === 1 ? '' : 's'}`}
 				aria-pressed={isFollowing}
 			>
 				<Star size={13} class={isFollowing ? 'fill-current' : ''} />
 				<span class="tabular-nums">{followers?.length ?? 0}</span>
-				<span class="hidden md:inline">
-					{isFollowing ? irisT("Following", $irisLocale) : irisT("Follow", $irisLocale)}
-				</span>
 			</Popover.Trigger>
 			<Popover.Content align="end" class="w-64 p-0">
 				<div class="flex items-center justify-between gap-2 border-b px-3 py-2">
@@ -1227,10 +1232,10 @@
 				<Popover.Trigger
 					class="inline-flex h-7 items-center gap-1 rounded-sm border border-red-500/30 bg-red-500/10 px-1.5 text-xs font-medium text-red-600 transition-colors hover:bg-red-500/15 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring dark:text-red-300 sm:px-2"
 					aria-label={irisT("War rooms this case is attached to", $irisLocale)}
+					title={`In ${warRooms.length} war room${warRooms.length === 1 ? '' : 's'}`}
 				>
 					<ShieldAlert size={13} />
 					<span class="tabular-nums">{warRooms.length}</span>
-					<span class="hidden md:inline">{irisT("War room", $irisLocale)}{warRooms.length === 1 ? '' : 's'}</span>
 				</Popover.Trigger>
 				<Popover.Content align="end" class="w-64 p-0">
 					<div class="border-b px-3 py-2 text-xs font-semibold">
@@ -1267,15 +1272,39 @@
 		<div class="mx-0.5 hidden h-5 w-px bg-border sm:block" aria-hidden="true"></div>
 
 		<!--
-			Section-aware "Add X" comes first so the primary CTA sits closest
-			to the case context (state pill + alerts) and reads as part of the
-			same conceptual group. DataStore/Activity panel toggles trail
-			behind as utilities.
+			Actions first — Run ▾ (the case's manual hooks) and the Add X ▾
+			split button, whose chevron holds everything else that can be added
+			— so they sit closest to the case context. DataStore/Activity panel
+			toggles trail behind as utilities.
 		-->
 		{#if canEdit}
-			<CaseQuickAddButton />
+			{#if caseData?.case_id}
+				<BulkHooksMenu
+					hookType="case"
+					caseId={caseData.case_id}
+					targets={[caseData.case_id]}
+					options={hookOptions}
+					label="Run on this case"
+					align="end"
+				>
+					{#snippet trigger({ props, disabled })}
+						<Button
+							{...props}
+							variant="outline"
+							size="sm"
+							class="h-8 gap-x-1 rounded-sm"
+							{disabled}
+							data-testid="case-run-hooks"
+						>
+							<ZapIcon size={16} />
+							<span class="hidden lg:inline">Run</span>
+							<ChevronDownIcon size={14} class="opacity-70" />
+						</Button>
+					{/snippet}
+				</BulkHooksMenu>
+			{/if}
 
-			<CaseAddDropdown buttonClass="h-8 w-8 rounded-sm p-0 [&_span]:hidden" />
+			<CaseQuickAddButton />
 		{/if}
 
 		{#if datastorePanel}
@@ -1336,7 +1365,7 @@
 
 		<DropdownMenu>
 			<DropdownMenuTrigger>
-				<Button variant="ghost" size="icon" class="h-8 w-8 rounded-sm">
+				<Button variant="ghost" size="icon" class="h-8 w-8 rounded-sm" data-tour="case-menu">
 					<MoreHorizontal size={16} />
 					<span class="sr-only">{irisT("Case menu", $irisLocale)}</span>
 				</Button>

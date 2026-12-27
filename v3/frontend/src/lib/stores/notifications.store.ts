@@ -11,7 +11,12 @@ import { writable, get } from 'svelte/store';
 import { io, type Socket } from 'socket.io-client';
 import { socketOrigin } from '$lib/config/api.config';
 import { auth } from './auth.store';
-import { NotificationsService, type Notification } from '../services/notifications.service';
+import {
+	NotificationsService,
+	type Notification,
+	type NotificationSeverity
+} from '../services/notifications.service';
+import { toast, type ToastVariant } from './toast.store';
 
 const RECENT_LIMIT = 50;
 
@@ -22,6 +27,37 @@ const RECENT_LIMIT = 50;
 // a small indexed table is cheap; if this ever shows up in load
 // tests we can back off when the tab is hidden.
 const UNREAD_POLL_INTERVAL_MS = 30_000;
+
+/** A toast pushed by the server (a workflow's `notify` node): never stored. */
+export interface ServerToast {
+	title: string;
+	body: string | null;
+	link: string | null;
+	severity: NotificationSeverity | null;
+	/** 0: stays until closed. */
+	timeout_seconds: number;
+}
+
+const TOAST_VARIANTS: Record<NotificationSeverity, ToastVariant> = {
+	info: 'default',
+	success: 'success',
+	warning: 'warning',
+	critical: 'destructive'
+};
+
+/** Show a server toast; the link is dropped by the toast store unless same-origin. */
+export function showServerToast(t: ServerToast) {
+	if (!t || typeof t.title !== 'string' || !t.title) return;
+	const seconds = Number(t.timeout_seconds);
+	toast({
+		title: t.title,
+		description: t.body ?? undefined,
+		variant: (t.severity && TOAST_VARIANTS[t.severity]) || 'default',
+		duration: seconds > 0 ? seconds * 1000 : undefined,
+		persistent: seconds === 0,
+		link: t.link ? { href: t.link, label: 'Open' } : undefined
+	});
+}
 
 export interface NotificationsState {
 	items: Notification[];
@@ -45,6 +81,70 @@ function createNotificationsStore() {
 	let socket: Socket | null = null;
 	let initialised = false;
 	let unreadPollTimer: ReturnType<typeof setInterval> | null = null;
+	// Extra listeners other features hang on the same `/notifications`
+	// connection (e.g. `ai_suggestion`), so the app keeps one socket.
+	// Kept across reconnects / resets and bound when the socket opens.
+	const extraListeners = new Map<string, Set<(payload: unknown) => void>>();
+
+	// Rooms other features follow on the same connection (e.g. a run's
+	// live progress): `join` is emitted on every (re)connect, since the
+	// server forgets the rooms of a dropped connection.
+	type Payload = unknown | (() => unknown);
+	type Ack = (ack: unknown) => void;
+	const watches = new Set<{ join: string; payload: Payload; onAck?: Ack }>();
+
+	const resolve = (payload: Payload) => (typeof payload === 'function' ? payload() : payload);
+
+	function send(event: string, payload: Payload, onAck?: Ack) {
+		if (onAck) socket?.emit(event, resolve(payload), onAck);
+		else socket?.emit(event, resolve(payload));
+	}
+
+	/**
+	 * Emit `join` with `payload` now and after every reconnect, until the
+	 * returned function emits `leave`. The server checks access on join.
+	 * A function `payload` is called at each emit, so a rejoin carries
+	 * the current state; `onAck` receives the server's answer to each join.
+	 */
+	function watchRoom(join: string, leave: string, payload: Payload, onAck?: Ack): () => void {
+		const entry = { join, payload, onAck };
+		watches.add(entry);
+		if (socket?.connected) send(join, payload, onAck);
+		return () => {
+			if (!watches.delete(entry)) return;
+			if (socket?.connected) send(leave, payload);
+		};
+	}
+
+	/** Emit an event on the connection if it is up; whether it was sent. */
+	function emit(event: string, payload: unknown, onAck?: Ack): boolean {
+		if (!socket?.connected) return false;
+		send(event, payload, onAck);
+		return true;
+	}
+
+	function bindExtraListener(event: string, handler: (payload: unknown) => void) {
+		socket?.on(event, handler);
+	}
+
+	/**
+	 * Listen to a server event on the `/notifications` namespace.
+	 * Returns an unsubscribe function.
+	 */
+	function onSocketEvent<T = unknown>(event: string, handler: (payload: T) => void): () => void {
+		const h = handler as (payload: unknown) => void;
+		let set = extraListeners.get(event);
+		if (!set) {
+			set = new Set();
+			extraListeners.set(event, set);
+		}
+		set.add(h);
+		bindExtraListener(event, h);
+		return () => {
+			extraListeners.get(event)?.delete(h);
+			socket?.off?.(event, h);
+		};
+	}
 
 	async function refresh() {
 		update((s) => ({ ...s, loading: true, error: null }));
@@ -162,12 +262,21 @@ function createNotificationsStore() {
 
 		socket.on('connect', () => {
 			socket?.emit('join');
+			for (const w of watches) send(w.join, w.payload, w.onAck);
 			update((s) => ({ ...s, error: null }));
 		});
 
 		socket.on('new_notification', (n: Notification) => {
 			receive(n);
 		});
+
+		socket.on('toast', (t: ServerToast) => {
+			showServerToast(t);
+		});
+
+		for (const [event, handlers] of extraListeners) {
+			for (const h of handlers) bindExtraListener(event, h);
+		}
 
 		socket.on('connect_error', (err) => {
 			update((s) => ({ ...s, error: err?.message ?? 'socket error' }));
@@ -242,6 +351,9 @@ function createNotificationsStore() {
 		initialize,
 		refresh,
 		receive,
+		onSocketEvent,
+		watchRoom,
+		emit,
 		markRead,
 		markAllRead,
 		clear,

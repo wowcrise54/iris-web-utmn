@@ -28,6 +28,7 @@
 		type AccessControlSchemaInfo,
 		type AccessibleCaseSummary
 	} from '$lib/services/access-control.service';
+	import SelectAllRow from './SelectAllRow.svelte';
 
 	type Props = {
 		open: boolean;
@@ -155,7 +156,7 @@
 </script>
 
 <Dialog.Root bind:open>
-	<Dialog.Content class="sm:max-w-2xl">
+	<Dialog.Content class="grid-cols-[minmax(0,1fr)] sm:max-w-2xl">
 		<Dialog.Header>
 			<Dialog.Title>{irisT("Case access —", $irisLocale)} {group.group_name}</Dialog.Title>
 			<Dialog.Description>
@@ -204,6 +205,12 @@
 					{#if grants.length === 0}
 						<p class="px-3 py-4 text-center text-2xs text-muted-foreground">{irisT("No explicit grants.", $irisLocale)}</p>
 					{:else}
+						<SelectAllRow
+							ids={grants.map((ca) => ca.case_id)}
+							selected={removeSelected}
+							disabled={busy}
+							onChange={(next) => (removeSelected = next)}
+						/>
 						<ul class="divide-y">
 							{#each grants as ca (ca.case_id)}
 								<li>
@@ -236,7 +243,7 @@
 					{autoFollow ? irisT("Apply auto-follow", $irisLocale) : irisT("Add grants", $irisLocale)}
 				</h3>
 				<div class="flex flex-col gap-2">
-					<div class="grid grid-cols-1 gap-2 sm:grid-cols-[1fr_auto]">
+					<div class="grid grid-cols-1 gap-2 sm:grid-cols-[minmax(0,1fr)_auto]">
 						<div class="relative">
 							<SearchIcon
 								size={12}
@@ -286,6 +293,12 @@
 									{irisT("No accessible cases match.", $irisLocale)}
 								</p>
 							{:else}
+								<SelectAllRow
+									ids={casePool.map((c) => c.case_id)}
+									selected={addCaseIds}
+									disabled={busy}
+									onChange={(next) => (addCaseIds = next)}
+								/>
 								<ul class="divide-y">
 									{#each casePool as c (c.case_id)}
 										<li>

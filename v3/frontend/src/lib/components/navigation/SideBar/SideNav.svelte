@@ -15,10 +15,12 @@
 		HouseIcon,
 		LayoutDashboardIcon,
 		LayersIcon,
+		LightbulbIcon,
 		InfoIcon,
 		SearchIcon,
 		SettingsIcon,
 		ShieldAlert,
+		ShieldHalfIcon,
 		ViewIcon,
 		WaypointsIcon
 	} from 'lucide-svelte';
@@ -26,8 +28,14 @@
 	import { APP_CTX, type AppContext } from '$lib/contexts/app.context.svelte';
 	import { USER_CTX, type UserCtx } from '$lib/contexts/user-context.context.svelte';
 	import type { PermissionName } from '$lib/services/user-context.service';
+	import { canReadVulnerabilities as canReadVulnerabilitiesGate } from '$lib/components/vulnerabilities/permissions';
+	import { aiSuggestionsEnabled } from '$lib/stores/ai-suggestions.store.svelte';
 	import MenuItem from './MenuItem.svelte';
-	import { SETTINGS_PERMISSIONS, visibleSettingsPages } from '../settings-pages';
+	import {
+		groupSettingsPages,
+		SETTINGS_PERMISSIONS,
+		visibleSettingsPages
+	} from '../settings-pages';
 
 	type Props = {
 		collapsed: boolean;
@@ -57,6 +65,8 @@
 		requires?: PermissionName | PermissionName[];
 		/** When true, only visible while the server runs in demo mode. */
 		demoOnly?: boolean;
+		/** When false, hidden whatever the permissions (a feature turned off). */
+		enabled?: boolean;
 	};
 
 	const mainMenuItems: NavItem[] = [
@@ -112,7 +122,13 @@
 			icon: FileTextIcon,
 			requires: ['activities_read', 'all_activities_read']
 		},
-		{ label: irisT("Dim Tasks", $irisLocale), path: '/dim-tasks', icon: FileStackIcon }
+		{
+			label: 'Suggestions',
+			path: '/suggestions',
+			icon: LightbulbIcon,
+			enabled: aiSuggestionsEnabled()
+		},
+		{ label: 'Dim Tasks', path: '/dim-tasks', icon: FileStackIcon }
 	]);
 
 	/**
@@ -124,6 +140,7 @@
 	function visible(items: NavItem[]): NavItem[] {
 		return items.filter((item) => {
 			if (item.demoOnly && !userCtx.ctx?.demo_mode) return false;
+			if (item.enabled === false) return false;
 			if (!item.requires) return true;
 			if (!userCtx.ready) return false;
 			if (Array.isArray(item.requires)) return userCtx.canAny(item.requires);
@@ -140,12 +157,14 @@
 	// case templates, clustering rules, …), not just server admin.
 	const canOpenSettings = $derived(userCtx.canAny(SETTINGS_PERMISSIONS));
 	const canManageAssets = $derived(userCtx.can('asset_manager_read'));
+	const canReadVulnerabilities = $derived(canReadVulnerabilitiesGate(userCtx));
 
 	// Settings is a group: its pages are listed under it rather than in a
 	// second menu inside the page. The entry itself opens the first page
 	// the user can see. The group unfolds whenever a settings page is
 	// open; the chevron folds it away without navigating.
 	const settingsPages = $derived(visibleSettingsPages(userCtx.can, userCtx.ctx));
+	const settingsSections = $derived(groupSettingsPages(settingsPages));
 	const settingsHref = $derived(
 		settingsPages.length ? `/settings${settingsPages[0].href}` : '/settings'
 	);
@@ -162,6 +181,7 @@
 		canManageCustomers ||
 			canManageCaseTemplates ||
 			canManageAssets ||
+			canReadVulnerabilities ||
 			canOpenSettings ||
 			!userCtx.ready
 	);
@@ -242,6 +262,17 @@
 			/>
 		{/if}
 
+		{#if canReadVulnerabilities}
+			<MenuItem
+				{collapsed}
+				label={irisT("Vulnerabilities", $irisLocale)}
+				icon={ShieldHalfIcon}
+				href="/manage/vulnerabilities"
+				active={pathname === '/manage/vulnerabilities' ||
+					pathname.startsWith('/manage/vulnerabilities/')}
+			/>
+		{/if}
+
 		{#if canOpenSettings}
 			{@const expanded = settingsOpen && !collapsed}
 			<li class="relative w-full">
@@ -280,22 +311,32 @@
 
 			{#if expanded}
 				<li class="w-full">
-					<ul
-						class="ml-5 flex flex-col gap-0.5 border-l border-[hsl(var(--sidebar-border))] py-1 pl-2"
-					>
-						{#each settingsPages as item (item.href)}
-							{@const active = isSettingsPageActive(item.href)}
-							<li>
-								<a
-									href={`/settings${item.href}`}
-									class="flex items-center gap-2 rounded-md px-2 py-1.5 text-xs transition-colors {active
-										? irisT("bg-iris-blue font-medium text-white shadow-sm", $irisLocale)
-										: irisT("text-sidebar-foreground hover:bg-[hsl(var(--sidebar-hover))] hover:text-foreground", $irisLocale)}"
-									aria-current={active ? 'page' : undefined}
+					<ul class="ml-5 flex flex-col border-l border-[hsl(var(--sidebar-border))] py-1 pl-2">
+						{#each settingsSections as section (section.group)}
+							<li class="flex flex-col gap-0.5 pb-1.5 last:pb-0">
+								<span
+									class="px-2 pb-0.5 pt-1 text-[10px] font-semibold uppercase tracking-wider text-sidebar-foreground/50"
+									data-testid="settings-menu-section"
 								>
-									<item.icon size={14} class="shrink-0" />
-									<span class="truncate">{irisT(item.label, $irisLocale)}</span>
-								</a>
+									{irisT(section.group, $irisLocale)}
+								</span>
+								<ul class="flex flex-col gap-0.5" aria-label={irisT("{value1} settings", $irisLocale, { value1: (irisT(section.group, $irisLocale)) })}>
+									{#each section.pages as item (item.href)}
+										{@const active = isSettingsPageActive(item.href)}
+										<li>
+											<a
+												href={`/settings${item.href}`}
+												class="flex items-center gap-2 rounded-md px-2 py-1.5 text-xs transition-colors {active
+													? 'bg-iris-blue font-medium text-white shadow-sm'
+													: 'text-sidebar-foreground hover:bg-[hsl(var(--sidebar-hover))] hover:text-foreground'}"
+												aria-current={active ? 'page' : undefined}
+											>
+												<item.icon size={14} class="shrink-0" />
+												<span class="truncate">{irisT(item.label, $irisLocale)}</span>
+											</a>
+										</li>
+									{/each}
+								</ul>
 							</li>
 						{/each}
 					</ul>

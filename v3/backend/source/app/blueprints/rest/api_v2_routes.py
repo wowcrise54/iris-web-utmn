@@ -46,6 +46,7 @@ from app.blueprints.rest.v2.avatars import me_avatar_blueprint
 from app.blueprints.rest.v2.avatars import users_public_blueprint
 from app.blueprints.rest.v2.cases_filters import cases_filters_blueprint
 from app.blueprints.rest.v2.war_rooms.root import war_rooms_blueprint
+from app.blueprints.rest.v2.war_rooms.live import war_rooms_live_after_request
 from app.blueprints.rest.v2.notifications import notifications_blueprint
 from app.blueprints.rest.v2.notifications import admin_notifications_blueprint
 from app.blueprints.rest.v2.mail import mail_blueprint
@@ -54,10 +55,16 @@ from app.blueprints.rest.v2.cluster_rules import cluster_rules_blueprint
 from app.blueprints.rest.v2.investigation_flows import investigation_flows_blueprint
 from app.blueprints.rest.v2.case_chat import case_chat_blueprint
 from app.blueprints.rest.v2.mcp import mcp_blueprint
+from app.blueprints.rest.v2.keystore import keystore_blueprint
+from app.blueprints.rest.v2.ai_workflows import ai_workflows_blueprint
+from app.blueprints.rest.v2.ai_workflows_public import ai_workflows_public_blueprint
+from app.blueprints.rest.v2.ai_suggestions import ai_suggestions_blueprint
 
 
 # Create root /api/v2 blueprint
 rest_v2_blueprint = Blueprint('rest_v2', __name__, url_prefix='/api/v2')
+# Tell the open war-room views what a successful write changed
+rest_v2_blueprint.after_request(war_rooms_live_after_request)
 
 # Register child blueprints
 rest_v2_blueprint.register_blueprint(cases_blueprint)
@@ -95,4 +102,8 @@ rest_v2_blueprint.register_blueprint(cluster_rules_blueprint)
 rest_v2_blueprint.register_blueprint(investigation_flows_blueprint)
 rest_v2_blueprint.register_blueprint(case_chat_blueprint)
 rest_v2_blueprint.register_blueprint(mcp_blueprint)
+rest_v2_blueprint.register_blueprint(keystore_blueprint)
+rest_v2_blueprint.register_blueprint(ai_workflows_blueprint)
+rest_v2_blueprint.register_blueprint(ai_workflows_public_blueprint)
+rest_v2_blueprint.register_blueprint(ai_suggestions_blueprint)
 rest_v2_blueprint.register_blueprint(api_blueprint)

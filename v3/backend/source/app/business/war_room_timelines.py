@@ -238,6 +238,22 @@ def _get_event(war_room_id, event_id):
     return row
 
 
+def get_timeline_event(war_room_id, event_id):
+    """The event, if it belongs to the war room (`ObjectNotFoundError`
+    otherwise)."""
+    return _get_event(war_room_id, event_id)
+
+
+def _activity_label(row):
+    """How the war-room activity names the event. The activity is read
+    by every member of the room, so an event a tracker restricted to the
+    readers of its cases or registry asset is never named by its title
+    (which holds the item label and values)."""
+    if row.visibility_case_ids is not None or row.visibility_managed_asset_id is not None:
+        return f'event #{row.id}'
+    return row.title or (f'case event #{row.event_id}' if row.event_id else f'event #{row.id}')
+
+
 def update_timeline_event(war_room_id, event_id, *, title=_UNSET, content=_UNSET,
                           event_date=_UNSET, event_tz=_UNSET, color=_UNSET,
                           category=_UNSET, timeline_id=_UNSET,
@@ -290,8 +306,7 @@ def update_timeline_event(war_room_id, event_id, *, title=_UNSET, content=_UNSET
     if ioc_ids is not _UNSET:
         _set_ioc_links(row.id, ioc_ids or [])
     db.session.commit()
-    label = row.title or (f'case event #{row.event_id}' if row.event_id else f'event #{row.id}')
-    track_activity(f'updated timeline event "{label}"', war_room_id=war_room_id)
+    track_activity(f'updated timeline event "{_activity_label(row)}"', war_room_id=war_room_id)
     row = call_modules_hook('on_postload_war_room_timeline_event_update', row)
     return row
 
@@ -303,9 +318,8 @@ def toggle_event_flag(war_room_id, event_id):
     row = _get_event(war_room_id, event_id)
     row.is_flagged = not row.is_flagged
     db.session.commit()
-    label = row.title or f'event #{row.id}'
     track_activity(
-        f'{"flagged" if row.is_flagged else "unflagged"} timeline event "{label}"',
+        f'{"flagged" if row.is_flagged else "unflagged"} timeline event "{_activity_label(row)}"',
         war_room_id=war_room_id,
     )
     return row
@@ -331,6 +345,11 @@ def duplicate_event(war_room_id, event_id, created_by_id=None):
     dup.color = src.color
     dup.category = src.category
     dup.parent_id = src.parent_id
+    # A copy of an event a tracker restricted to some readers keeps the
+    # restriction.
+    dup.tracker_id = src.tracker_id
+    dup.visibility_case_ids = src.visibility_case_ids
+    dup.visibility_managed_asset_id = src.visibility_managed_asset_id
     dup.created_by_id = created_by_id
     db.session.add(dup)
     db.session.flush()
@@ -352,7 +371,7 @@ def duplicate_event(war_room_id, event_id, created_by_id=None):
 
     db.session.commit()
     track_activity(
-        f'duplicated timeline event "{src.title or f"#{src.id}"}"',
+        f'duplicated timeline event "{_activity_label(src)}"',
         war_room_id=war_room_id,
     )
     return dup
@@ -438,9 +457,37 @@ def event_children_count(event_id: int) -> int:
     )
 
 
+def events_hydration(event_ids: Iterable[int]) -> dict:
+    """Batched `event_asset_ids` / `event_ioc_ids` / `event_children_count`
+    over several events: `{event_id: (asset_ids, ioc_ids, children_count)}`,
+    three queries whatever the number of events."""
+    event_ids = list(dict.fromkeys(event_ids))
+    if not event_ids:
+        return {}
+    assets = {event_id: [] for event_id in event_ids}
+    for row in (WarRoomTimelineEventAsset.query
+                .filter(WarRoomTimelineEventAsset.event_id.in_(event_ids))
+                .with_entities(WarRoomTimelineEventAsset.event_id, WarRoomTimelineEventAsset.asset_id)
+                .all()):
+        assets[row.event_id].append(row.asset_id)
+    iocs = {event_id: [] for event_id in event_ids}
+    for row in (WarRoomTimelineEventIoc.query
+                .filter(WarRoomTimelineEventIoc.event_id.in_(event_ids))
+                .with_entities(WarRoomTimelineEventIoc.event_id, WarRoomTimelineEventIoc.ioc_id)
+                .all()):
+        iocs[row.event_id].append(row.ioc_id)
+    children = {event_id: 0 for event_id in event_ids}
+    for row in (WarRoomTimelineEvent.query
+                .filter(WarRoomTimelineEvent.parent_id.in_(event_ids))
+                .with_entities(WarRoomTimelineEvent.parent_id)
+                .all()):
+        children[row.parent_id] += 1
+    return {event_id: (assets[event_id], iocs[event_id], children[event_id]) for event_id in event_ids}
+
+
 def delete_timeline_event(war_room_id, event_id):
     row = _get_event(war_room_id, event_id)
-    label = row.title or (f'case event #{row.event_id}' if row.event_id else f'event #{row.id}')
+    label = _activity_label(row)
     db.session.delete(row)
     db.session.commit()
     track_activity(f'deleted timeline event "{label}"', war_room_id=war_room_id)

@@ -8,7 +8,7 @@ import pytest
 from pydantic import ValidationError
 
 
-MODULE = Path(__file__).resolve().parents[2] / 'source/app/business/war_room_task_fan_out.py'
+MODULE = Path(__file__).resolve().parents[2] / 'source/app/business/legacy_war_room_task_fan_out.py'
 ROUTES = MODULE.parents[1] / 'blueprints/rest/v2/war_rooms/tasks.py'
 
 

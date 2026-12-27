@@ -13,7 +13,7 @@ from sqlalchemy.orm.exc import StaleDataError
 
 
 def tracker_schema():
-    module = Path(__file__).resolve().parents[2] / 'source/app/business/case_trackers.py'
+    module = Path(__file__).resolve().parents[2] / 'source/app/business/legacy_case_trackers.py'
     return run_path(str(module))['TrackerSchema']
 
 
@@ -56,7 +56,7 @@ def test_tracker_accepts_existing_manual_rows_and_unique_case_item_references():
 
 
 def test_timeline_records_only_changed_steps_and_survives_row_reordering():
-    module = Path(__file__).resolve().parents[2] / 'source/app/business/case_trackers.py'
+    module = Path(__file__).resolve().parents[2] / 'source/app/business/legacy_case_trackers.py'
     prepare = run_path(str(module))['prepare_tracker_rows']
     first = {'label': 'Host A', 'completed': [True], 'values': []}
     second = {'label': 'Host B', 'completed': [False], 'values': []}
@@ -95,10 +95,10 @@ def test_tracker_storage_scopes_updates_and_prevents_lost_edits(monkeypatch):
     with Session(engine) as session:
         db = SimpleNamespace(Model=base, session=session)
         monkeypatch.setitem(sys.modules, 'app.db', SimpleNamespace(db=db))
-        models = run_path(str(source / 'models/case_trackers.py'))
-        tracker_model = models['CaseTracker']
+        models = run_path(str(source / 'models/legacy_case_trackers.py'))
+        tracker_model = models['LegacyCaseTracker']
         tracker_model.query = session.query(tracker_model)
-        monkeypatch.setitem(sys.modules, 'app.models.case_trackers', SimpleNamespace(CaseTracker=tracker_model))
+        monkeypatch.setitem(sys.modules, 'app.models.legacy_case_trackers', SimpleNamespace(LegacyCaseTracker=tracker_model))
         monkeypatch.setitem(sys.modules, 'app.models.assets', SimpleNamespace(
             CaseAssets=SimpleNamespace(asset_id=Item.id, case_id=Item.owner, asset_name=Item.label),
         ))
@@ -113,13 +113,13 @@ def test_tracker_storage_scopes_updates_and_prevents_lost_edits(monkeypatch):
         ))
         items = run_path(str(source / 'datamgmt/case/case_tracker_items_db.py'))
         monkeypatch.setitem(sys.modules, 'app.datamgmt.case.case_tracker_items_db', SimpleNamespace(**items))
-        business = run_path(str(source / 'business/case_trackers.py'))
-        monkeypatch.setitem(sys.modules, 'app.business.case_trackers', SimpleNamespace(**business))
+        business = run_path(str(source / 'business/legacy_case_trackers.py'))
+        monkeypatch.setitem(sys.modules, 'app.business.legacy_case_trackers', SimpleNamespace(**business))
         timeline_calls = []
         monkeypatch.setitem(sys.modules, 'app.datamgmt.case.case_tracker_timeline_db', SimpleNamespace(
             append_tracker_events=lambda *args: timeline_calls.append(args),
         ))
-        persistence = run_path(str(source / 'datamgmt/case/case_trackers_db.py'))
+        persistence = run_path(str(source / 'datamgmt/case/legacy_case_trackers_db.py'))
         save = persistence['save_tracker']
         Cases.__table__.create(engine)
         Item.__table__.create(engine)

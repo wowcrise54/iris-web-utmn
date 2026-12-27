@@ -8,7 +8,7 @@
 	import { translate as irisT, useLocale } from '$lib/i18n/context';
 	const irisLocale = useLocale();
 
-	import { getContext } from 'svelte';
+	import { getContext, untrack } from 'svelte';
 	import { fade } from 'svelte/transition';
 	import {
 		AlertTriangleIcon,
@@ -227,9 +227,12 @@
 		onAfterDelete?.();
 	};
 
+	// Re-fetch whenever the evidenceId prop changes, and only then: getEvidence
+	// reads byId[evidenceId], so a tracked load re-ran when a delete dropped
+	// the evidence from the store, fetched it again mid-DELETE and put it back.
 	$effect(() => {
 		void evidenceId;
-		loadEvidence();
+		untrack(() => loadEvidence());
 	});
 
 	onMount(() => {
@@ -280,7 +283,6 @@
 				onCancelEditing={cancelEditing}
 				onSaveChanges={saveChanges}
 				onDelete={handleEvidenceDeleted}
-				deleteUrl={`/api/v2/cases/${caseId}/evidences/${evidence.id}`}
 				deletePrompt={`Are you sure you want to delete the evidence "${evidence.filename}"? This action cannot be undone.`}
 				shareUrl={getEvidenceUrl(caseId, String(evidence.id))}
 				markdownIcon="fa-file-shield"
@@ -351,7 +353,7 @@
 						</TabsContent>
 
 						<TabsContent value="comments" class="mt-0 p-4">
-							<CommentsTab {evidence} onRefresh={() => loadComments()} />
+							<CommentsTab {evidence} {caseId} onRefresh={() => loadComments()} />
 						</TabsContent>
 
 						{#if hasCustomAttributes.evidence === true}

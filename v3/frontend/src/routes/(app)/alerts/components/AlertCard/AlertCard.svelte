@@ -47,6 +47,7 @@
 	} from '$lib/components/ui/dropdown-menu';
 	import AlertCardFooter from './AlertCardFooter.svelte';
 	import AlertCardDetails from './AlertCardDetails.svelte';
+	import { AiSuggestionsChip } from '$lib/components/ai-suggestions';
 	import type { AlertStatus } from '$lib/services/alert-status.service';
 	import { ALERT_CARD_ACCENT, alertCardTone } from './alert-card-status';
 
@@ -58,6 +59,7 @@
 		onExpandedChange,
 		onAssign,
 		onAssignToCurrentUser,
+		onUnassign,
 		onSetStatus,
 		onShowEdit,
 		onShowHistory,
@@ -67,7 +69,8 @@
 		onUnlinkCase,
 		onDelete,
 		onShowInvestigationFlow,
-		onOpenYuki
+		onOpenYuki,
+		showSuggestionsChip = false
 	}: {
 		alert: Alert;
 		alertStatuses: AlertStatus[];
@@ -76,6 +79,7 @@
 		onExpandedChange?: (v: boolean) => void;
 		onAssign: () => void;
 		onAssignToCurrentUser: () => void;
+		onUnassign: () => void;
 		onSetStatus: (status_id: number) => void;
 		onShowEdit: () => void;
 		onShowHistory: () => void;
@@ -90,6 +94,9 @@
 		// need to be touched.
 		onShowInvestigationFlow?: () => void;
 		onOpenYuki?: () => void;
+		// The alert's own page: its resolved AI suggestions fold into a
+		// header chip rather than a strip under the card.
+		showSuggestionsChip?: boolean;
 	} = $props();
 
 	const getBackgroundBySeverity = (severity: string): string => {
@@ -280,6 +287,9 @@
 				  not toggle the card. Handler is optional — call sites
 				  that don't wire it up simply won't see the button.
 				-->
+				{#if showSuggestionsChip}
+					<AiSuggestionsChip entityType="alert" entityId={alert.alert_id} />
+				{/if}
 				{#if alert.investigation_flow && onShowInvestigationFlow}
 					<Button
 						variant="outline"
@@ -315,7 +325,11 @@
 								}}>{irisT("Assign to me", $irisLocale)}</DropdownMenuItem
 							>
 
-							<DropdownMenuItem onclick={() => onAssign()}>{irisT("Assign", $irisLocale)}</DropdownMenuItem>
+							<DropdownMenuItem onclick={() => onAssign()}>Assign</DropdownMenuItem>
+
+							{#if alert.alert_owner_id != null}
+								<DropdownMenuItem onclick={() => onUnassign()}>Unassign</DropdownMenuItem>
+							{/if}
 						</DropdownMenuContent>
 					</DropdownMenu>
 
@@ -414,7 +428,9 @@
 							<DropdownMenuItem
 								onclick={() => {
 									navigator.clipboard
-										.writeText(`[<i class="fa-solid fa-bell"></i> #25](${getAlertUrl()})`)
+										.writeText(
+											`[<i class="fa-solid fa-bell"></i> #${alert.alert_id}](${getAlertUrl()})`
+										)
 										.then(() => {
 											toast({
 												title: 'Link copied',

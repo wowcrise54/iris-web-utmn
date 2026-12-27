@@ -2,10 +2,13 @@
 <script lang="ts">
 	let {
 		label = 'Waiting for model response',
-		active = true
-	}: { label?: string; active?: boolean } = $props();
+		active = true, inline = false
+	}: { label?: string; active?: boolean; inline?: boolean } = $props();
 </script>
 
+{#if inline}
+	<span role="status" class="text-xs text-muted-foreground">{label}…</span>
+{:else}
 <div class="flex gap-2 text-xs" role="status" aria-live="polite">
 	<div
 		class="flex size-6 shrink-0 items-center justify-center rounded-full bg-primary/15 text-primary"
@@ -18,6 +21,8 @@
 		{#if active}<div class="shimmer-bar" aria-hidden="true"></div>{/if}
 	</div>
 </div>
+
+{/if}
 
 <style>
 	/* A 100%-wide gradient stripe that translates left→right forever.

@@ -6,12 +6,15 @@
 
 import datetime
 
+from app.business.war_room_note_folders import war_room_note_folders_label
 from app.datamgmt.war_rooms.war_room_notes_db import count_revisions
 from app.datamgmt.war_rooms.war_room_notes_db import get_folder
 from app.datamgmt.war_rooms.war_room_notes_db import get_revision
 from app.datamgmt.war_rooms.war_room_notes_db import list_revisions
 from app.datamgmt.war_rooms.war_room_notes_db import write_revision
 from app.db import db
+from app.iris_engine.collab.sync import collab_current_markdown
+from app.iris_engine.collab.sync import collab_replace_markdown
 from app.iris_engine.module_handler.module_handler import call_modules_hook
 from app.iris_engine.utils.tracker import track_activity
 from app.models.errors import BusinessProcessingError
@@ -26,17 +29,19 @@ def _validate_title(title):
     return title.strip()[:512]
 
 
-def _fire_mention_notifications(note, actor_id, is_update):
-    """Notify war-room members mentioned in a note.
+def _fire_mention_notifications(note, actor_id, is_update, previous_content=None):
+    """Notify war-room members mentioned in a note. On an update, only the
+    mentions the save added (`previous_content` is the body before it):
+    saving the note again must not re-ping everybody already mentioned.
 
     Silent on failure — a broken notification pipeline must not fail a
     note write."""
     try:
-        from app.iris_engine.notifications.mentions import resolve_mentions_to_user_ids
+        from app.iris_engine.notifications.mentions import mentions_added_user_ids
         from app.iris_engine.notifications.service import notify_many
         from app.models.war_rooms import WarRoomMember
 
-        mentioned = resolve_mentions_to_user_ids(note.content, note.war_room_id)
+        mentioned = mentions_added_user_ids(previous_content, note.content, note.war_room_id)
         if not mentioned:
             return
 
@@ -65,6 +70,13 @@ def _fire_mention_notifications(note, actor_id, is_update):
         import logging
         logging.getLogger(__name__).exception(
             'war-room note mention notification failed')
+
+
+def _sync_note_shares(war_room_id, actor_id):
+    """Best-effort refresh of the case mirrors of this room's shared notes.
+    Runs after the commit and never fails the note write."""
+    from app.business.war_room_note_shares import war_room_note_shares_reconcile_safe
+    war_room_note_shares_reconcile_safe(war_room_id, actor_id=actor_id)
 
 
 def _resolve_folder_id(war_room_id, folder_id):
@@ -116,6 +128,7 @@ def war_room_note_create(war_room_id, title, content=None,
     db.session.commit()
     track_activity(f'created war room note "{note.title}"', war_room_id=war_room_id)
     _fire_mention_notifications(note, created_by_id, is_update=False)
+    _sync_note_shares(war_room_id, created_by_id)
     note = call_modules_hook('on_postload_war_room_note_create', note)
     return note
 
@@ -130,6 +143,8 @@ def war_room_note_update(war_room_id, note_id, title=None, content=None,
     (pass `None` explicitly)."""
     note = war_room_note_get(war_room_id, note_id)
     prior_content = note.content
+    prior_title = note.title
+    prior_folder_id = note.folder_id
     if title is not None:
         note.title = _validate_title(title)
     if content is not None:
@@ -143,13 +158,26 @@ def war_room_note_update(war_room_id, note_id, title=None, content=None,
     # revisions with identical title+content.
     write_revision(updated_by_id, note)
     db.session.commit()
-    track_activity(f'updated war room note "{note.title}"', war_room_id=war_room_id)
+    _track_note_changes(note, prior_title, prior_folder_id, prior_content)
     # Only fire when the body actually changed — pure title / folder edits
-    # shouldn't re-page every mentioned user.
+    # can't add a mention.
     if content is not None and content != prior_content:
-        _fire_mention_notifications(note, updated_by_id, is_update=True)
+        _fire_mention_notifications(note, updated_by_id, is_update=True,
+                                    previous_content=prior_content)
+    _sync_note_shares(war_room_id, updated_by_id)
     note = call_modules_hook('on_postload_war_room_note_update', note)
     return note
+
+
+def _track_note_changes(note, prior_title, prior_folder_id, prior_content):
+    war_room_id = note.war_room_id
+    if note.title != prior_title:
+        track_activity(f'renamed war room note "{prior_title}" to "{note.title}"', war_room_id=war_room_id)
+    if note.folder_id != prior_folder_id:
+        track_activity(f'moved war room note "{note.title}" to {war_room_note_folders_label(note.folder_id)}',
+                       war_room_id=war_room_id)
+    if note.content != prior_content:
+        track_activity(f'updated war room note "{note.title}"', war_room_id=war_room_id)
 
 
 def war_room_note_delete(war_room_id, note_id):
@@ -158,6 +186,7 @@ def war_room_note_delete(war_room_id, note_id):
     db.session.delete(note)
     db.session.commit()
     track_activity(f'deleted war room note "{title}"', war_room_id=war_room_id)
+    _sync_note_shares(war_room_id, None)
     call_modules_hook('on_postload_war_room_note_delete',
                       {'war_room_id': war_room_id, 'note_id': note_id})
 
@@ -207,6 +236,10 @@ def war_room_note_restore_revision(war_room_id, note_id, revision_number,
     if revision is None:
         raise ObjectNotFoundError()
 
+    # The column only catches up with the editor when its last user
+    # leaves: the state being replaced is the editor's.
+    doc_name = f'war-room-note:{note.note_id}'
+    note.content = collab_current_markdown(doc_name, note.content)
     write_revision(updated_by_id, note)
 
     note.title = revision.title
@@ -214,8 +247,12 @@ def war_room_note_restore_revision(war_room_id, note_id, revision_number,
     note.updated_at = datetime.datetime.utcnow()
     note.updated_by_id = updated_by_id
     db.session.commit()
+    # Else the editor keeps showing the old content, and its next flush
+    # writes it back over the restored one
+    collab_replace_markdown(doc_name, note.content or '')
     track_activity(
         f'restored revision #{revision_number} of note "{note.title}"',
         war_room_id=war_room_id,
     )
+    _sync_note_shares(war_room_id, updated_by_id)
     return note

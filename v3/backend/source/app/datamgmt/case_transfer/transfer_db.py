@@ -26,6 +26,7 @@ is ever used as a key, a path, or a column that was not named in
 should not.
 """
 
+import re
 import uuid
 
 from sqlalchemy import or_
@@ -41,6 +42,8 @@ from app.models.cases import Cases
 from app.models.errors import ObjectNotFoundError
 
 _ROOT_PARENT_SENTINEL = 0
+
+_GRAPH_KEY_RE = re.compile(r'^([a-z]+):([0-9]+)$')
 
 
 def make_ref(kind, identifier):
@@ -124,16 +127,18 @@ def _entity_query(spec, case_identifier):
             query = query.filter(or_(spec.model.is_shared.is_(True), spec.model.owner_id.is_(None)))
         return query
 
+    if spec.key.startswith('asset_vulnerability'):
+        return _vulnerability_entity_query(spec, case_identifier)
+
     from app.models.assets import CaseAssets
-    from app.models.cases import CasesEvent
     from app.models.case_graph import CaseGraphEdge
+    from app.models.cases import CasesEvent
     from app.models.evidences import CaseReceivedFile
     from app.models.iocs import Ioc
     from app.models.models import CaseTasks
     from app.models.models import Notes
 
     joins = {
-        'graph_edge_event': (CaseGraphEdge, 'edge_id', 'edge_id', CaseGraphEdge.case_id),
         'note_revision': (Notes, 'note_id', 'note_id', Notes.note_case_id),
         'ioc_asset_link': (Ioc, 'ioc_id', 'ioc_id', Ioc.case_id),
         'event_timeline': (CasesEvent, 'event_id', 'event_id', CasesEvent.case_id),
@@ -145,6 +150,7 @@ def _entity_query(spec, case_identifier):
         'asset_comment': (CaseAssets, 'comment_asset_id', 'asset_id', CaseAssets.case_id),
         'evidence_comment': (CaseReceivedFile, 'comment_evidence_id', 'id', CaseReceivedFile.case_id),
         'note_comment': (Notes, 'comment_note_id', 'note_id', Notes.note_case_id),
+        'graph_edge_event': (CaseGraphEdge, 'edge_id', 'edge_id', CaseGraphEdge.case_id),
     }
 
     parent_model, local_column, parent_column, case_column = joins[spec.key]
@@ -152,6 +158,25 @@ def _entity_query(spec, case_identifier):
         parent_model,
         getattr(spec.model, local_column) == getattr(parent_model, parent_column)
     ).filter(case_column == case_identifier)
+
+
+def _vulnerability_entity_query(spec, case_identifier):
+    """Findings of the case assets (and their evidence links), on public
+    catalogue entries only: a private entry, and everything recorded
+    against it, never leaves the instance."""
+    from app.models.assets import CaseAssets
+    from app.models.vulnerabilities import CaseAssetVulnerability
+    from app.models.vulnerabilities import Vulnerability
+
+    query = spec.model.query
+    if spec.model is not CaseAssetVulnerability:
+        query = query.join(CaseAssetVulnerability, CaseAssetVulnerability.finding_id == spec.model.finding_id)
+    return (
+        query
+        .join(CaseAssets, CaseAssets.asset_id == CaseAssetVulnerability.asset_id)
+        .join(Vulnerability, Vulnerability.vulnerability_id == CaseAssetVulnerability.vulnerability_id)
+        .filter(CaseAssets.case_id == case_identifier, Vulnerability.is_private.is_(False))
+    )
 
 
 def read_case_bundle(case_identifier):
@@ -386,8 +411,10 @@ def write_case_bundle(new_case_identifier, entities, ref_map):
     """
     written = {}
     graph_refs = {}
-    graph_lookups = {ref: identifier for ref, identifier in ref_map.items()
-                     if isinstance(ref, str) and ref.startswith('graph_relation_type:')}
+    required_lookups = {
+        ref: identifier for ref, identifier in ref_map.items()
+        if isinstance(ref, str) and ref.startswith(('graph_relation_type:', 'asset_flag:'))
+    }
     graph_entities = set(GRAPH_ENDPOINT_ENTITIES.values()) | {'graph_edge'}
 
     for spec in ENTITIES:
@@ -432,7 +459,7 @@ def write_case_bundle(new_case_identifier, entities, ref_map):
                     setattr(row, column, ref_map.get(payload.get(column)))
 
             if spec.required_refs or spec.poly_refs:
-                if not _resolve_graph_references(row, spec, payload, graph_refs, graph_lookups):
+                if not _resolve_graph_references(row, spec, payload, graph_refs, required_lookups):
                     continue
 
             # Self-references are left null on the first pass: the row they
@@ -440,6 +467,9 @@ def write_case_bundle(new_case_identifier, entities, ref_map):
             # guaranteed. The second pass below fills them in.
             for column in spec.self_refs:
                 setattr(row, column, None)
+
+            if any(getattr(row, column) is None for column in spec.required_refs):
+                continue
 
             if spec.case_column is not None:
                 setattr(row, spec.case_column, new_case_identifier)
@@ -449,6 +479,10 @@ def write_case_bundle(new_case_identifier, entities, ref_map):
 
         if spec.key == 'dsfile':
             _prepare_datastore_files(new_case_identifier, deferred)
+
+        if spec.key == 'graph_view':
+            for row, _ in deferred:
+                row.state = _remap_graph_positions(row.state, graph_refs)
 
         db.session.flush()
 
@@ -468,10 +502,6 @@ def write_case_bundle(new_case_identifier, entities, ref_map):
                 for row, payload in deferred
                 if isinstance(payload.get('_ref'), str) and payload['_ref'].startswith(spec.key + ':')
             }
-
-        if spec.key == 'graph_view':
-            for row, _ in deferred:
-                row.state = _remap_graph_positions(row.state, graph_refs)
 
         if spec.key == 'dspath':
             _restore_datastore_root(new_case_identifier, deferred)
@@ -513,19 +543,47 @@ def _resolve_graph_references(row, spec, payload, graph_refs, ref_map):
 def _remap_graph_positions(state, graph_refs):
     if not isinstance(state, dict):
         return {}
-    positions = state.get('positions')
-    if not isinstance(positions, dict):
-        return {**state, 'positions': {}}
-    remapped = {}
-    for key, point in positions.items():
-        if not isinstance(key, str):
-            continue
-        kind, _, old_id = key.partition(':')
-        entity = GRAPH_ENDPOINT_ENTITIES.get(kind)
-        identifier = graph_refs.get(entity, {}).get(make_ref(entity, old_id))
-        if identifier is not None:
-            remapped[make_ref(kind, identifier)] = point
-    return {**state, 'positions': remapped}
+    # Resolve keys once, only against entities created by this import.
+    # A search string is user text, even when it resembles a node key.
+    refs = {key: value for group in graph_refs.values() for key, value in group.items()}
+    result = _remap_graph_keys(state, refs)
+    if 'search' in state:
+        result['search'] = state['search']
+    if not isinstance(result.get('positions'), dict):
+        result['positions'] = {}
+    return result
+
+
+def _remap_graph_key(value, ref_map):
+    """`asset:12` (a source-instance graph node key) -> the key of the
+    imported object, None when it did not travel; other strings as is."""
+    match = _GRAPH_KEY_RE.match(value)
+    if match is None:
+        return value
+    entity_key = GRAPH_ENDPOINT_ENTITIES.get(match.group(1))
+    if entity_key is None:
+        return value
+    new_id = ref_map.get(make_ref(entity_key, match.group(2)))
+    return make_ref(match.group(1), new_id) if new_id is not None else None
+
+
+def _remap_graph_keys(value, ref_map):
+    """Rewrite the graph node keys of a view state (dict keys, list items
+    and string values) to the imported ids; entries of objects that did
+    not travel are dropped."""
+    if isinstance(value, dict):
+        remapped = {}
+        for key, item in value.items():
+            new_key = _remap_graph_key(key, ref_map) if isinstance(key, str) else key
+            if new_key is not None:
+                remapped[new_key] = _remap_graph_keys(item, ref_map)
+        return remapped
+    if isinstance(value, list):
+        items = (_remap_graph_keys(item, ref_map) for item in value)
+        return [item for item in items if item is not None]
+    if isinstance(value, str):
+        return _remap_graph_key(value, ref_map)
+    return value
 
 
 def _prepare_datastore_files(new_case_identifier, rows):

@@ -13,6 +13,7 @@
 	import { translate as irisT, useLocale } from '$lib/i18n/context';
 	const irisLocale = useLocale();
 
+	import { AiSuggestionsChip, AiSuggestionsPanel } from '$lib/components/ai-suggestions';
 	import { onMount } from 'svelte';
 	import { page } from '$app/state';
 	import { goto } from '$app/navigation';
@@ -321,16 +322,21 @@
 			const res =
 				payload.mode === 'new'
 					? await AlertClustersService.escalate(cluster.cluster_id, {
+							template_id: payload.template_id ?? undefined,
 							case_title: payload.case_title,
 							note: payload.note || undefined,
 							import_as_event: payload.import_as_event,
-							case_tags: payload.case_tags || undefined
+							case_tags: payload.case_tags || undefined,
+							iocs_import_list: payload.iocs_import_list,
+							assets_import_list: payload.assets_import_list
 						})
 					: await AlertClustersService.merge(cluster.cluster_id, {
 							target_case_id: payload.target_case_id,
 							note: payload.note || undefined,
 							import_as_event: payload.import_as_event,
-							case_tags: payload.case_tags || undefined
+							case_tags: payload.case_tags || undefined,
+							iocs_import_list: payload.iocs_import_list,
+							assets_import_list: payload.assets_import_list
 						});
 			const body = res.data && typeof res.data === 'object' ? res.data : null;
 			if (res.ok && body && 'case_id' in body && body.case_id) {
@@ -535,6 +541,7 @@
 					</div>
 
 					<div class="flex flex-wrap items-center gap-2">
+						<AiSuggestionsChip entityType="alert_cluster" entityId={cluster.cluster_id} />
 						{#if cluster.investigation_flow}
 							<Button variant="outline" size="sm" onclick={() => (flowPanelOpen = !flowPanelOpen)}>
 								<CheckSquareIcon class="mr-2 h-4 w-4" />
@@ -773,6 +780,13 @@
 					</div>
 				</div>
 			</header>
+
+			<AiSuggestionsPanel
+				entityType="alert_cluster"
+				entityId={cluster.cluster_id}
+				class="mx-6 mb-3 shrink-0"
+				hideWhenNoneOpen
+			/>
 
 			<!-- ============================================================
 				 Tabs — case-style: underline strip, no rounded chrome, sits
@@ -1270,6 +1284,7 @@
 {#if cluster}
 	<AlertClusterEscalateDialog
 		bind:open={escalateDialogOpen}
+		alertClusterId={cluster.cluster_id}
 		alertClusterTitle={cluster.cluster_title}
 		alertClusterDescription={cluster.cluster_description ?? ''}
 		alertClusterCustomerId={cluster.cluster_customer_id ?? null}

@@ -11,6 +11,7 @@
 	import StatusBadge from '$lib/components/ui/badge/status-badge.svelte';
 	import EntityRow from '$lib/components/common/EntityRow.svelte';
 	import SeenElsewhereBadge from '$lib/components/common/SeenElsewhereBadge.svelte';
+	import AssetFlagChips from './AssetFlagChips.svelte';
 	import { getAssetTypeIcon } from './asset-type-icon';
 	import { toPlainSnippet } from '$lib/utils/text';
 	import { CaseAssetsService } from '$lib/services/case-assets.service';
@@ -72,6 +73,10 @@
 				icon_only={true}
 				prefix="Analysis"
 			/>
+		{/if}
+
+		{#if asset.flags?.length}
+			<AssetFlagChips flags={asset.flags} max={2} emptyLabel={null} />
 		{/if}
 
 		{#if hasIocs}

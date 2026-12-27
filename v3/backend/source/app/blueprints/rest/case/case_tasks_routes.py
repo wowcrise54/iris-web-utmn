@@ -29,7 +29,6 @@ from app.blueprints.iris_user import iris_current_user
 from app.models.errors import BusinessProcessingError
 from app.business.tasks import tasks_delete
 from app.business.tasks import tasks_create
-from app.business.tasks import tasks_get
 from app.business.tasks import tasks_update
 from app.datamgmt.case.case_tasks_db import add_comment_to_task
 from app.datamgmt.case.case_tasks_db import delete_task_comment
@@ -188,11 +187,11 @@ def deprecated_case_edit_task(cur_id: int, caseid: int):
 @ac_requires_case_identifier(CaseAccessLevel.full_access)
 @ac_api_requires()
 def deprecated_case_delete_task(cur_id: int, caseid: int):
-    try:
-        task = tasks_get(identifier=cur_id)
-        if task.task_case_id != caseid:
-            return response_error("Invalid task ID for this case")
+    task = get_task(task_id=cur_id)
+    if not task or task.task_case_id != caseid:
+        return response_error('Invalid task ID for this case')
 
+    try:
         tasks_delete(task)
         return response_success('Task deleted')
     except BusinessProcessingError as e:

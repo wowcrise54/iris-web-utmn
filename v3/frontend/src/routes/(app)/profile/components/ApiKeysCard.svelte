@@ -16,6 +16,7 @@
 	const irisLocale = useLocale();
 
 	import { formatDateTime } from '$lib/utils/time-formatter';
+	import { maskAdd, maskHas } from '$lib/utils/permission-mask';
 	import { onMount } from 'svelte';
 	import { KeyRoundIcon, PlusIcon, ShieldAlertIcon, Trash2Icon } from 'lucide-svelte';
 	import { Button } from '$lib/components/ui/button';
@@ -65,7 +66,12 @@
 		{ name: 'investigation_flows_write', value: 0x1000000 },
 		{ name: 'asset_manager_read', value: 0x2000000 },
 		{ name: 'asset_manager_write', value: 0x4000000 },
-		{ name: 'case_access_manage', value: 0x8000000 }
+		{ name: 'case_access_manage', value: 0x8000000 },
+		{ name: 'vulnerabilities_write', value: 0x10000000 },
+		{ name: 'vulnerabilities_read', value: 0x20000000 },
+		{ name: 'vulnerabilities_create', value: 0x40000000 },
+		{ name: 'ai_workflows_read', value: 0x80000000 },
+		{ name: 'ai_workflows_write', value: 0x100000000 }
 	];
 
 	let keys = $state<UserApiKey[]>([]);
@@ -115,7 +121,7 @@
 			.map((t) => t.trim())
 			.filter(Boolean)) {
 			const p = KNOWN_PERMISSIONS.find((k) => k.name === token);
-			if (p) mask |= p.value;
+			if (p) mask = maskAdd(mask, p.value);
 			else unknown.push(token);
 		}
 		if (unknown.length) {
@@ -182,7 +188,7 @@
 
 	const scopeMaskToNames = (mask: number | null): string => {
 		if (mask === null) return '(full permissions)';
-		const names = KNOWN_PERMISSIONS.filter((p) => (mask & p.value) === p.value).map((p) => p.name);
+		const names = KNOWN_PERMISSIONS.filter((p) => maskHas(mask, p.value)).map((p) => p.name);
 		return names.length ? names.join(', ') : `mask 0x${mask.toString(16)}`;
 	};
 
@@ -199,7 +205,7 @@
 	const visibleKeys = $derived(showRevoked ? keys : keys.filter((k) => !k.revoked_at));
 </script>
 
-<Card.Root>
+<Card.Root data-tour="api-keys">
 	<Card.Header>
 		<Card.Title class="flex items-center gap-2">
 			<KeyRoundIcon size={16} />
@@ -211,7 +217,10 @@
 	</Card.Header>
 	<Card.Content class="flex flex-col gap-4">
 		{#if mintedKey}
-			<div class="rounded-md border border-amber-500/40 bg-amber-500/10 p-3">
+			<div
+				class="rounded-md border border-amber-500/40 bg-amber-500/10 p-3"
+				data-tour="api-key-minted"
+			>
 				<div class="flex items-center justify-between gap-2">
 					<div class="text-sm font-medium">
 						{irisT("New key created — copy it now, it will not be shown again.", $irisLocale)}
@@ -236,19 +245,20 @@
 					{irisT("Show revoked", $irisLocale)}
 				</label>
 			</div>
-			<Button size="sm" onclick={() => (showCreate = !showCreate)}>
+			<Button size="sm" data-tour="api-key-new" onclick={() => (showCreate = !showCreate)}>
 				<PlusIcon size={14} class="mr-1" />
 				{showCreate ? irisT("Cancel", $irisLocale) : irisT("New key", $irisLocale)}
 			</Button>
 		</div>
 
 		{#if showCreate}
-			<div class="rounded-md border p-3">
+			<div class="rounded-md border p-3" data-tour="api-key-form">
 				<div class="grid grid-cols-1 gap-3 md:grid-cols-2">
 					<div class="flex flex-col gap-1">
 						<Label class="text-xs">{irisT("Name", $irisLocale)}</Label>
 						<Input
 							bind:value={newName}
+							data-tour="api-key-name"
 							placeholder={irisT("Claude Desktop / CI script / …", $irisLocale)}
 							class="h-8 text-xs"
 						/>
@@ -260,6 +270,7 @@
 						</Label>
 						<Input
 							bind:value={newScopeCsv}
+							data-tour="api-key-scope"
 							placeholder={irisT("alerts_read, war_rooms_read (empty = full)", $irisLocale)}
 							class="h-8 text-xs"
 						/>

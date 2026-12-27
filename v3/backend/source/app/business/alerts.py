@@ -22,6 +22,8 @@ from typing import Optional
 from sqlalchemy import inspect
 
 from app.business.access_controls import access_controls_user_has_customer_access
+from app.business.alert_clusters import alert_clusters_close_resolved
+from app.business.case_templates import case_templates_check_exists
 from app.business.managed_assets import managed_assets_observe_alert
 from app.business.managed_assets import managed_assets_observe_case
 from app.db import db
@@ -38,9 +40,11 @@ from app.datamgmt.alerts.alerts_db import refresh_alert_similarity
 from app.datamgmt.alerts.alerts_db import delete_similar_alert_cache
 from app.datamgmt.alerts.alerts_db import delete_related_alerts_cache
 from app.datamgmt.alerts.alerts_db import get_alert_by_id
+from app.datamgmt.alerts.alerts_db import get_alert_for_display
 from app.datamgmt.alerts.alerts_db import delete_alert
 from app.datamgmt.alerts.alerts_db import get_filtered_alerts
 from app.datamgmt.alerts.alerts_db import get_filtered_alert_groups
+from app.datamgmt.alerts.alerts_db import get_alerts_observables_summary
 from app.datamgmt.alerts.alerts_db import ALERT_SORT_COLUMNS  # noqa: F401  re-exported for the API layer, which may not import datamgmt
 from app.datamgmt.alerts.alerts_db import get_related_alerts_details
 from app.datamgmt.alerts.alerts_db import get_assets_with_cases
@@ -85,7 +89,8 @@ def _resolve_caller():
 def alerts_search(start_date, end_date, source_start_date, source_end_date, title, description,
                   status, severity, owner, source, tags, case_identifier, customer_identifier, classification, alert_identifiers,
                   assets, iocs, resolution_status, source_reference, custom_conditions, user_identifier_filter, page, per_page, sort,
-                  cluster_identifier=None, order_by=None, query=None, query_user_identifier=None):
+                  cluster_identifier=None, order_by=None, query=None, query_user_identifier=None,
+                  include_observables=True):
 
     return get_filtered_alerts(
         start_date,
@@ -116,6 +121,7 @@ def alerts_search(start_date, end_date, source_start_date, source_end_date, titl
         order_by=order_by,
         query=query,
         query_user_identifier=query_user_identifier,
+        include_observables=include_observables,
     )
 
 
@@ -123,7 +129,7 @@ def alerts_search_grouped(start_date, end_date, source_start_date, source_end_da
                           status, severity, owner, source, tags, case_identifier, customer_identifier, classification,
                           alert_identifiers, assets, iocs, resolution_status, source_reference, custom_conditions,
                           user_identifier_filter, page, per_page, sort, cluster_identifier=None, order_by=None,
-                          query=None, query_user_identifier=None):
+                          query=None, query_user_identifier=None, include_observables=True):
     """Same filters as `alerts_search`, but the page is made of queue units:
     one per alert cluster holding a matching alert, plus one per matching
     alert that is in no cluster. See `get_filtered_alert_groups`.
@@ -157,7 +163,14 @@ def alerts_search_grouped(start_date, end_date, source_start_date, source_end_da
         order_by=order_by,
         query=query,
         query_user_identifier=query_user_identifier,
+        include_observables=include_observables,
     )
+
+
+def alerts_observables_summary(alert_identifiers):
+    """The first few assets and IOCs of each alert, with their counts. For
+    listings searched with `include_observables=False`."""
+    return get_alerts_observables_summary(alert_identifiers)
 
 
 def alerts_search_vocabulary():
@@ -241,6 +254,21 @@ def alerts_get(user, permissions, identifier, fallback_customer_access=None) -> 
     if not alert:
         raise ObjectNotFoundError()
     return alert
+
+
+def alerts_load_for_display(alert: Optional[Alert]) -> Optional[Alert]:
+    """`alert`, with everything its full serialization reads loaded in
+    batches. For the endpoints that answer with the whole alert: without
+    it, an alert with hundreds of assets costs a query per asset to dump.
+    Access is not checked again — `alert` is one the caller already got
+    through `alerts_get` or created."""
+    # A module hook may hand back something other than an alert; it is
+    # dumped as it was before.
+    alert_identifier = getattr(alert, 'alert_id', None)
+    if alert_identifier is None:
+        return alert
+    # Gone between the caller's load and this one: dump what we hold.
+    return get_alert_for_display(alert_identifier) or alert
 
 
 # TODO this is presentation code, should be in the presentation layer (frontend) rather than in the persistence layer!
@@ -505,6 +533,8 @@ def alerts_update(alert: Alert, updated_alert: Alert, activity_data) -> Alert:
     # changed. A no-op when no module is registered.
     db.session.commit()
     _enqueue_rule_evaluation(alert_identifier)
+    if do_status_hook:
+        alert_clusters_close_resolved([alert_identifier])
     return updated_alert
 
 
@@ -627,6 +657,8 @@ def alerts_escalate(alert: Alert, iocs_import_list: Optional[list] = None,
                     import_as_event: bool = False, case_tags: Optional[str] = None,
                     case_title: Optional[str] = None,
                     case_template_id: Optional[int] = None) -> Cases:
+    case_templates_check_exists(case_template_id)
+
     escalated_id = _resolve_alert_status_id('Escalated')
     if escalated_id is not None:
         alert.alert_status_id = escalated_id
@@ -659,6 +691,7 @@ def alerts_escalate(alert: Alert, iocs_import_list: Optional[list] = None,
     # it flips an alert-only asset's `case_id` in place. Only the case's
     # own asset set is guaranteed to contain all of them.
     managed_assets_observe_case(case.case_id)
+    alert_clusters_close_resolved([alert.alert_id])
 
     return case
 
@@ -696,6 +729,7 @@ def alerts_merge(alert: Alert, target_case_id: int,
     add_obj_history_entry(alert, f'Alert merged into existing case #{target_case_id}')
 
     managed_assets_observe_case(case.case_id)
+    alert_clusters_close_resolved([alert.alert_id])
 
     return case
 
@@ -778,6 +812,7 @@ def alerts_batch_merge(alert_ids: list, target_case_id: int,
     # Once for the batch: the statement is set-based over the case's whole
     # asset set, so running it per alert would repeat identical work.
     managed_assets_observe_case(case.case_id)
+    alert_clusters_close_resolved(alert_ids)
 
     return case
 
@@ -789,6 +824,8 @@ def alerts_batch_escalate(alert_ids: list,
                           case_tags: Optional[str] = None,
                           case_title: Optional[str] = None,
                           case_template_id: Optional[int] = None) -> Cases:
+    case_templates_check_exists(case_template_id)
+
     # NOTE: the legacy route marked alerts as "Merged" here (see
     # alerts_routes.py:906). Preserved verbatim to avoid altering behavior
     # in this migration; if it should be "Escalated", that's a separate fix.
@@ -831,5 +868,6 @@ def alerts_batch_escalate(alert_ids: list,
         add_obj_history_entry(alert, f'Alert escalated into new case #{case.case_id}')
 
     managed_assets_observe_case(case.case_id)
+    alert_clusters_close_resolved([alert.alert_id for alert in alerts_list])
 
     return case

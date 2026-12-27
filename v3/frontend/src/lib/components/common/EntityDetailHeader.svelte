@@ -6,7 +6,8 @@
   whatever tab is open, and so the Edit / Delete / module-hook actions have
   one home instead of being repeated at the top of every Details tab — which
   is where all four of them used to sit, each with its own copy of the
-  clipboard and hook plumbing.
+  clipboard and hook plumbing. The hooks sit in a "Run" menu next to Edit,
+  the same one the list's selection bar shows.
 -->
 <script lang="ts">
 	import { logger } from '$lib/observability/logger';
@@ -21,22 +22,22 @@
 		FileSymlinkIcon,
 		ForwardIcon,
 		SaveIcon,
+		Trash2Icon,
 		XIcon,
 		type ServerIcon
 	} from 'lucide-svelte';
 	import { cn } from '$lib/utils';
-	import { callHook, hookOptionKey } from '$lib/utils/hooks';
 	import { toast } from '$lib/stores/toast.store';
-	import { HooksService, type HookObjectType, type HookOption } from '$lib/services/hooks.service';
+	import type { HookObjectType } from '$lib/services/hooks.service';
 	import { Button } from '$lib/components/ui/button';
 	import {
 		DropdownMenu,
 		DropdownMenuContent,
 		DropdownMenuItem,
-		DropdownMenuTrigger,
-		Separator
+		DropdownMenuTrigger
 	} from '$lib/components/ui/dropdown-menu';
-	import DeleteButton from '$lib/components/common/DeleteButton.svelte';
+	import ConfirmationDialog from '$lib/components/ui/dialog/ConfirmationDialog.svelte';
+	import BulkHooksMenu from './BulkHooksMenu.svelte';
 
 	type IconComponent = typeof ServerIcon;
 
@@ -60,8 +61,13 @@
 		onStartEditing?: () => void;
 		onCancelEditing?: () => void;
 		onSaveChanges?: () => void;
-		onDelete?: () => void;
-		deleteUrl: string;
+		/**
+		 * Runs after the user confirms. The host owns the DELETE call (through
+		 * its case store) — this strip only asks. It used to fire the request
+		 * itself and then call this, so every delete hit the API twice and the
+		 * second 404 made the store roll the entity back into the pane.
+		 */
+		onDelete?: () => void | Promise<void>;
 		deletePrompt: string;
 
 		/** Absolute URL copied by both Share and Markdown Link. */
@@ -90,7 +96,6 @@
 		onCancelEditing = () => {},
 		onSaveChanges = () => {},
 		onDelete = () => {},
-		deleteUrl,
 		deletePrompt,
 		shareUrl,
 		markdownIcon = 'fa-bell',
@@ -100,8 +105,17 @@
 	}: Props = $props();
 
 	let isMenuOpen = $state<boolean>(false);
-	let hookOptions = $state<HookOption[]>([]);
+	let isConfirmingDelete = $state<boolean>(false);
+	let isDeleting = $state<boolean>(false);
 
+	const confirmDelete = async () => {
+		isDeleting = true;
+		try {
+			await onDelete();
+		} finally {
+			isDeleting = false;
+		}
+	};
 	const copyToClipboard = (value: string) => {
 		navigator.clipboard
 			.writeText(value)
@@ -114,28 +128,6 @@
 				toast({ title: irisT("Could not copy link", $irisLocale), variant: 'destructive' });
 			});
 	};
-
-	const callModule = async (hookOption: HookOption) => {
-		const result = await callHook(caseId, hookType, [objectId], hookOption);
-
-		toast({
-			variant: result?.status === 'error' ? 'destructive' : 'success',
-			title: result?.message
-		});
-	};
-
-	const loadHooks = async () => {
-		// v2 returns the bare array — `response.data` IS the list. Reading
-		// a second `.data` off it (as this used to) always yielded
-		// undefined, which is why no module ever contributed a button here.
-		const response = await HooksService.list(hookType);
-		hookOptions = Array.isArray(response.data) ? response.data : [];
-	};
-
-	$effect(() => {
-		void hookType;
-		loadHooks();
-	});
 </script>
 
 <!--
@@ -194,17 +186,27 @@
 						{irisT("Save Changes", $irisLocale)}{/if}
 				</Button>
 			{:else}
+				<BulkHooksMenu {hookType} {caseId} targets={[objectId]} size="sm" align="end" />
+
 				<Button variant="outline" size="sm" onclick={onStartEditing}>
 					<EditIcon class="h-4 w-4" />
 					{editLabel}
 				</Button>
 
-				<DeleteButton
-					url={deleteUrl}
-					onrefresh={onDelete}
-					buttonText="Delete"
-					deletion_prompt_message={deletePrompt}
-				/>
+				<Button
+					variant="destructive"
+					size="sm"
+					onclick={() => (isConfirmingDelete = true)}
+					disabled={isDeleting}
+				>
+					{#if isDeleting}
+						<span class="animate-spin">⟳</span>
+						Deleting...
+					{:else}
+						<Trash2Icon class="h-4 w-4" />
+						Delete
+					{/if}
+				</Button>
 			{/if}
 		{/if}
 
@@ -233,17 +235,17 @@
 				>
 					<FileSymlinkIcon /> {irisT("Markdown Link", $irisLocale)}
 				</DropdownMenuItem>
-
-				{#if canEdit && hookOptions.length}
-					<Separator />
-
-					{#each hookOptions as hookOption (hookOptionKey(hookOption))}
-						<DropdownMenuItem onclick={() => callModule(hookOption)}>
-							{hookOption.manual_hook_ui_name}
-						</DropdownMenuItem>
-					{/each}
-				{/if}
 			</DropdownMenuContent>
 		</DropdownMenu>
 	</div>
 </div>
+
+{#if isConfirmingDelete}
+	<ConfirmationDialog
+		bind:open={isConfirmingDelete}
+		title={irisT("Confirm Deletion", $irisLocale)}
+		message={deletePrompt}
+		onConfirm={confirmDelete}
+		onCancel={() => (isConfirmingDelete = false)}
+	/>
+{/if}

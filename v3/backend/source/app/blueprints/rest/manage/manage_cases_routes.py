@@ -35,13 +35,13 @@ from app.datamgmt.case.case_db import get_case
 from app.datamgmt.iris_engine.modules_db import get_pipelines_args_from_name
 from app.datamgmt.iris_engine.modules_db import iris_module_exists
 from app.datamgmt.manage.manage_cases_db import get_filtered_cases
-from app.datamgmt.manage.manage_cases_db import close_case, map_alert_resolution_to_case_status
 from app.datamgmt.manage.manage_cases_db import get_case_details_rt
 from app.datamgmt.manage.manage_cases_db import list_cases_dict
 from app.datamgmt.manage.manage_cases_db import reopen_case
 from app.iris_engine.module_handler.module_handler import call_modules_hook
 from app.iris_engine.module_handler.module_handler import configure_module_on_init
 from app.iris_engine.module_handler.module_handler import instantiate_module_from_name
+from app.iris_engine.notifications.hook_listeners import notifications_case_updated
 from app.iris_engine.tasker.tasks import task_case_update
 from app.iris_engine.utils.common import build_upload_path
 from app.iris_engine.utils.tracker import track_activity
@@ -58,11 +58,13 @@ from app.blueprints.access_controls import ac_api_return_access_denied
 from app.blueprints.responses import response_error
 from app.blueprints.responses import response_success
 from app.blueprints.rest.parsing import parse_pagination_parameters
+from app.business.cases import cases_close
 from app.business.cases import cases_delete
 from app.business.cases import cases_update
 from app.business.cases import cases_create
 from app.business.cases import cases_get_by_identifier
 from app.models.errors import BusinessProcessingError
+from app.models.errors import ObjectNotFoundError
 from app.iris_engine.module_handler.module_handler import call_deprecated_on_preload_modules_hook
 
 manage_cases_rest_blueprint = Blueprint('manage_case_rest', __name__)
@@ -172,6 +174,7 @@ def api_reopen_case(identifier):
     case = get_case(identifier)
     if not case:
         return response_error("Tried to reopen an non-existing case")
+    previous_state_id = case.state_id
 
     res = reopen_case(identifier)
     if not res:
@@ -189,6 +192,7 @@ def api_reopen_case(identifier):
                 db.session.add(alert)
 
     case = call_modules_hook('on_postload_case_update', case, caseid=identifier)
+    notifications_case_updated(case, previous_state_id, case.owner_id, case.reviewer_id)
 
     add_obj_history_entry(case, 'case reopen')
     track_activity(f"reopen case ID {identifier}", caseid=identifier)
@@ -206,40 +210,14 @@ def api_case_close(identifier):
     if not identifier:
         return response_error('No case ID provided')
 
-    case = get_case(identifier)
-    if not case:
+    try:
+        case = cases_close(identifier)
+    except ObjectNotFoundError:
         return response_error('Tried to close an non-existing case')
 
-    res = close_case(identifier)
-    if not res:
-        return response_error('Tried to close an non-existing case')
-
-    # Close the related alerts
-    if case.alerts:
-        close_status = get_alert_status_by_name('Closed')
-        case_status_id_mapped = map_alert_resolution_to_case_status(case.status_id)
-
-        for alert in case.alerts:
-            if alert.alert_status_id != close_status.status_id:
-                alert.alert_status_id = close_status.status_id
-                alert = call_modules_hook('on_postload_alert_update', alert, caseid=identifier)
-
-            if alert.alert_resolution_status_id != case_status_id_mapped:
-                alert.alert_resolution_status_id = case_status_id_mapped
-                alert = call_modules_hook('on_postload_alert_resolution_update', alert, caseid=identifier)
-
-                track_activity(f'closing alert ID {alert.alert_id} due to case #{identifier} being closed',
-                               caseid=identifier, ctx_less=False)
-
-                db.session.add(alert)
-
-    case = call_modules_hook('on_postload_case_update', case, caseid=identifier)
-
-    add_obj_history_entry(case, 'case closed')
-    track_activity(f'closed case ID {identifier}', caseid=identifier, ctx_less=False)
     case_schema = CaseSchema()
 
-    return response_success('Case closed successfully', data=case_schema.dump(res))
+    return response_success('Case closed successfully', data=case_schema.dump(case))
 
 
 @manage_cases_rest_blueprint.route('/manage/cases/add', methods=['POST'])
@@ -251,6 +229,8 @@ def api_add_case():
     try:
         request_data = call_deprecated_on_preload_modules_hook('case_create', request.get_json())
         case = case_schema.load(request_data)
+        if not ac_current_user_has_customer_access(case.client_id):
+            return ac_api_return_access_denied()
         case_template_id = request_data.pop('case_template_id', None)
         result = cases_create(iris_current_user, case, case_template_id)
         return response_success('Case created', data=case_schema.dump(result))
@@ -292,11 +272,18 @@ def update_case_info(identifier):
             'case_customer')
         request_data['reviewer_id'] = None if request_data.get('reviewer_id') == '' else request_data.get('reviewer_id')
 
+        # The load mutates `case`: snapshot what cases_update compares.
+        previous_case_state = case.state_id
+        previous_reviewer_id = case.reviewer_id
+        previous_owner_id = case.owner_id
         updated_case = case_schema.load(request_data, instance=case, partial=True)
 
         protagonists = request_data.get('protagonists')
         tags = request_data.get('case_tags')
-        case = cases_update(case, updated_case, protagonists, tags)
+        case = cases_update(case, updated_case, protagonists, tags,
+                            previous_case_state=previous_case_state,
+                            previous_reviewer_id=previous_reviewer_id,
+                            previous_owner_id=previous_owner_id)
         return response_success('Updated', data=case_schema.dump(case))
     except ValidationError as e:
         return response_error('Data error', e.messages)

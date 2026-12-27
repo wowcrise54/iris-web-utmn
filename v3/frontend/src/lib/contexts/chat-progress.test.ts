@@ -49,7 +49,7 @@ it('opens case chat and sends a Sandbox analysis prompt directly', async () => {
 	expect(await chat.analyzeSandbox(17, 5, 'Analyze Sandbox events.')).toBe(true);
 	expect(chat.state.open).toBe(true);
 	expect(mock.createCaseConversation).toHaveBeenCalledWith(17, { title: 'PT Sandbox #5' });
-	expect(mock.send).toHaveBeenCalledExactlyOnceWith(42, 'Analyze Sandbox events.');
+	expect(mock.send).toHaveBeenCalledExactlyOnceWith(42, 'Analyze Sandbox events.', []);
 });
 
 describe('one-click alert analysis', () => {
@@ -66,7 +66,7 @@ describe('one-click alert analysis', () => {
 		expect(chat.state.currentConversation?.id).toBe(41);
 		expect(mock.send).toHaveBeenCalledExactlyOnceWith(
 			41,
-			'[context: focused on alert #42]\n\nAnalyze alert #42.'
+			'[context: focused on alert #42]\n\nAnalyze alert #42.', []
 		);
 		expect(chat.state.focusHint).toBeNull();
 		expect(chat.state.streamingConversationId).toBe(41);

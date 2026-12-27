@@ -19,10 +19,9 @@
 from sqlalchemy import and_
 from sqlalchemy import select
 
-from app.business.investigation_graph import resolve_event_roles
 from app.datamgmt.db_operations import db_create
 from app.datamgmt.db_operations import db_delete
-from app.datamgmt.lucene.event_query_compiler import compile_event_query
+from app.datamgmt.lucene.legacy_event_query_compiler import compile_event_query
 from app.db import db
 from app.datamgmt.states import update_timeline_state
 from app.models.assets import AssetsType
@@ -42,6 +41,9 @@ from app.models.authorization import User
 from app.models.cases import Cases
 from app.models.customers import Client
 from sqlalchemy import or_
+
+
+_DEFAULT_ROLE = 'involved'
 
 
 def get_case_events_assets_graph(caseid):
@@ -258,9 +260,43 @@ def get_event_iocs_ids(event_id, caseid):
     return [x[0] for x in iocs_list]
 
 
-def update_event_assets(event_id, caseid, assets_list, iocs_list, sync_iocs_assets, roles=None):
+def get_event_assets_roles(event_id, caseid):
+    """`{asset_id: role}` of the assets linked to the event."""
+    rows = CaseEventsAssets.query.with_entities(
+        CaseEventsAssets.asset_id,
+        CaseEventsAssets.role
+    ).filter(
+        CaseEventsAssets.event_id == event_id,
+        CaseEventsAssets.case_id == caseid
+    ).all()
+    return {row.asset_id: row.role or _DEFAULT_ROLE for row in rows}
 
-    previous = get_event_roles(CaseEventsAssets, CaseEventsAssets.asset_id, event_id, caseid) if roles is None else {}
+
+def get_event_iocs_roles(event_id, caseid):
+    """`{ioc_id: role}` of the IOCs linked to the event."""
+    rows = CaseEventsIoc.query.with_entities(
+        CaseEventsIoc.ioc_id,
+        CaseEventsIoc.role
+    ).filter(
+        CaseEventsIoc.event_id == event_id,
+        CaseEventsIoc.case_id == caseid
+    ).all()
+    return {row.ioc_id: row.role or _DEFAULT_ROLE for row in rows}
+
+
+def _resolve_role(object_id, roles, previous_roles):
+    """Role of a re-linked object: the given one when `roles` is a dict
+    (unlisted ids are `involved`), else the role it had before."""
+    if roles is None:
+        return previous_roles.get(object_id, _DEFAULT_ROLE)
+    return roles.get(object_id, _DEFAULT_ROLE)
+
+
+def update_event_assets(event_id, caseid, assets_list, iocs_list, sync_iocs_assets, roles=None):
+    """Replace the assets linked to the event. `roles` is `{asset_id:
+    role}` (validated by the caller); None keeps the role each asset
+    already had (`involved` for new links)."""
+    previous_roles = get_event_assets_roles(event_id, caseid) if roles is None else {}
 
     CaseEventsAssets.query.filter(
         CaseEventsAssets.event_id == event_id,
@@ -274,16 +310,26 @@ def update_event_assets(event_id, caseid, assets_list, iocs_list, sync_iocs_asse
         CaseAssets.case_id == caseid
     ).all()
 
-    resolved = resolve_event_roles((asset.asset_id for asset in valid_assets), roles, previous)
+    # Only the case's IOCs are linked to its assets
+    valid_iocs = []
+    if sync_iocs_assets and iocs_list:
+        valid_iocs = Ioc.query.with_entities(
+            Ioc.ioc_id
+        ).filter(
+            Ioc.ioc_id.in_(iocs_list),
+            Ioc.case_id == caseid
+        ).all()
 
-    valid_ioc_ids = []
-    if sync_iocs_assets:
-        valid_ioc_ids = [
-            row.ioc_id for row in Ioc.query.with_entities(Ioc.ioc_id).filter(
-                Ioc.ioc_id.in_(iocs_list),
-                Ioc.case_id == caseid,
-            ).all()
-        ]
+    # The links already there, in one query rather than one per asset and IOC
+    linked = set()
+    if valid_assets and valid_iocs:
+        linked = {(link.asset_id, link.ioc_id) for link in IocAssetLink.query.with_entities(
+            IocAssetLink.asset_id,
+            IocAssetLink.ioc_id
+        ).filter(
+            IocAssetLink.asset_id.in_([asset.asset_id for asset in valid_assets]),
+            IocAssetLink.ioc_id.in_([ioc.ioc_id for ioc in valid_iocs])
+        ).all()}
 
     for asset in valid_assets:
         try:
@@ -292,18 +338,19 @@ def update_event_assets(event_id, caseid, assets_list, iocs_list, sync_iocs_asse
             cea.asset_id = int(asset.asset_id)
             cea.event_id = event_id
             cea.case_id = caseid
-            cea.role = resolved[cea.asset_id]
+            cea.role = _resolve_role(cea.asset_id, roles, previous_roles)
 
             db.session.add(cea)
 
-            for ioc_id in valid_ioc_ids:
-                link = IocAssetLink.query.filter(
-                    IocAssetLink.asset_id == asset.asset_id,
-                    IocAssetLink.ioc_id == ioc_id,
-                ).first()
+            for ioc in valid_iocs:
+                pair = (int(asset.asset_id), int(ioc.ioc_id))
+                if pair not in linked:
+                    linked.add(pair)
 
-                if link is None:
-                    db.session.add(IocAssetLink(asset_id=asset.asset_id, ioc_id=ioc_id))
+                    ial = IocAssetLink()
+                    ial.asset_id, ial.ioc_id = pair
+
+                    db.session.add(ial)
 
         except Exception as e:
             return False, str(e)
@@ -313,20 +360,21 @@ def update_event_assets(event_id, caseid, assets_list, iocs_list, sync_iocs_asse
 
 
 def update_event_iocs(event_id, caseid, iocs_list, roles=None):
-
-    previous = get_event_roles(CaseEventsIoc, CaseEventsIoc.ioc_id, event_id, caseid) if roles is None else {}
+    """Replace the IOCs linked to the event, see `update_event_assets`
+    for `roles`."""
+    previous_roles = get_event_iocs_roles(event_id, caseid) if roles is None else {}
 
     CaseEventsIoc.query.filter(
         CaseEventsIoc.event_id == event_id,
         CaseEventsIoc.case_id == caseid
     ).delete()
 
-    valid_iocs = Ioc.query.filter(
+    valid_iocs = Ioc.query.with_entities(
+        Ioc.ioc_id
+    ).filter(
         Ioc.ioc_id.in_(iocs_list),
         Ioc.case_id == caseid
     ).all()
-
-    resolved = resolve_event_roles((ioc.ioc_id for ioc in valid_iocs), roles, previous)
 
     for ioc in valid_iocs:
         try:
@@ -335,7 +383,7 @@ def update_event_iocs(event_id, caseid, iocs_list, roles=None):
             cea.ioc_id = int(ioc.ioc_id)
             cea.event_id = event_id
             cea.case_id = caseid
-            cea.role = resolved[cea.ioc_id]
+            cea.role = _resolve_role(cea.ioc_id, roles, previous_roles)
 
             db.session.add(cea)
 
@@ -583,7 +631,8 @@ def get_filtered_case_events(case_identifier, filters):
         AssetsType.asset_name.label('type'),
         CaseAssets.asset_ip,
         CaseAssets.asset_description,
-        CaseAssets.asset_compromise_status_id
+        CaseAssets.asset_compromise_status_id,
+        CaseEventsAssets.role
     ).filter(
         assets_cache_condition
     ).join(CaseEventsAssets.asset)
@@ -600,7 +649,8 @@ def get_filtered_case_events(case_identifier, filters):
         CaseEventsIoc.event_id,
         CaseEventsIoc.ioc_id,
         Ioc.ioc_value,
-        Ioc.ioc_description
+        Ioc.ioc_description,
+        CaseEventsIoc.role
     ).filter(
         iocs_cache_condition
     ).join(

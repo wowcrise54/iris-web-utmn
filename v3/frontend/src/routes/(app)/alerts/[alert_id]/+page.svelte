@@ -22,6 +22,7 @@
 	import ConfirmationDialog from '$lib/components/ui/dialog/ConfirmationDialog.svelte';
 	import { toast } from '$lib/components/ui/toast';
 	import { AlertCard } from '../components/AlertCard';
+	import { AiSuggestionsPanel } from '$lib/components/ai-suggestions';
 	import AlertsReasignDialog from '../components/alerts-reasign-dialog.svelte';
 	import AlertsCloseDialog from '../components/alerts-close-dialog.svelte';
 	import AlertHistoryDialog from '../components/alert-history-dialog.svelte';
@@ -30,9 +31,9 @@
 		type MergeAlertPayload
 	} from '../components/alerts-merge-dialog.svelte';
 	import { loadAlertStatuses } from '../helpers/alert-status';
-	import { mergeAlerts } from '../helpers/alerts-merge';
+	import { mergeAlerts, mergeFailureDescription } from '../helpers/alerts-merge';
 	import { closeAlerts } from '../helpers/alerts-close';
-	import { assignAlertsToOwner, reassignAlertOwner } from '../helpers/alerts-assign';
+	import { assignAlertsToOwner, reassignAlertOwner, unassignAlert } from '../helpers/alerts-assign';
 	import { unlinkAlertCase } from '../helpers/alert-unlink';
 
 	const alerts = getContext<AlertsContext>(ALERTS_CTX);
@@ -106,6 +107,13 @@
 		}
 	};
 
+	const unassign = async (alert: Alert) => {
+		const updated = await unassignAlert({ updateAlert }, alert.alert_id);
+		if (!updated) {
+			refreshAlert();
+		}
+	};
+
 	const assign = async (alert: Alert) => {
 		if (!$current_user) return;
 
@@ -121,7 +129,7 @@
 		await refreshConditionally(await updateAlert(alert_id, { alert_status_id }));
 
 	const confirmMergeAlert = async (mergeAlertPayload: MergeAlertPayload) => {
-		const { merged, failed } = await mergeAlerts(
+		const { merged, failed, reasons } = await mergeAlerts(
 			{ alerts, cases },
 			[alert.alert_id],
 			mergeAlertPayload
@@ -133,8 +141,8 @@
 
 		if (failed.length > 0) {
 			toast({
-				title: irisT("Failed to merge alert", $irisLocale),
-				description: irisT("The alert was left unchanged.", $irisLocale),
+				title: 'Failed to merge alert',
+				description: mergeFailureDescription(reasons, 'The alert was left unchanged.'),
 				variant: 'destructive'
 			});
 		}
@@ -197,6 +205,7 @@
 				{alertStatuses}
 				onAssign={() => assign(alert)}
 				onAssignToCurrentUser={() => assignToCurrentUser(alert)}
+				onUnassign={() => unassign(alert)}
 				onSetStatus={(s) => setStatus(s)}
 				onShowInvestigationFlow={() =>
 					investigationFlowPanel.open({
@@ -222,7 +231,9 @@
 				onUnlinkCase={(case_id) => unlinkCase(case_id)}
 				onDelete={() => (showConfirmDelete = true)}
 				alwaysExpanded
+				showSuggestionsChip
 			/>
+			<AiSuggestionsPanel entityType="alert" entityId={alert.alert_id} hideWhenNoneOpen />
 		{/if}
 	{/await}
 </div>

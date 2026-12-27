@@ -9,7 +9,7 @@
  * service in the app (`ApiService.get/post/delete`).
  */
 import { io, type Socket } from 'socket.io-client';
-import { socketOrigin } from '$lib/config/api.config';
+import { apiOrigin, socketOrigin } from '$lib/config/api.config';
 import { auth } from '$lib/stores/auth.store';
 import { ApiService } from './api.service';
 import type { ApiOptions, RequestResponse } from './api.service';
@@ -38,6 +38,24 @@ export interface ChatContentBlock {
 	content?: unknown;
 	[k: string]: unknown;
 }
+
+/**
+ * A file sent to Yuki, as the user message keeps it (`type:
+ * 'attachment'` block) and as the upload returns it. The kind comes
+ * from the bytes, server side.
+ */
+export interface ChatAttachment {
+	type: 'attachment';
+	attachment_id: number;
+	filename: string;
+	kind: 'image' | 'pdf' | 'text';
+	media_type: string;
+	size: number;
+}
+
+/** Mirrors the backend limits in `iris_engine/llm/attachments.py`. */
+export const CHAT_ATTACHMENT_MAX_BYTES = 5 * 1024 * 1024;
+export const CHAT_ATTACHMENTS_MAX_PER_MESSAGE = 5;
 
 export interface ChatMessage {
 	id: number;
@@ -83,6 +101,12 @@ export interface ChatConversation {
 	updated_at: string;
 	archived_at: string | null;
 	policy?: ChatConversationPolicy | null;
+	/** User turns sent while Yuki was running, waiting for its next step. */
+	queued_user_texts?: string[];
+	/** The analyst's opt-in to run writes without the Approve/Deny card. */
+	auto_approve_write_tools?: boolean;
+	/** Whether the admin (or the enforced policy) lets the analyst opt in. */
+	auto_approve_write_tools_allowed?: boolean;
 }
 
 export interface PendingToolCall {
@@ -99,6 +123,9 @@ export interface PendingToolCall {
 /**
  * Aggregate token/context stats for a conversation, emitted by the
  * backend on every `assistant_end` and included on the conversation GET.
+ *
+ * `prompt_tokens_total` counts whole prompts, the part the provider read
+ * from its prompt cache (`cache_read_tokens_total`) included.
  *
  * `avg_context_size` is the mean of `prompt_tokens` across all egress
  * rows for the conversation — i.e. the average size of the payload
@@ -217,6 +244,76 @@ export class ChatService {
 		return ApiService.delete(`/case-chat/conversations/${conversationId}`, options);
 	}
 
+	/**
+	 * Upload a file for the next turn. Multipart, so it bypasses
+	 * ApiService (which forces JSON) and carries the bearer itself.
+	 */
+	static async uploadAttachment(
+		conversationId: number,
+		file: File
+	): Promise<RequestResponse<ChatAttachment>> {
+		const form = new FormData();
+		form.append('file', file, file.name || 'pasted-file');
+		const token = auth.getAccessToken();
+		const headers: Record<string, string> = {};
+		if (token) headers.Authorization = `Bearer ${token}`;
+		try {
+			const response = await fetch(
+				`${apiOrigin()}/api/v2/case-chat/conversations/${conversationId}/attachments`,
+				{ method: 'POST', body: form, headers }
+			);
+			let body: { data?: ChatAttachment; message?: string } | null = null;
+			try {
+				body = await response.json();
+			} catch {
+				body = null;
+			}
+			if (!response.ok) {
+				return {
+					status: response.status,
+					data: null,
+					ok: false,
+					error: {
+						message: body?.message ?? `Upload failed (${response.status})`,
+						type: 'api-error',
+						status: response.status
+					}
+				};
+			}
+			return {
+				status: response.status,
+				data: body?.data ?? (body as unknown as ChatAttachment),
+				ok: true
+			};
+		} catch (err) {
+			return {
+				status: 0,
+				data: null,
+				ok: false,
+				error: {
+					message: err instanceof Error ? err.message : 'Network error',
+					type: 'network',
+					status: 0
+				}
+			};
+		}
+	}
+
+	/** The bytes of a sent file, fetched with the bearer (a bare URL would 401). */
+	static async fetchAttachment(attachmentId: number): Promise<Blob | null> {
+		const token = auth.getAccessToken();
+		const headers: Record<string, string> = {};
+		if (token) headers.Authorization = `Bearer ${token}`;
+		try {
+			const response = await fetch(`${apiOrigin()}/api/v2/case-chat/attachments/${attachmentId}`, {
+				headers
+			});
+			return response.ok ? await response.blob() : null;
+		} catch {
+			return null;
+		}
+	}
+
 	static async renameConversation(
 		conversationId: number,
 		title: string,
@@ -225,6 +322,18 @@ export class ChatService {
 		return ApiService.patch<ChatConversation>(
 			`/case-chat/conversations/${conversationId}`,
 			{ title },
+			options
+		);
+	}
+
+	static async setAutoApproveWriteTools(
+		conversationId: number,
+		enabled: boolean,
+		options: ApiOptions = {}
+	): Promise<RequestResponse<ChatConversation>> {
+		return ApiService.patch<ChatConversation>(
+			`/case-chat/conversations/${conversationId}`,
+			{ auto_approve_write_tools: enabled },
 			options
 		);
 	}
@@ -280,7 +389,8 @@ export type ChatSocketHandlers = {
 		stop_reason?: string;
 		usage?: ChatUsage;
 	}) => void;
-	onUserMessagePersisted?: (payload: { conversation_id: number }) => void;
+	onUserMessagePersisted?: (payload: { conversation_id: number; message_id?: number }) => void;
+	onUserMessageQueued?: (payload: { conversation_id: number; queued_user_texts: string[] }) => void;
 	onError?: (payload: { conversation_id?: number; message: string }) => void;
 	onConnectFailure?: () => void;
 };
@@ -313,6 +423,7 @@ export class ChatSocketClient {
 		this.socket.on('assistant_tool_result', (p) => this.handlers.onAssistantToolResult?.(p));
 		this.socket.on('assistant_end', (p) => this.handlers.onAssistantEnd?.(p));
 		this.socket.on('user_message_persisted', (p) => this.handlers.onUserMessagePersisted?.(p));
+		this.socket.on('user_message_queued', (p) => this.handlers.onUserMessageQueued?.(p));
 		this.socket.on('error', (p) => this.handlers.onError?.(p ?? {}));
 		this.socket.on('connect_error', () => this.handlers.onConnectFailure?.());
 	}
@@ -334,10 +445,18 @@ export class ChatSocketClient {
 		});
 	}
 
-	send(conversationId: number, userText: string): void {
+	send(conversationId: number, userText: string, attachmentIds: number[] = []): void {
 		this.socket?.emit('send', {
 			conversation_id: conversationId,
-			user_text: userText
+			user_text: userText,
+			...(attachmentIds.length ? { attachment_ids: attachmentIds } : {})
+		});
+	}
+
+	/** Stop the running turn where it is. */
+	stop(conversationId: number): void {
+		this.socket?.emit('stop', {
+			conversation_id: conversationId
 		});
 	}
 

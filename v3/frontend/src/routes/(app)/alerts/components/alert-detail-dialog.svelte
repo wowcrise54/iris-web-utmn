@@ -44,9 +44,9 @@
 	import AlertsCloseDialog from './alerts-close-dialog.svelte';
 	import AlertsMergeDialog, { type MergeAlertPayload } from './alerts-merge-dialog.svelte';
 	import AlertsReasignDialog from './alerts-reasign-dialog.svelte';
-	import { assignAlertsToOwner, reassignAlertOwner } from '../helpers/alerts-assign';
+	import { assignAlertsToOwner, reassignAlertOwner, unassignAlert } from '../helpers/alerts-assign';
 	import { closeAlerts } from '../helpers/alerts-close';
-	import { mergeAlerts } from '../helpers/alerts-merge';
+	import { mergeAlerts, mergeFailureDescription } from '../helpers/alerts-merge';
 	import { unlinkAlertCase } from '../helpers/alert-unlink';
 
 	type Props = {
@@ -148,6 +148,10 @@
 		await assignAlertsToOwner({ updateAlert }, [target.alert_id], ownerId);
 	};
 
+	const unassign = async (target: Alert) => {
+		await unassignAlert({ updateAlert }, target.alert_id);
+	};
+
 	const assign = async (target: Alert) => {
 		if (!$current_user) return;
 
@@ -193,14 +197,14 @@
 	const confirmMerge = async (payload: MergeAlertPayload) => {
 		if (!alert) return;
 
-		const { failed } = await mergeAlerts({ alerts, cases }, [alert.alert_id], payload);
+		const { failed, reasons } = await mergeAlerts({ alerts, cases }, [alert.alert_id], payload);
 
 		showMerge = false;
 
 		if (failed.length > 0) {
 			toast({
-				title: irisT("Failed to merge alert", $irisLocale),
-				description: irisT("The alert was left unchanged.", $irisLocale),
+				title: 'Failed to merge alert',
+				description: mergeFailureDescription(reasons, 'The alert was left unchanged.'),
 				variant: 'destructive'
 			});
 			return;
@@ -296,6 +300,7 @@
 					alwaysExpanded
 					onAssign={() => assign(current)}
 					onAssignToCurrentUser={() => assignToCurrentUser(current)}
+					onUnassign={() => unassign(current)}
 					onSetStatus={(status_id) => setStatus(status_id)}
 					onShowEdit={() => (showEdit = true)}
 					onShowHistory={() => (showHistory = true)}

@@ -12,6 +12,10 @@
   string (no link), `#Asset name` becomes the same attachment markdown
   the paperclip picker emits, which `ChatMessageBody` already renders
   as an inline card.
+
+  `:` followed by two or more word characters completes emoji by
+  shortcode / keyword and inserts the unicode glyph; typing a complete
+  `:shortcode:` converts it in place.
 -->
 <script lang="ts">
 	import { translate as irisT, useLocale } from "$lib/i18n/context";
@@ -27,6 +31,8 @@
 	import { WarRoomTeamsService, type WarRoomTeam } from '$lib/services/war-room-teams.service';
 	import { WarRoomDatastoreService } from '$lib/services/war-room-datastore.service';
 	import type { WarRoomCaseAttachment } from '$lib/services/war-rooms.service';
+	import type { Emoji, NativeEmoji } from 'emoji-picker-element/shared';
+	import { caseTargetItems, isScopeSlashCommand } from './slash-targets';
 
 	type Props = {
 		textarea: HTMLTextAreaElement | null;
@@ -37,7 +43,7 @@
 	};
 	let { textarea, body, attachedCases, warRoomId, onChangeBody }: Props = $props();
 
-	type Trigger = 'user' | 'resource' | 'slash';
+	type Trigger = 'user' | 'resource' | 'slash' | 'emoji';
 
 	// Static catalogue of slash commands that get autocompleted in the
 	// composer. The labels are short on purpose — the MentionList row
@@ -49,11 +55,15 @@
 		desc: string;
 	}[] = [
 		{ cmd: '/note', usage: '/note <text>', desc: 'Pin a quick note in the stream' },
-		{ cmd: '/pin', usage: '/pin <text>', desc: 'Highlight a message' },
+		{
+			cmd: '/pin',
+			usage: '/pin [text]',
+			desc: 'Pin the last message, or post a highlighted one'
+		},
 		{
 			cmd: '/decision',
-			usage: '/decision <what we decided>',
-			desc: 'Log a command decision (lifted into SitReps)'
+			usage: '/decision [@approver ...] <title>',
+			desc: 'Propose decision D-n and notify its approvers (room leads by default)'
 		},
 		{
 			cmd: '/attach',
@@ -65,13 +75,13 @@
 			usage: '/detach <case_id>',
 			desc: 'Detach a case from the war room'
 		},
-		{ cmd: '/task', usage: '/task [@user] <title>', desc: 'Create a war-room task' },
+		{ cmd: '/task', usage: '/task [@user|@team] <title>', desc: 'Create a war-room task' },
 		{
 			cmd: '/assign',
-			usage: '/assign @user <title>',
-			desc: 'Create a task and assign it to a user'
+			usage: '/assign @user|@team <title>',
+			desc: 'Create a task and assign it to a user or a team'
 		},
-		{ cmd: '/sitrep', usage: '/sitrep <title>', desc: 'Start a SitRep draft' },
+		{ cmd: '/sitrep', usage: '/sitrep [title]', desc: 'Start a SitRep draft and open it' },
 		{
 			cmd: '/summary',
 			usage: '/summary [headline]',
@@ -96,6 +106,41 @@
 			cmd: '/topic',
 			usage: '/topic <name>',
 			desc: 'Create a top-level topic (Slack-channel style) and switch the view to it'
+		},
+		{
+			cmd: '/asset',
+			usage: '/asset <name> [type:"<type>"] [#case ...|all]',
+			desc: 'Add an asset to cases, or stage it in the war room when no case is given'
+		},
+		{
+			cmd: '/ioc',
+			usage: '/ioc <value> [type:<type>] [#case ...|all]',
+			desc: 'Add an IOC (type auto-detected) to cases, or stage it in the war room'
+		},
+		{
+			cmd: '/flag',
+			usage: '/flag <asset> <flag> [reason] [D-n] [#case ...]',
+			desc: 'Set a status flag on the asset in every attached case holding it'
+		},
+		{
+			cmd: '/unflag',
+			usage: '/unflag <asset> <flag> [reason] [#case ...]',
+			desc: 'Remove a status flag from the asset in every attached case holding it'
+		},
+		{
+			cmd: '/push',
+			usage: '/push <asset|ioc> <#case ...|all>',
+			desc: 'Push a staged or existing asset / IOC into cases (staging wins)'
+		},
+		{
+			cmd: '/share-note',
+			usage: '/share-note <note title|note:<id>> <#case ...|all> [mirror|copy]',
+			desc: 'Share a war-room note with cases'
+		},
+		{
+			cmd: '/vuln',
+			usage: '/vuln <identifier> [note]',
+			desc: 'Track a vulnerability on the war room, found on an asset or not yet'
 		},
 		{ cmd: '/help', usage: '/help', desc: 'List all available slash commands' }
 	];
@@ -158,7 +203,7 @@
 	};
 
 	type ResourceItem = MentionItem & {
-		resourceKind: 'event' | 'ioc' | 'asset' | 'task' | 'note' | 'datastore';
+		resourceKind: 'event' | 'ioc' | 'asset' | 'task' | 'note' | 'datastore' | 'case';
 		// `caseId` scopes case-attached resources; datastore files live on
 		// the war room, not a case, so this is 0 for them.
 		caseId: number;
@@ -312,6 +357,37 @@
 		return resourcePromise;
 	};
 
+	// --- Emoji. Same local dataset + IndexedDB cache as the reaction
+	// picker, loaded lazily the first time an `:emoji` query fires.
+	type EmojiDb = import('emoji-picker-element/database').default;
+	let emojiDbPromise: Promise<EmojiDb> | null = null;
+	const loadEmojiDb = (): Promise<EmojiDb> => {
+		if (!emojiDbPromise) {
+			emojiDbPromise = import('emoji-picker-element/database').then(
+				({ default: Database }) => new Database({ dataSource: '/emoji/data.json' })
+			);
+		}
+		return emojiDbPromise;
+	};
+
+	// A complete `:shortcode:` — swap it for the glyph without waiting
+	// for the operator to pick from the list.
+	const convertShortcode = async (start: number, end: number, shortcode: string) => {
+		const db = await loadEmojiDb();
+		const hit = await db.getEmojiByShortcode(shortcode).catch(() => null);
+		if (!hit || !('unicode' in hit) || !textarea) return;
+		// The operator may have kept typing while the lookup ran.
+		if (body.slice(start, end) !== `:${shortcode}:`) return;
+		const next = `${body.slice(0, start)}${hit.unicode}${body.slice(end)}`;
+		const caret = start + hit.unicode.length;
+		onChangeBody(next);
+		open = false;
+		queueMicrotask(() => {
+			if (!textarea) return;
+			textarea.setSelectionRange(caret, caret);
+		});
+	};
+
 	// Invalidate resource cache when the attached-case set changes — so a
 	// freshly-attached case shows up in #-search without a page reload.
 	$effect(() => {
@@ -343,6 +419,32 @@
 		// stopping at whitespace / newline. Bail if we hit one.
 		for (let i = caret - 1; i >= 0; i--) {
 			const ch = text[i];
+			if (ch === ':') {
+				// `:emoji` — word boundary only, so `12:30` and `https://`
+				// never trigger. A trailing `:` closes a full shortcode.
+				const prev = i > 0 ? text[i - 1] : '';
+				const atWordBoundary = i === 0 || /\s/.test(prev);
+				const query = text.slice(i + 1);
+				if (atWordBoundary && /^[\w+-]{2,}$/.test(query)) {
+					return { start: i, end: caret, trigger: 'emoji' as Trigger, query };
+				}
+				if (query === '' && i > 0) {
+					// Caret sits right after a closing `:` — find the
+					// opening one so `:thumbsup:` can be converted.
+					const opening = text.lastIndexOf(':', i - 1);
+					const shortcode = opening >= 0 ? text.slice(opening + 1, i) : '';
+					const openPrev = opening > 0 ? text[opening - 1] : '';
+					if (/^[\w+-]{2,}$/.test(shortcode) && (opening === 0 || /\s/.test(openPrev))) {
+						return {
+							start: opening,
+							end: caret,
+							trigger: 'emoji' as Trigger,
+							query: `${shortcode}:`
+						};
+					}
+				}
+				return null;
+			}
 			if (ch === '@' || ch === '#') {
 				const prev = i > 0 ? text[i - 1] : '';
 				const atWordBoundary = i === 0 || /\s/.test(prev);
@@ -375,7 +477,28 @@
 		_query = t.query;
 		triggerStart = t.start;
 
-		if (t.trigger === 'slash') {
+		if (t.trigger === 'emoji') {
+			if (t.query.endsWith(':')) {
+				open = false;
+				void convertShortcode(t.start, t.end, t.query.slice(0, -1));
+				return;
+			}
+			const db = await loadEmojiDb();
+			const found: Emoji[] = await db.getEmojiBySearchQuery(t.query).catch(() => []);
+			items = found
+				.filter((e): e is NativeEmoji => 'unicode' in e)
+				.slice(0, 8)
+				.map((e) => {
+					const shortcode = e.shortcodes?.[0] ?? e.annotation;
+					return {
+						id: shortcode,
+						label: `:${shortcode}:`,
+						sublabel: e.annotation,
+						kind: 'note' as const,
+						emoji: e.unicode
+					};
+				});
+		} else if (t.trigger === 'slash') {
 			const q = t.query.trim().toLowerCase();
 			const matching = q
 				? SLASH_COMMANDS_LIST.filter(
@@ -416,7 +539,20 @@
 			const all = await loadResources();
 			const q = t.query.trim();
 			const filtered = q ? all.filter((r) => fuzzy(r.label, q) || fuzzy(r.sublabel ?? '', q)) : all;
-			items = filtered.slice(0, 10);
+			// Scope commands take `#<case_id>` targets: offer the attached
+			// cases first, then the usual resources (asset / IOC markup is a
+			// valid subject for /flag, /unflag and /push).
+			const targets: ResourceItem[] = isScopeSlashCommand(body)
+				? caseTargetItems(attachedCases, q).map((c) => ({
+						id: c.insertion,
+						label: c.label,
+						sublabel: c.sublabel,
+						kind: 'note',
+						resourceKind: 'case',
+						caseId: c.caseId
+					}))
+				: [];
+			items = [...targets, ...filtered].slice(0, 10);
 		}
 
 		selectedIndex = 0;
@@ -440,7 +576,9 @@
 		const after = body.slice(caret);
 
 		let insertion = '';
-		if (trigger === 'slash') {
+		if (trigger === 'emoji') {
+			insertion = item.emoji ?? '';
+		} else if (trigger === 'slash') {
 			// Pull the command name out of `item.id` (which is the raw
 			// slash command, e.g. `/task`). The trailing space puts the
 			// caret right where the argument starts.
@@ -456,7 +594,9 @@
 			}
 		} else {
 			const r = item as ResourceItem;
-			if (r.resourceKind === 'datastore' && r.fileId != null) {
+			if (r.resourceKind === 'case') {
+				insertion = `#${r.caseId}`;
+			} else if (r.resourceKind === 'datastore' && r.fileId != null) {
 				// Datastore file: emit `[Image "…"]` when the mime type
 				// starts with `image/` (so ChatMessageBody renders it
 				// inline), otherwise `[File "…"]` (which renders as a

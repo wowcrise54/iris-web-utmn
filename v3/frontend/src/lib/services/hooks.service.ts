@@ -9,8 +9,10 @@ export type HookObjectType =
 	| 'event'
 	| 'task'
 	| 'evidence'
+	| 'datastore_file'
 	| 'global_task'
-	| 'alert';
+	| 'alert'
+	| 'war_room';
 
 export interface HookOption {
 	hook_name: string;
@@ -18,6 +20,10 @@ export interface HookOption {
 	module_name: string;
 	/** Set on entries of native webhooks subscribed to the manual trigger. */
 	webhook_id?: number;
+	/** Set on entries of manual AI workflows shown in this menu. */
+	workflow_id?: number;
+	/** With `workflow_id`: the manual trigger node the entry starts at. */
+	workflow_trigger_id?: string;
 }
 
 export interface InvokeHookBody {
@@ -28,10 +34,17 @@ export interface InvokeHookBody {
 	targets: number[];
 	/** Sends to this webhook instead of the modules. */
 	webhook_id?: number;
+	/** Starts this AI workflow, as the current user, instead of the modules. */
+	workflow_id?: number;
+	/** The workflow's trigger node to start at. */
+	workflow_trigger_id?: string;
 }
 
 /** Same payload minus `type` — the alert endpoint only knows alerts. */
 export type InvokeAlertHookBody = Omit<InvokeHookBody, 'type'>;
+
+/** Same payload minus `type` and `targets` — the target is the war room of the URL. */
+export type InvokeWarRoomHookBody = Omit<InvokeHookBody, 'type' | 'targets'>;
 
 export interface InvokeHookResult {
 	queued: number;
@@ -66,5 +79,21 @@ export class HooksService {
 		options: ApiOptions = {}
 	): Promise<RequestResponse<InvokeHookResult>> {
 		return ApiService.post<InvokeHookResult>('/alerts/dim-hooks/invoke', body, options);
+	}
+
+	/**
+	 * War rooms don't belong to a case either: the war room of the URL
+	 * is the one target.
+	 */
+	static async invokeForWarRoom(
+		warRoomId: number,
+		body: InvokeWarRoomHookBody,
+		options: ApiOptions = {}
+	): Promise<RequestResponse<InvokeHookResult>> {
+		return ApiService.post<InvokeHookResult>(
+			`/war-rooms/${warRoomId}/dim-hooks/invoke`,
+			body,
+			options
+		);
 	}
 }

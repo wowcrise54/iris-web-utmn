@@ -26,6 +26,12 @@ import {
 	promoteTokens,
 	readCookie
 } from '$lib/server/token-cookies';
+import {
+	declaresOversizeBody,
+	isInboundCappedPath,
+	payloadTooLargeResponse,
+	readBodyCapped
+} from '$lib/server/inbound-body-cap';
 
 // Server-side Sentry init reads its DSN from IRIS_UI_SENTRY_DSN in
 // the process env. Set it in the deployment env for the Node adapter
@@ -53,6 +59,14 @@ initSentry({
  * anyway (env_file values are baked in at create time).
  */
 const ALLOWED_ORIGINS = parseAllowedOrigins(privateEnv.IRIS_ALLOW_ORIGIN);
+
+/**
+ * The v1 API's version and liveness probes, which the backend still
+ * serves outside `/api/v2/` and the API reference documents as unchanged
+ * in v3. Without them here they fall through to the SvelteKit router and
+ * answer with an HTML page (#1146).
+ */
+const LEGACY_API_PATHS = new Set(['/api/ping', '/api/versions']);
 
 /**
  * Resolve the browser-visible origin (protocol + host + port) for this
@@ -362,16 +376,32 @@ const irisHandle: Handle = async ({ event, resolve }) => {
 	if (
 		event.url.pathname.startsWith('/api/v2/') ||
 		event.url.pathname.startsWith('/auth/') ||
-		event.url.pathname.startsWith('/static/')
+		event.url.pathname.startsWith('/static/') ||
+		LEGACY_API_PATHS.has(event.url.pathname)
 	) {
 		const base =
-			event.url.pathname.startsWith('/api/v2/') || event.url.pathname.startsWith('/static/')
+			event.url.pathname.startsWith('/api/v2/') ||
+			event.url.pathname.startsWith('/static/') ||
+			LEGACY_API_PATHS.has(event.url.pathname)
 				? API_BASE_URL.replace(/\/api\/v2\/?$/, '')
 				: API_BASE_URL;
 
 		const { pathname } = event.url;
 
 		const apiUrl = `${base.replace(/\/$/, '')}${pathname}${event.url.search}`;
+
+		// The AI workflow inbound endpoints (webhooks, callbacks) take
+		// unauthenticated POSTs, and the body is buffered below. Refuse an
+		// oversize body up front when it is declared, and cap the read
+		// otherwise (chunked uploads carry no content-length) — see
+		// `$lib/server/inbound-body-cap`.
+		const capInbound =
+			event.request.method !== 'GET' &&
+			event.request.method !== 'HEAD' &&
+			isInboundCappedPath(pathname);
+		if (capInbound && declaresOversizeBody(event.request.headers)) {
+			return payloadTooLargeResponse();
+		}
 
 		try {
 			// Public (browser-facing) origin — see publicOrigin(). Using
@@ -422,6 +452,10 @@ const irisHandle: Handle = async ({ event, resolve }) => {
 				if (REFRESH_BODY_PATHS.has(pathname)) {
 					const text = await event.request.text();
 					body = refreshToken ? injectRefreshToken(text, refreshToken) : text;
+				} else if (capInbound) {
+					const capped = await readBodyCapped(event.request);
+					if (capped === null) return payloadTooLargeResponse();
+					body = capped;
 				} else {
 					body = await event.request.arrayBuffer();
 				}

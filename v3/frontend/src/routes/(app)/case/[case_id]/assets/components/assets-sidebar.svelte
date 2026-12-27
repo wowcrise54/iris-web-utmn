@@ -13,6 +13,7 @@
 	import { CaseAssetsService, type ListCaseAssetsParams } from '$lib/services/case-assets.service';
 	import type { Asset } from '$lib/types/resources/asset';
 	import DownloadModal from '$lib/components/common/DownloadModal.svelte';
+	import BulkHooksMenu from '$lib/components/common/BulkHooksMenu.svelte';
 	import { AVAILABLE_EXPORT_COLUMNS, convertToCSV } from '$lib/utils/asset.utils';
 	import { Button } from '$lib/components/ui/button';
 	import {
@@ -38,8 +39,40 @@
 		AnalysisStatusService,
 		type AnalysisStatusItem
 	} from '$lib/services/analysis-status.service';
+	import {
+		DropdownMenuLabel,
+		DropdownMenuSeparator,
+		DropdownMenuSub,
+		DropdownMenuSubContent,
+		DropdownMenuSubTrigger
+	} from '$lib/components/ui/dropdown-menu';
+	import { toast } from '$lib/components/ui/toast';
+	import {
+		CASE_ACCESS_CTX,
+		type CaseAccessContext
+	} from '$lib/contexts/case-access.context.svelte';
+	import { assetFlagDotClass, type AssetFlag } from '$lib/services/asset-flags.service';
+	import { assetFlags, loadAssetFlags } from '$lib/stores/asset-flags.store.svelte';
+	import AssetFlagDialog from './asset-flag-dialog.svelte';
+	import { VulnerabilitiesService } from '$lib/services/vulnerabilities.service';
+	import {
+		assetVulnCountsFromFindings,
+		type AssetVulnCounts
+	} from '$lib/components/vulnerabilities/asset-vuln-counts';
+	import { canReadVulnerabilities } from '$lib/components/vulnerabilities/permissions';
+	import { USER_CTX, type UserCtx } from '$lib/contexts/user-context.context.svelte';
+	import {
+		applyAssetFlag,
+		buildFlagChange,
+		flagNeedsInput,
+		type FlagApplyAction
+	} from '../flag-helpers';
 
 	const caseAssets = getContext<CaseAssetsContext>(CASE_ASSETS_CTX);
+	const caseAccess = getContext<CaseAccessContext>(CASE_ACCESS_CTX);
+	const userCtx = getContext<UserCtx>(USER_CTX);
+	const canReadVulns = $derived(canReadVulnerabilities(userCtx));
+	const canEdit = $derived(caseAccess?.canEdit() ?? false);
 
 	let isLoading = $state(false);
 	let isRefreshing = $state(false);
@@ -56,6 +89,19 @@
 
 	// Reference data for bulk-edit dropdowns
 	let analysisStatuses = $state<AnalysisStatusItem[]>([]);
+
+	// Flag filter: 'all' (no condition) or the id of a flag the asset carries.
+	let flagFilter = $state<'all' | number>('all');
+	const flagFilterLabel = $derived(
+		flagFilter === 'all'
+			? 'Any'
+			: (assetFlags.items.find((f) => f.id === flagFilter)?.name ?? 'Unknown flag')
+	);
+
+	// Bulk removals, and flags that need a reason/decision, go through a dialog.
+	let bulkFlag = $state<AssetFlag | null>(null);
+	let bulkFlagAction = $state<FlagApplyAction>('set');
+	let showFlagDialog = $state(false);
 
 	const COMPROMISE_STATUSES = [
 		{ id: 1, name: 'Compromised' },
@@ -107,7 +153,7 @@
 	];
 
 	const buildConditions = () => {
-		const out: Array<{ field: string; operator: string; value: string | number }> = [];
+		const out: Array<{ field: string; operator: string; value: string | number | null }> = [];
 
 		searchConditions.forEach((c) => {
 			if (c.field === '_raw') {
@@ -139,7 +185,26 @@
 			}
 		});
 
+		if (flagFilter !== 'all') {
+			out.push({ field: 'flags.flag_id', operator: 'eq', value: flagFilter });
+		}
+
 		return out;
+	};
+
+	// Open vulnerability findings per asset, for the table's Vulns column.
+	// One case-wide call; the list is capped server-side, so counts are
+	// best effort on very large cases. Without `vulnerabilities_read`
+	// the column is dropped and the call is never made.
+	let vulnCounts = $state<Map<number, AssetVulnCounts>>(new Map());
+	const refreshVulnCounts = async () => {
+		if (!canReadVulns) return;
+		const caseId = Number(page.params.case_id);
+		if (!Number.isFinite(caseId)) return;
+		const res = await VulnerabilitiesService.listCase(caseId, { status_group: 'open' });
+		if (res.ok && res.data && typeof res.data === 'object') {
+			vulnCounts = assetVulnCountsFromFindings(res.data.findings);
+		}
 	};
 
 	const refreshAssets = async (pageNumber = 1) => {
@@ -157,6 +222,7 @@
 			};
 
 			await caseAssets.listPaginated(params as ListCaseAssetsParams, { fetch });
+			if (viewMode === 'table') void refreshVulnCounts();
 		} finally {
 			isRefreshing = false;
 		}
@@ -305,6 +371,66 @@
 		await refreshAssets(caseAssets.list.currentPage);
 	};
 
+	const setFlagFilter = (value: 'all' | number) => {
+		if (value === flagFilter) return;
+		flagFilter = value;
+		void refreshAssets(1);
+	};
+
+	const plural = (n: number) => `${n} asset${n === 1 ? '' : 's'}`;
+
+	const runBulkFlag = async (
+		flag: AssetFlag,
+		action: FlagApplyAction,
+		reason = '',
+		decisionId = '',
+		date = ''
+	) => {
+		if (!selectedCount) return;
+		isBulkWorking = true;
+		try {
+			const result = await applyAssetFlag(
+				caseAssets,
+				Number(page.params.case_id),
+				[...selectedAssets],
+				flag.id,
+				action,
+				buildFlagChange(reason, decisionId, date, action)
+			);
+			if (result.failed.length === 0) {
+				toast({
+					title:
+						action === 'set'
+							? `${flag.name} set on ${plural(result.updated)}`
+							: `${flag.name} removed from ${plural(result.updated)}`,
+					variant: 'success'
+				});
+			} else {
+				toast({
+					title: `Flag not changed on ${plural(result.failed.length)}`,
+					description: result.failed[0]?.message,
+					variant: 'destructive'
+				});
+			}
+			showFlagDialog = false;
+			cancelSelect();
+			await refreshAssets(caseAssets.list.currentPage);
+		} finally {
+			isBulkWorking = false;
+		}
+	};
+
+	// A bulk removal always confirms (and takes an optional reason).
+	const pickBulkFlag = (flag: AssetFlag, action: FlagApplyAction) => {
+		if (action === 'clear' || flagNeedsInput(flag)) {
+			bulkFlag = flag;
+			bulkFlagAction = action;
+			showFlagDialog = true;
+			return;
+		}
+		void runBulkFlag(flag, action);
+	};
+
 	const openAsset = (assetId: number) =>
 		goto(getAssetUrl(Number(page.params.case_id), String(assetId)));
 
@@ -370,6 +496,8 @@
 
 		const res = await AnalysisStatusService.list();
 		if (res.ok && Array.isArray(res.data)) analysisStatuses = res.data;
+
+		void loadAssetFlags();
 	});
 
 	onDestroy(() => {
@@ -542,6 +670,52 @@
 				</DropdownMenuContent>
 			</DropdownMenu>
 
+			{#if canEdit}
+				<DropdownMenu>
+					<DropdownMenuTrigger>
+						<Button
+							size="xs"
+							variant="outline"
+							disabled={!selectedCount || isBulkWorking || !assetFlags.items.length}
+						>
+							Flags <ChevronDownIcon size={12} />
+						</Button>
+					</DropdownMenuTrigger>
+					<DropdownMenuContent align="start">
+						<DropdownMenuSub>
+							<DropdownMenuSubTrigger>Set flag</DropdownMenuSubTrigger>
+							<DropdownMenuSubContent>
+								{#each assetFlags.items as f (f.id)}
+									<DropdownMenuItem onclick={() => pickBulkFlag(f, 'set')}>
+										<span class="h-2 w-2 shrink-0 rounded-full {assetFlagDotClass(f.color)}"></span>
+										{f.name}
+									</DropdownMenuItem>
+								{/each}
+							</DropdownMenuSubContent>
+						</DropdownMenuSub>
+						<DropdownMenuSub>
+							<DropdownMenuSubTrigger>Remove flag</DropdownMenuSubTrigger>
+							<DropdownMenuSubContent>
+								{#each assetFlags.items as f (f.id)}
+									<DropdownMenuItem onclick={() => pickBulkFlag(f, 'clear')}>
+										<span class="h-2 w-2 shrink-0 rounded-full {assetFlagDotClass(f.color)}"></span>
+										{f.name}
+									</DropdownMenuItem>
+								{/each}
+							</DropdownMenuSubContent>
+						</DropdownMenuSub>
+					</DropdownMenuContent>
+				</DropdownMenu>
+			{/if}
+
+			<BulkHooksMenu
+				hookType="asset"
+				caseId={Number(page.params.case_id)}
+				targets={[...selectedAssets]}
+				disabled={isBulkWorking}
+				onDone={cancelSelect}
+			/>
+
 			<Button
 				size="xs"
 				variant="destructive"
@@ -562,6 +736,53 @@
 		fields={searchFields}
 	/>
 
+	<div class="flex items-center gap-1.5">
+		<DropdownMenu>
+			<DropdownMenuTrigger>
+				{#snippet child({ props })}
+					<Button
+						{...props}
+						size="xs"
+						variant="outline"
+						class="h-6 gap-1 px-2 text-2xs"
+						aria-label={irisT("Filter by flag: {value1}", $irisLocale, { value1: (flagFilterLabel) })}
+						data-testid="asset-flag-filter"
+					>
+						{#if typeof flagFilter === 'number'}
+							{@const current = assetFlags.items.find((f) => f.id === flagFilter)}
+							<span class="h-1.5 w-1.5 rounded-full {assetFlagDotClass(current?.color)}"></span>
+						{/if}
+						<span class="text-muted-foreground">Flag:</span>
+						{flagFilterLabel}
+						<ChevronDownIcon size={11} />
+					</Button>
+				{/snippet}
+			</DropdownMenuTrigger>
+			<DropdownMenuContent align="start">
+				<DropdownMenuLabel class="text-2xs">Filter by flag</DropdownMenuLabel>
+				<DropdownMenuItem onclick={() => setFlagFilter('all')}>Any</DropdownMenuItem>
+				{#if assetFlags.items.length}
+					<DropdownMenuSeparator />
+				{/if}
+				{#each assetFlags.items as f (f.id)}
+					<DropdownMenuItem onclick={() => setFlagFilter(f.id)}>
+						<span class="h-2 w-2 shrink-0 rounded-full {assetFlagDotClass(f.color)}"></span>
+						{f.name}
+					</DropdownMenuItem>
+				{/each}
+			</DropdownMenuContent>
+		</DropdownMenu>
+		{#if flagFilter !== 'all'}
+			<button
+				type="button"
+				class="rounded px-1.5 py-0.5 text-2xs text-primary hover:underline"
+				onclick={() => setFlagFilter('all')}
+			>
+				clear
+			</button>
+		{/if}
+	</div>
+
 	<div class="min-h-0 flex-1">
 		{#if viewMode === 'table'}
 			<AssetDataTable
@@ -573,6 +794,8 @@
 				perPage={caseAssets.list.params.per_page}
 				{selectionMode}
 				{selectedAssets}
+				showFlags
+				vulnCounts={canReadVulns ? vulnCounts : null}
 				onToggleSelect={toggleAssetSelection}
 				on:pageChange={(e) => refreshAssets(e.detail.page)}
 				on:pageSizeChange={(e) => {
@@ -654,6 +877,16 @@
 	processingMessage="Fetching all assets…"
 	onConfirm={handleDownloadConfirm}
 	onOpenChange={(v) => (showDownloadModal = v)}
+/>
+
+<AssetFlagDialog
+	bind:open={showFlagDialog}
+	flag={bulkFlag}
+	action={bulkFlagAction}
+	count={selectedCount}
+	busy={isBulkWorking}
+	onConfirm={(reason, decisionId, date) =>
+		bulkFlag ? runBulkFlag(bulkFlag, bulkFlagAction, reason, decisionId, date) : undefined}
 />
 
 <ConfirmationDialog

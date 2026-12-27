@@ -129,6 +129,7 @@
 							placeholder={addData.one_per_line ? irisT("One IOC per line", $irisLocale) : irisT("IOC value", $irisLocale)}
 							rows={addData.one_per_line ? 5 : 2}
 							class="mt-1 w-full"
+							data-tour="ioc-values"
 						/>
 					</div>
 				</div>

@@ -6,7 +6,7 @@
 <p align="center">
   Incident Response Investigation System
   <br>
-  <i>IRIS v3.0.0-beta.6 · FastAPI / SvelteKit</i>
+  <i>IRIS v3.0.0 (UTMN) · FastAPI / SvelteKit</i>
   <br>
   <a href="https://v200.beta.dfir-iris.org">Online Demonstration</a>
 </p>

@@ -35,13 +35,15 @@ from sqlalchemy import desc
 from sqlalchemy import asc
 from sqlalchemy import exists
 from sqlalchemy import func
+from sqlalchemy import inspect as sa_inspect
 from sqlalchemy import literal
+from sqlalchemy import select
 from sqlalchemy import tuple_
+from sqlalchemy import union_all
 from sqlalchemy import or_
 from sqlalchemy import not_
 from sqlalchemy import and_
 from sqlalchemy.orm import aliased
-from sqlalchemy.orm import make_transient
 from sqlalchemy.orm import selectinload
 from app.extensions import Pagination
 
@@ -358,17 +360,135 @@ def _alert_sort_expression(order_by: str | None):
     return Alert.alert_source_event_time
 
 
-def _alert_list_options():
+# What `CaseAssetsSchema` and `IocSchema` read off an asset or an IOC
+# besides its own columns, as nested in `AlertSchema`.
+_ASSET_DISPLAY_RELATIONSHIPS = (
+    CaseAssets.asset_type,
+    CaseAssets.analysis_status,
+    CaseAssets.iocs,
+    CaseAssets.flags
+)
+_IOC_DISPLAY_RELATIONSHIPS = (
+    Ioc.ioc_type,
+    Ioc.tlp
+)
+
+
+def _alert_list_options(include_observables: bool = True):
     """Eager loads shared by every alert-list response. Without these the
-    marshalling step fires one query per alert per relationship."""
-    return (
+    marshalling step fires one query per alert per relationship.
+
+    This has to cover everything `AlertSchema` reads, nested schemas
+    included — `include_relationships` makes it dump `comments` and
+    `clusters`, and each asset and IOC brings its own relationships. A
+    relationship left out here costs a query per row of the page, which
+    on a full queue is over a thousand round-trips.
+
+    `include_observables=False` leaves the assets and IOCs out, for the
+    callers that do not dump them (see `get_alerts_observables_summary`).
+    """
+    options = [
         selectinload(Alert.severity),
         selectinload(Alert.status),
         selectinload(Alert.customer),
+        selectinload(Alert.classification),
+        selectinload(Alert.owner),
+        selectinload(Alert.resolution_status),
+        selectinload(Alert.investigation_flow),
         selectinload(Alert.cases),
-        selectinload(Alert.iocs),
-        selectinload(Alert.assets)
-    )
+        selectinload(Alert.clusters),
+        selectinload(Alert.comments)
+    ]
+    if include_observables:
+        options.extend(selectinload(Alert.iocs).selectinload(attribute)
+                       for attribute in _IOC_DISPLAY_RELATIONSHIPS)
+        options.extend(selectinload(Alert.assets).selectinload(attribute)
+                       for attribute in _ASSET_DISPLAY_RELATIONSHIPS)
+    return tuple(options)
+
+
+# How many assets and IOCs of each alert a summary listing carries.
+ALERT_OBSERVABLES_PREVIEW_LIMIT = 10
+
+
+def _first_observables(association, observable_column, alert_ids, limit):
+    """`{alert_id: ([observable ids], total)}`, the first `limit` ids by
+    value. One query, served by the association's primary key."""
+    ranked = select(
+        association.c.alert_id,
+        observable_column,
+        func.row_number().over(
+            partition_by=association.c.alert_id, order_by=observable_column
+        ).label('rank'),
+        func.count().over(partition_by=association.c.alert_id).label('total')
+    ).where(association.c.alert_id.in_(alert_ids)).subquery()
+
+    rows = db.session.execute(
+        select(ranked.c.alert_id, ranked.c[observable_column.name], ranked.c.total)
+        .where(ranked.c.rank <= limit)
+        .order_by(ranked.c.alert_id, ranked.c.rank)
+    ).all()
+
+    first = {}
+    for alert_identifier, observable_identifier, total in rows:
+        identifiers, _total = first.get(alert_identifier, ([], total))
+        identifiers.append(observable_identifier)
+        first[alert_identifier] = (identifiers, total)
+    return first
+
+
+def get_alerts_observables_summary(alert_ids: List[int],
+                                   limit: int = ALERT_OBSERVABLES_PREVIEW_LIMIT) -> dict:
+    """The first `limit` assets and IOCs of each alert, and how many it has.
+
+    Returns `{alert_id: {'assets', 'assets_count', 'iocs', 'iocs_count'}}`,
+    with an entry for every id in `alert_ids`. An alert can carry hundreds
+    of assets; listing a queue page with all of them loaded and dumped
+    weighs megabytes, when a row only shows a handful.
+
+    The previews are plain lists, never assigned to `Alert.assets` or
+    `Alert.iocs` — on a session object that would unlink the rest.
+    """
+    alert_ids = list(dict.fromkeys(alert_ids))
+    summary = {alert_identifier: {'assets': [], 'assets_count': 0, 'iocs': [], 'iocs_count': 0}
+               for alert_identifier in alert_ids}
+    if not alert_ids:
+        return summary
+
+    first_assets = _first_observables(alert_assets_association, alert_assets_association.c.asset_id,
+                                      alert_ids, limit)
+    first_iocs = _first_observables(alert_iocs_association, alert_iocs_association.c.ioc_id,
+                                    alert_ids, limit)
+
+    asset_ids = {i for identifiers, _total in first_assets.values() for i in identifiers}
+    ioc_ids = {i for identifiers, _total in first_iocs.values() for i in identifiers}
+
+    assets_by_id = {}
+    if asset_ids:
+        assets_by_id = {
+            asset.asset_id: asset
+            for asset in db.session.query(CaseAssets).options(
+                *(selectinload(attribute) for attribute in _ASSET_DISPLAY_RELATIONSHIPS)
+            ).filter(CaseAssets.asset_id.in_(asset_ids)).all()
+        }
+
+    iocs_by_id = {}
+    if ioc_ids:
+        iocs_by_id = {
+            ioc.ioc_id: ioc
+            for ioc in db.session.query(Ioc).options(
+                *(selectinload(attribute) for attribute in _IOC_DISPLAY_RELATIONSHIPS)
+            ).filter(Ioc.ioc_id.in_(ioc_ids)).all()
+        }
+
+    for alert_identifier, (identifiers, total) in first_assets.items():
+        summary[alert_identifier]['assets'] = [assets_by_id[i] for i in identifiers if i in assets_by_id]
+        summary[alert_identifier]['assets_count'] = total
+    for alert_identifier, (identifiers, total) in first_iocs.items():
+        summary[alert_identifier]['iocs'] = [iocs_by_id[i] for i in identifiers if i in iocs_by_id]
+        summary[alert_identifier]['iocs_count'] = total
+
+    return summary
 
 
 def get_filtered_alerts(
@@ -400,6 +520,7 @@ def get_filtered_alerts(
         order_by: str | None = None,
         query: str | None = None,
         query_user_identifier: int | None = None,
+        include_observables: bool = True,
     ) -> Pagination:
     conditions = _alert_filter_conditions(
         start_date, end_date, source_start_date, source_end_date, title, description,
@@ -408,7 +529,7 @@ def get_filtered_alerts(
         cluster_id, query, query_user_identifier
     )
 
-    query = db.session.query(Alert).options(*_alert_list_options())
+    query = db.session.query(Alert).options(*_alert_list_options(include_observables))
 
     applied = _apply_alert_custom_conditions(query, conditions, custom_conditions)
     if applied is None:
@@ -496,6 +617,77 @@ def group_alert_units(unit_rows, member_pairs, member_limit=ALERT_GROUP_MEMBER_L
     return units, unique
 
 
+def page_alert_group_units(session, matches, association, ascending, page, per_page):
+    """One page of queue units for `matches`, without sorting all of them.
+
+    `matches` is a subquery of `(alert_id, sort_value)` and `association` the
+    alert↔cluster link. Returns `(unit_rows, total_units, total_alerts)`,
+    `unit_rows` being `(kind, unit_id)` pairs in display order.
+
+    Clustered and orphan units are ranked separately, each cut down to the
+    `page * per_page` rows that could possibly reach this page, and only
+    those few rows are merged and sorted. Sorting the union of every unit
+    instead read the whole alerts table and sorted it, once per count and
+    once for the page, however few clusters there were — the orphan half is
+    what lets Postgres walk the sort column's index and stop early.
+
+    The unit total is likewise derived (clusters + matches - clustered
+    matches) rather than counted over that union.
+    """
+    order_func = asc if ascending else desc
+    # Which end of a cluster represents it: the page reads from the
+    # leading edge, so ascending order wants the smallest member value
+    # and descending the largest.
+    cluster_value = func.min if ascending else func.max
+    window = page * per_page
+
+    cluster_units = session.query(
+        association.cluster_id.label('unit_id'),
+        cluster_value(matches.c.sort_value).label('sort_value')
+    ).join(
+        matches, matches.c.alert_id == association.alert_id
+    ).group_by(association.cluster_id)
+
+    top_clusters = cluster_units.order_by(
+        order_func(cluster_value(matches.c.sort_value)), order_func(association.cluster_id)
+    ).limit(window).subquery()
+
+    top_orphans = session.query(
+        matches.c.alert_id.label('unit_id'),
+        matches.c.sort_value.label('sort_value')
+    ).filter(
+        ~exists().where(association.alert_id == matches.c.alert_id)
+    ).order_by(
+        order_func(matches.c.sort_value), order_func(matches.c.alert_id)
+    ).limit(window).subquery()
+
+    units = union_all(
+        select(literal('cluster').label('kind'), top_clusters.c.unit_id, top_clusters.c.sort_value),
+        select(literal('alert').label('kind'), top_orphans.c.unit_id, top_orphans.c.sort_value)
+    ).subquery()
+
+    # `unit_id` is only a tiebreaker; without it Postgres is free to
+    # reorder units sharing a sort value between pages, which would let
+    # the same row appear twice or not at all while paging.
+    rows = session.query(
+        units.c.kind, units.c.unit_id
+    ).order_by(
+        order_func(units.c.sort_value), order_func(units.c.unit_id)
+    ).limit(per_page).offset((page - 1) * per_page).all()
+
+    # Units drive pagination, but callers still want to say "N alerts
+    # match" in a heading — a number the unit count can't give them.
+    total_alerts = session.query(func.count()).select_from(matches).scalar() or 0
+    cluster_count = session.query(func.count()).select_from(cluster_units.subquery()).scalar() or 0
+    clustered_matches = session.query(func.count()).select_from(matches).filter(
+        matches.c.alert_id.in_(select(association.alert_id))
+    ).scalar() or 0
+
+    total_units = cluster_count + total_alerts - clustered_matches
+
+    return [(kind, unit_id) for kind, unit_id in rows], total_units, total_alerts
+
+
 def get_filtered_alert_groups(
         start_date: str,
         end_date: str,
@@ -525,6 +717,7 @@ def get_filtered_alert_groups(
         order_by: str | None = None,
         query: str | None = None,
         query_user_identifier: int | None = None,
+        include_observables: bool = True,
     ) -> Optional[dict]:
     """List alerts as *queue units* instead of as a flat page of alerts.
 
@@ -542,6 +735,8 @@ def get_filtered_alert_groups(
     would have been.
 
     Returns None on the same filtering errors `get_filtered_alerts` does.
+    `include_observables=False` leaves the alerts' assets and IOCs unloaded,
+    as `get_filtered_alerts` does.
     """
     conditions = _alert_filter_conditions(
         start_date, end_date, source_start_date, source_end_date, title, description,
@@ -566,10 +761,6 @@ def get_filtered_alert_groups(
 
     ascending = sort != 'desc'
     order_func = asc if ascending else desc
-    # Which end of a cluster represents it: the page reads from the
-    # leading edge, so ascending order wants the smallest member value
-    # and descending the largest.
-    cluster_value = func.min if ascending else func.max
     page = max(page or 1, 1)
     per_page = max(per_page or 1, 1)
 
@@ -577,37 +768,9 @@ def get_filtered_alert_groups(
         matches = matching.subquery()
         association = AlertClusterAssociation
 
-        cluster_units = db.session.query(
-            literal('cluster').label('kind'),
-            association.cluster_id.label('unit_id'),
-            cluster_value(matches.c.sort_value).label('sort_value')
-        ).join(
-            matches, matches.c.alert_id == association.alert_id
-        ).group_by(association.cluster_id)
-
-        orphan_units = db.session.query(
-            literal('alert').label('kind'),
-            matches.c.alert_id.label('unit_id'),
-            matches.c.sort_value.label('sort_value')
-        ).filter(
-            ~exists().where(association.alert_id == matches.c.alert_id)
+        rows, total, total_alerts = page_alert_group_units(
+            db.session, matches, association, ascending, page, per_page
         )
-
-        units = cluster_units.union_all(orphan_units).subquery()
-
-        total = db.session.query(func.count()).select_from(units).scalar() or 0
-        # Units drive pagination, but callers still want to say "N alerts
-        # match" in a heading — a number the unit count can't give them.
-        total_alerts = db.session.query(func.count()).select_from(matches).scalar() or 0
-
-        # `unit_id` is only a tiebreaker; without it Postgres is free to
-        # reorder units sharing a sort value between pages, which would let
-        # the same row appear twice or not at all while paging.
-        rows = db.session.query(
-            units.c.kind, units.c.unit_id
-        ).order_by(
-            order_func(units.c.sort_value), order_func(units.c.unit_id)
-        ).limit(per_page).offset((page - 1) * per_page).all()
 
         cluster_ids = [unit_id for kind, unit_id in rows if kind == 'cluster']
 
@@ -630,7 +793,7 @@ def get_filtered_alert_groups(
             alerts_by_id = {
                 alert.alert_id: alert
                 for alert in db.session.query(Alert).options(
-                    *_alert_list_options()
+                    *_alert_list_options(include_observables)
                 ).filter(Alert.alert_id.in_(hydrate_ids)).all()
             }
 
@@ -643,9 +806,15 @@ def get_filtered_alert_groups(
                     selectinload(AlertCluster.severity),
                     selectinload(AlertCluster.customer),
                     selectinload(AlertCluster.owner),
+                    selectinload(AlertCluster.case),
+                    selectinload(AlertCluster.source_rule),
+                    selectinload(AlertCluster.investigation_flow),
                     # `AlertClusterSchema.alert_ids` walks this relationship;
                     # eager-loading turns a query-per-cluster into one query.
-                    selectinload(AlertCluster.alerts)
+                    # Only the ids are read, and a cluster can hold
+                    # thousands of alerts, so their payload columns stay
+                    # behind.
+                    selectinload(AlertCluster.alerts).load_only(Alert.alert_id)
                 ).filter(AlertCluster.cluster_id.in_(cluster_ids)).all()
             }
 
@@ -741,6 +910,24 @@ def get_alert_by_id(alert_id: int) -> Optional[Alert]:
     )
 
 
+def get_alert_for_display(alert_id: int) -> Optional[Alert]:
+    """The alert `alert_id` with everything `AlertSchema` dumps loaded.
+
+    `get_alert_by_id` stops at the alert's own IOCs and assets, which is
+    all most callers need; dumping the alert from there reads each asset's
+    IOC links one query at a time, so an alert carrying 500 assets costs
+    500 round-trips to display. Also usable on an alert already in the
+    session — whatever is not loaded yet, or was expired by a commit, is
+    loaded in batches.
+    """
+    return (
+        db.session.query(Alert)
+        .options(*_alert_list_options())
+        .filter(Alert.alert_id == alert_id)
+        .first()
+    )
+
+
 def get_unspecified_event_category():
     """
     Get the id of the 'Unspecified' event category
@@ -805,15 +992,105 @@ def _new_case_tag_titles(case: Cases, case_tags: Optional[str]) -> List[str]:
     return [title for title in _parse_case_tags(case_tags) if title not in existing_titles]
 
 
-def create_case_from_alerts(alerts: List[Alert], iocs_list: List[str], assets_list: List[str], case_title: str,
+def _selected(alert_objects, uuid_name, uuids):
+    """The alert's IOCs (assets) whose uuid is in `uuids`, each once, in
+    the order of `uuids`."""
+    by_uuid = {}
+    for alert_object in alert_objects:
+        by_uuid.setdefault(str(getattr(alert_object, uuid_name)), []).append(alert_object)
+    selected = []
+    for uuid in uuids or []:
+        if isinstance(uuid, str):
+            selected.extend(by_uuid.pop(uuid, []))
+    return selected
+
+
+def _copy_of(row):
+    """A new row with the columns of `row` (the same uuid), but neither
+    its id nor its history, nor any relationship: an IOC or asset of a
+    case is imported into another one as a copy, without the links,
+    flags or alerts it has there."""
+    mapper = sa_inspect(type(row))
+    copy = mapper.class_()
+    for attribute in mapper.column_attrs:
+        if attribute.columns[0].primary_key or attribute.key == 'modification_history':
+            continue
+        setattr(copy, attribute.key, deepcopy(getattr(row, attribute.key)))
+    return copy
+
+
+def _case_iocs_by_key(case_id, alert_iocs):
+    """`{(type, value): IOC id}` of the IOCs of the case that have the
+    type and value of one of `alert_iocs` (the lowest id when several),
+    in one query."""
+    keys = {(alert_ioc.ioc_type_id, alert_ioc.ioc_value) for alert_ioc in alert_iocs}
+    if not keys:
+        return {}
+    iocs = db.session.query(Ioc.ioc_id, Ioc.ioc_type_id, Ioc.ioc_value).filter(
+        Ioc.case_id == case_id,
+        tuple_(Ioc.ioc_type_id, Ioc.ioc_value).in_(list(keys))
+    ).order_by(Ioc.ioc_id).all()
+    by_key = {}
+    for ioc in iocs:
+        by_key.setdefault((ioc.ioc_type_id, ioc.ioc_value), ioc.ioc_id)
+    return by_key
+
+
+def _case_assets_by_key(case_id, alert_assets):
+    """`{(type, name): asset id}` of the assets of the case that have
+    the type and name of one of `alert_assets` (the lowest id when
+    several), in one query."""
+    keys = {(alert_asset.asset_type_id, alert_asset.asset_name) for alert_asset in alert_assets}
+    if not keys:
+        return {}
+    assets = db.session.query(CaseAssets.asset_id, CaseAssets.asset_type_id, CaseAssets.asset_name).filter(
+        CaseAssets.case_id == case_id,
+        tuple_(CaseAssets.asset_type_id, CaseAssets.asset_name).in_(list(keys))
+    ).order_by(CaseAssets.asset_id).all()
+    by_key = {}
+    for asset in assets:
+        by_key.setdefault((asset.asset_type_id, asset.asset_name), asset.asset_id)
+    return by_key
+
+
+def _import_alert_ioc(alert_ioc, case_id, case_ioc_ids):
+    """The id of the case's IOC for `alert_ioc`. `case_ioc_ids` (`{(type,
+    value): IOC id}`, completed here) holds the case's IOCs: the IOC of
+    the case with that type and value when there is one; else the
+    alert's IOC, moved into the case, or a copy of it when it is in a
+    case already (an alert escalated before), which keeps its own."""
+    key = (alert_ioc.ioc_type_id, alert_ioc.ioc_value)
+    if key not in case_ioc_ids:
+        ioc = alert_ioc if alert_ioc.case_id is None else _copy_of(alert_ioc)
+        add_ioc(ioc, iris_current_user.id, case_id)
+        case_ioc_ids[key] = ioc.ioc_id
+    return case_ioc_ids[key]
+
+
+def _import_alert_asset(alert_asset, case_id, case_asset_ids, analysis_status_id):
+    """`(asset id, created)`: the case's asset for `alert_asset`, as
+    `_import_alert_ioc` (`case_asset_ids` is `{(type, name): asset
+    id}`). An asset created in the case gets `analysis_status_id`; the
+    asset of another case keeps its status."""
+    key = (alert_asset.asset_type_id, alert_asset.asset_name)
+    if key in case_asset_ids:
+        return case_asset_ids[key], False
+    asset = alert_asset if alert_asset.case_id is None else _copy_of(alert_asset)
+    asset.analysis_status_id = analysis_status_id
+    asset = create_asset(asset=asset, caseid=case_id, user_id=iris_current_user.id)
+    case_asset_ids[key] = asset.asset_id
+    return asset.asset_id, True
+
+
+def create_case_from_alerts(alerts: List[Alert], iocs_list: Optional[List[str]], assets_list: Optional[List[str]], case_title: str,
                             note: str, import_as_event: bool, case_tags: str, template_id: int) -> Cases:
     """
     Create a case from multiple alerts
 
     args:
         alerts (Alert): The Alerts
-        iocs_list (list): The list of IOCs
-        assets_list (list): The list of assets
+        iocs_list (list): The UUIDs of the alert IOCs to import; None imports none
+        assets_list (list): The UUIDs of the alert assets to import; None imports none
         note (str): The note to add to the case
         import_as_event (bool): Whether to import the alert as an event
         case_tags (str): The tags to add to the case
@@ -869,9 +1146,14 @@ def create_case_from_alerts(alerts: List[Alert], iocs_list: List[str], assets_li
 
     db.session.commit()
 
-    # Unlike a merge, this operation creates a new case for the batch.
-    from app.datamgmt.alerts.completion import stamp_batch_escalation
-    stamp_batch_escalation(db.session, [alert.alert_id for alert in alerts])
+    # Alerts escalated together often carry the same indicators. Each
+    # distinct IOC (type, value) and asset (type, name) becomes a single
+    # case row, the first alert's; later alerts link to that row instead
+    # of adding a copy. Same keys as `merge_alert_in_case`.
+    case_ioc_ids = {}
+    case_asset_ids = {}
+    asset_ioc_links = {}
+    analysis_status_id = get_unspecified_analysis_status_id() if assets_list else None
 
     # Link the alert to the case
     for alert in alerts:
@@ -881,27 +1163,22 @@ def create_case_from_alerts(alerts: List[Alert], iocs_list: List[str], assets_li
         asset_links = []
 
         # Add the IOCs to the case
-        for ioc_uuid in iocs_list:
-            for alert_ioc in alert.iocs:
-                if str(alert_ioc.ioc_uuid) == ioc_uuid:
-
-                    add_ioc(alert_ioc, iris_current_user.id, case.case_id)
-                    ioc_links.append(alert_ioc.ioc_id)
+        for alert_ioc in _selected(alert.iocs, 'ioc_uuid', iocs_list):
+            ioc_id = _import_alert_ioc(alert_ioc, case.case_id, case_ioc_ids)
+            if ioc_id not in ioc_links:
+                ioc_links.append(ioc_id)
 
         # Add the assets to the case
-        for asset_uuid in assets_list:
-            for alert_asset in alert.assets:
-                if str(alert_asset.asset_uuid) == asset_uuid:
-                    alert_asset.analysis_status_id = get_unspecified_analysis_status_id()
+        for alert_asset in _selected(alert.assets, 'asset_uuid', assets_list):
+            asset_id, _ = _import_alert_asset(alert_asset, case.case_id, case_asset_ids, analysis_status_id)
 
-                    asset = create_asset(asset=alert_asset,
-                                         caseid=case.case_id,
-                                         user_id=iris_current_user.id
-                                         )
-                    asset.asset_uuid = alert_asset.asset_uuid
+            # `set_ioc_links` replaces the asset's links, so keep
+            # those of the earlier alerts that share the asset.
+            asset_ioc_links.setdefault(asset_id, set()).update(ioc_links)
+            set_ioc_links(list(asset_ioc_links[asset_id]), asset_id)
 
-                    set_ioc_links(ioc_links, asset.asset_id)
-                    asset_links.append(asset.asset_id)
+            if asset_id not in asset_links:
+                asset_links.append(asset_id)
 
         # Add event to timeline
         if import_as_event:
@@ -945,15 +1222,15 @@ def create_case_from_alerts(alerts: List[Alert], iocs_list: List[str], assets_li
     return case
 
 
-def create_case_from_alert(alert: Alert, iocs_list: List[str], assets_list: List[str], case_title: str,
+def create_case_from_alert(alert: Alert, iocs_list: Optional[List[str]], assets_list: Optional[List[str]], case_title: str,
                            note: str, import_as_event: bool, case_tags: str, template_id: int) -> Cases:
     """
     Create a case from an alert
 
     args:
         alert (Alert): The Alert
-        iocs_list (list): The list of IOCs
-        assets_list (list): The list of assets
+        iocs_list (list): The UUIDs of the alert IOCs to import; None imports none
+        assets_list (list): The UUIDs of the alert assets to import; None imports none
         note (str): The note to add to the case
         import_as_event (bool): Whether to import the alert as an event
         case_tags (str): The tags to add to the case
@@ -1010,69 +1287,23 @@ def create_case_from_alert(alert: Alert, iocs_list: List[str], assets_list: List
 
     ioc_links = []
     asset_links = []
+    case_ioc_ids = {}
+    case_asset_ids = {}
 
     # Add the IOCs to the case
-    for ioc_uuid in iocs_list:
-        for alert_ioc in alert.iocs:
-            if str(alert_ioc.ioc_uuid) == ioc_uuid:
-
-                # Make sure we don't have an existing IOC already
-                tmp_ioc = Ioc.query.filter(
-                    Ioc.case_id == case.case_id,
-                    Ioc.ioc_value == alert_ioc.ioc_value,
-                    Ioc.ioc_type_id == alert_ioc.ioc_type_id
-                ).first()
-
-                if tmp_ioc:
-                    # Skip as we already have it in the case
-                    ioc_links.append(tmp_ioc.ioc_id)
-                    continue
-
-                if alert_ioc.case_id is not None:
-                    # Make a deep copy of the ioc
-                    # prevent the ioc to conflict with the existing ioc
-                    new_alert_ioc = deepcopy(alert_ioc)
-                    make_transient(new_alert_ioc)
-
-                    new_alert_ioc.ioc_id = None
-                    new_alert_ioc.ioc_uuid = ioc_uuid
-                    new_alert_ioc.user_id = iris_current_user.id
-                    new_alert_ioc.case_id = case.case_id
-
-                    db_create(new_alert_ioc)
-
-                    alert_ioc = new_alert_ioc
-
-                add_ioc(alert_ioc, iris_current_user.id, case.case_id)
-                ioc_links.append(alert_ioc.ioc_id)
+    for alert_ioc in _selected(alert.iocs, 'ioc_uuid', iocs_list):
+        ioc_id = _import_alert_ioc(alert_ioc, case.case_id, case_ioc_ids)
+        if ioc_id not in ioc_links:
+            ioc_links.append(ioc_id)
 
     # Add the assets to the case
-    for asset_uuid in assets_list:
-        for alert_asset in alert.assets:
-            if str(alert_asset.asset_uuid) == asset_uuid:
-                alert_asset.analysis_status_id = get_unspecified_analysis_status_id()
-
-                if alert_asset.case_id is not None:
-                    # Make a deep copy of the asset
-                    # prevent the asset to conflict with the existing asset
-                    new_alert_asset = deepcopy(alert_asset)
-                    make_transient(new_alert_asset)
-
-                    new_alert_asset.asset_id = None
-                    new_alert_asset.asset_uuid = asset_uuid
-
-                    db_create(new_alert_asset)
-
-                    alert_asset = new_alert_asset
-
-                asset = create_asset(asset=alert_asset,
-                                     caseid=case.case_id,
-                                     user_id=iris_current_user.id
-                                     )
-                asset.asset_uuid = alert_asset.asset_uuid
-
-                set_ioc_links(ioc_links, asset.asset_id)
-                asset_links.append(asset.asset_id)
+    alert_assets = _selected(alert.assets, 'asset_uuid', assets_list)
+    analysis_status_id = get_unspecified_analysis_status_id() if alert_assets else None
+    for alert_asset in alert_assets:
+        asset_id, created = _import_alert_asset(alert_asset, case.case_id, case_asset_ids, analysis_status_id)
+        if created:
+            set_ioc_links(ioc_links, asset_id)
+            asset_links.append(asset_id)
 
     # Add event to timeline
     if import_as_event:
@@ -1118,17 +1349,17 @@ def create_case_from_alert(alert: Alert, iocs_list: List[str], assets_list: List
     return case
 
 
-def merge_alert_in_case(alert: Alert, case: Cases, iocs_list: List[str],
-                        assets_list: List[str], note: str, import_as_event: bool, case_tags: str):
+def merge_alert_in_case(alert: Alert, case: Cases, iocs_list: Optional[List[str]],
+                        assets_list: Optional[List[str]], note: str, import_as_event: bool, case_tags: str):
     """
     Merge an alert in a case
 
     args:
         alert (Alert): The Alert
         case (Cases): The Case
-        iocs_list (list): The list of IOCs
+        iocs_list (list): The UUIDs of the alert IOCs to import; None imports none
         case_title (str): The title of the case
-        assets_list (list): The list of assets
+        assets_list (list): The UUIDs of the alert assets to import; None imports none
         note (str): The note to add to the case
         import_as_event (bool): Whether to import the alert as an event
         case_tags (str): The tags to add to the case
@@ -1161,49 +1392,26 @@ def merge_alert_in_case(alert: Alert, case: Cases, iocs_list: List[str],
     ioc_links = []
     asset_links = []
 
-    # Add the IOCs to the case
-    for ioc_uuid in iocs_list:
-        for alert_ioc in alert.iocs:
-            if str(alert_ioc.ioc_uuid) == ioc_uuid:
+    # The IOCs and assets the case already has are used as they are. The
+    # others are the alert's, moved into the case, or copies when the
+    # alert was escalated before: those stay in their case, with their
+    # links and status.
+    alert_iocs = _selected(alert.iocs, 'ioc_uuid', iocs_list)
+    case_ioc_ids = _case_iocs_by_key(case.case_id, alert_iocs)
+    for alert_ioc in alert_iocs:
+        ioc_id = _import_alert_ioc(alert_ioc, case.case_id, case_ioc_ids)
+        if ioc_id not in ioc_links:
+            ioc_links.append(ioc_id)
 
-                tmp_ioc = Ioc.query.filter(
-                    Ioc.case_id == case.case_id,
-                    Ioc.ioc_value == alert_ioc.ioc_value,
-                    Ioc.ioc_type_id == alert_ioc.ioc_type_id
-                ).first()
-
-                if tmp_ioc:
-                    alert_ioc = tmp_ioc
-
-                add_ioc(alert_ioc, iris_current_user.id, case.case_id)
-                ioc_links.append(alert_ioc.ioc_id)
-
-    # Add the assets to the case
-    for asset_uuid in assets_list:
-        for alert_asset in alert.assets:
-            # Filter selected assets by the user
-            if str(alert_asset.asset_uuid) == asset_uuid:
-
-                alert_asset.analysis_status_id = get_unspecified_analysis_status_id()
-
-                # Check if the asset exists already in the case
-                tmp_asset = CaseAssets.query.filter(and_(
-                    CaseAssets.asset_name == alert_asset.asset_name,
-                    CaseAssets.asset_type_id == alert_asset.asset_type_id,
-                    CaseAssets.case_id == case.case_id
-                )).first()
-
-                if tmp_asset:
-                    asset = tmp_asset
-                else:
-                    asset = create_asset(asset=alert_asset,
-                                         caseid=case.case_id,
-                                         user_id=iris_current_user.id
-                                         )
-
-                    set_ioc_links(ioc_links, asset.asset_id)
-
-                asset_links.append(asset.asset_id)
+    alert_assets = _selected(alert.assets, 'asset_uuid', assets_list)
+    case_asset_ids = _case_assets_by_key(case.case_id, alert_assets)
+    analysis_status_id = get_unspecified_analysis_status_id() if alert_assets else None
+    for alert_asset in alert_assets:
+        asset_id, created = _import_alert_asset(alert_asset, case.case_id, case_asset_ids, analysis_status_id)
+        if created:
+            set_ioc_links(ioc_links, asset_id)
+        if asset_id not in asset_links:
+            asset_links.append(asset_id)
 
     # Add event to timeline
     if import_as_event:

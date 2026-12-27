@@ -11,7 +11,7 @@
 	import type { RequestResponse } from '$lib/services/api.service';
 	import { CommentsService, type Comment } from '$lib/services/comments.service';
 
-	let { ioc, onRefresh }: { ioc: Ioc; onRefresh: () => void } = $props();
+	let { ioc, caseId, onRefresh }: { ioc: Ioc; caseId: number; onRefresh: () => void } = $props();
 
 	let comments = $state<Comment[]>([]);
 	let comment_text = $state('');
@@ -52,7 +52,12 @@
 	};
 
 	const refresh = async () => {
-		const res = await CommentsService.list('iocs', ioc.ioc_id);
+		const iocId = ioc?.ioc_id;
+		if (iocId === undefined) return;
+
+		const res = await CommentsService.list('iocs', iocId);
+		// The IOC may have been switched or deleted while this was in flight.
+		if (ioc?.ioc_id !== iocId) return;
 		if (!res.ok) {
 			showError('Failed to load comments', res.error?.message);
 			return;
@@ -61,11 +66,11 @@
 		const data = res.data;
 		comments = data && typeof data === 'object' && Array.isArray(data.data) ? data.data : [];
 
-		lastLoadedIocId = ioc.ioc_id;
+		lastLoadedIocId = iocId;
 
 		await scrollToBottom();
 
-		onRefresh();
+		if (ioc?.ioc_id === iocId) onRefresh();
 	};
 
 	const saveComment = async () => {
@@ -131,6 +136,9 @@
 			onChange={(value) => (comment_text = value)}
 			onSave={saveComment}
 			initialMode="edit"
+			maxHeight="40vh"
+			{caseId}
+			collabMode="none"
 		/>
 	</div>
 
