@@ -50,9 +50,17 @@ test.describe('War room · trackers', () => {
 			// --- Tick the step ------------------------------------------------
 			await row.getByTestId('tracker-steps-trigger').click();
 			const toggle = page.getByTestId('tracker-step-toggle').filter({ hasText: stepName });
+			// The checkbox is optimistic. Read the API only after the POST commits.
+			const saved = page.waitForResponse(
+				(res) =>
+					res.request().method() === 'POST' &&
+					new URL(res.url()).pathname ===
+						`/api/v2/war-rooms/${wrId}/trackers/${trackerId}/rows/state`
+			);
 			await toggle.click();
 			await expect(toggle).toHaveAttribute('aria-checked', 'true', { timeout: 10_000 });
 			await page.keyboard.press('Escape');
+			expect((await saved).ok()).toBeTruthy();
 
 			// The list itself has a data array and pagination metadata.
 			const response = await api.get(`/api/v2/war-rooms/${wrId}/trackers/${trackerId}/rows`);
