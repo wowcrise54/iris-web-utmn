@@ -26,7 +26,7 @@ services:
     restart: "no"
 
   db:
-    image: postgres:18-alpine
+    image: postgres:18-alpine@sha256:8b91ad9fee480dd9c050dd82285299bd6922db2a7cf19afb00fdb936ec561ce5
     environment:
       PGDATA: /var/lib/postgresql/18/docker
     entrypoint: [/bin/sh, -ec]
@@ -133,7 +133,9 @@ services:
 
 volumes:
   runtime: {}
-  db-data: {}
+  db-data:
+    external: true
+    name: ${COMPOSE_PROJECT_NAME}_db-data-pg18
   broker-data: {}
   downloads: {}
   templates: {}
