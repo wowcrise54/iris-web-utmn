@@ -12,6 +12,7 @@ aiohttp>=3.11,<4
 python-socketio==5.17.0
 websockets>=14
 celery==5.7.0
+source/dependencies/iris_interface-1.2.0-py3-none-any.whl
 sentry-sdk>=2.20,<3
 WTForms==3.2.1
 Werkzeug==3.1.9
