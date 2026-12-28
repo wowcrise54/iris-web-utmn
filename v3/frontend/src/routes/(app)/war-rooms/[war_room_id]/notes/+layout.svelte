@@ -14,13 +14,19 @@
       wire the same check used by case-access.context.
 -->
 <script lang="ts">
-	import { logger } from '$lib/observability/logger';
-
 	import { translate as irisT, useLocale } from '$lib/i18n/context';
 	const irisLocale = useLocale();
+	import { logger } from '$lib/observability/logger';
 
-	import { setContext, type Snippet, onDestroy } from 'svelte';
-	import { FilePlusIcon, FolderPlusIcon, FileText, SearchIcon, XIcon } from 'lucide-svelte';
+	import { getContext, setContext, type Snippet, onDestroy } from 'svelte';
+	import {
+		FilePlusIcon,
+		FolderPlusIcon,
+		FileText,
+		RefreshCwIcon,
+		SearchIcon,
+		XIcon
+	} from 'lucide-svelte';
 	import { goto } from '$app/navigation';
 	import { page } from '$app/state';
 	import { toast } from '$lib/stores/toast.store';
@@ -41,6 +47,18 @@
 	import NotesMoveItemDialog from './components/notes-move-item-dialog.svelte';
 	import { getNoteUrl, newNote } from './helpers';
 	import NotesNewFolderDialog from './components/notes-new-folder-dialog.svelte';
+	import NoteShareDialog from './components/note-share-dialog.svelte';
+	import {
+		WAR_ROOM_NOTE_SHARES_CTX,
+		createWarRoomNoteSharesContext,
+		type WarRoomNoteSharesContext
+	} from './note-shares.svelte';
+	import {
+		WAR_ROOM_CTX,
+		useWarRoomLive,
+		type WarRoomContext
+	} from '$lib/contexts/war-room.context.svelte';
+	import { USER_CTX, type UserCtx } from '$lib/contexts/user-context.context.svelte';
 
 	let { children }: { children: Snippet } = $props();
 
@@ -48,6 +66,15 @@
 	setContext<WarRoomNotesContext>(WAR_ROOM_NOTES_CTX, notes);
 
 	const canEdit = true;
+
+	// Note sharing into attached cases. Creating / editing shares is
+	// gated on war_rooms_write; the backend re-checks it plus per-case
+	// access on every call.
+	const shares = createWarRoomNoteSharesContext(() => Number(page.params.war_room_id));
+	setContext<WarRoomNoteSharesContext>(WAR_ROOM_NOTE_SHARES_CTX, shares);
+	const warRoom = getContext<WarRoomContext | undefined>(WAR_ROOM_CTX);
+	const userCtx = getContext<UserCtx | undefined>(USER_CTX);
+	const canShare = $derived(userCtx?.can('war_rooms_write') === true);
 
 	let showNewFolder = $state<boolean>(false);
 	let showConfirmDelete = $state<boolean>(false);
@@ -94,6 +121,10 @@
 		goto(getNoteUrl(noteId));
 	};
 
+	const refreshNotes = async () => {
+		await Promise.all([notes.loadTree(), shares.load()]);
+	};
+
 	let contextMenu = $state<ContextMenu>({
 		open: false,
 		x: 0,
@@ -111,6 +142,7 @@
 
 		if (!Number.isFinite(warRoomId)) {
 			notes.reset();
+			shares.reset();
 			loadedWarRoomId = null;
 			return;
 		}
@@ -126,12 +158,38 @@
 		// in flight. Skip on the initial run — the tree is already empty.
 		if (loadedWarRoomId !== null) {
 			notes.reset();
+			shares.reset();
 		}
 		loadedWarRoomId = warRoomId;
 		notes.loadTree();
+		void shares.load();
 	});
 
-	onDestroy(() => notes.reset());
+	onDestroy(() => {
+		notes.reset();
+		shares.reset();
+	});
+
+	// A note or folder created, renamed, moved, shared or deleted elsewhere.
+	// The note bodies are already live through the collaborative editor.
+	useWarRoomLive(['notes'], async () => {
+		await Promise.all([notes.loadTree(), shares.load()]);
+	});
+
+	const shareFromContextMenu = () => {
+		closeContextMenu();
+		if (contextMenu.source === 'note' && contextMenu.noteId != null) {
+			const title = notes.byId[contextMenu.noteId]?.title || contextMenu.name || 'Untitled note';
+			shares.openDialog({ kind: 'note', id: contextMenu.noteId, label: title });
+		} else if (contextMenu.source === 'folder' && contextMenu.folderId) {
+			// folderId 0 is the synthetic root bucket — not a shareable folder.
+			shares.openDialog({
+				kind: 'folder',
+				id: contextMenu.folderId,
+				label: contextMenu.name ?? `Folder #${contextMenu.folderId}`
+			});
+		}
+	};
 
 	const clickFolder = (folderId: number) => {
 		notes.selectFolder(folderId);
@@ -212,7 +270,7 @@
 			} else {
 				toast({
 					title: irisT("Failed to delete folder", $irisLocale),
-					description: notes.mutation.error ?? 'The folder is still in this war room.',
+					description: notes.mutation.error ?? irisT("The folder is still in this war room.", $irisLocale),
 					variant: 'destructive'
 				});
 			}
@@ -224,7 +282,7 @@
 			} else {
 				toast({
 					title: irisT("Failed to delete note", $irisLocale),
-					description: notes.mutation.error ?? 'The note is still in this war room.',
+					description: notes.mutation.error ?? irisT("The note is still in this war room.", $irisLocale),
 					variant: 'destructive'
 				});
 			}
@@ -304,6 +362,18 @@
 		<div class="flex flex-row items-center gap-1 px-3 pb-2 pt-3">
 			<h2 class="w-full text-lg font-semibold">{irisT("Notes", $irisLocale)}</h2>
 
+			<Button
+				variant="ghost"
+				size="icon"
+				aria-label={irisT("Refresh notes", $irisLocale)}
+				title={irisT("Refresh", $irisLocale)}
+				class="h-8 w-8"
+				disabled={notes.list.status === 'loading'}
+				onclick={refreshNotes}
+			>
+				<RefreshCwIcon class="h-4 w-4 {notes.list.status === 'loading' ? 'animate-spin' : ''}" />
+			</Button>
+
 			{#if canEdit}
 				<Button
 					variant="ghost"
@@ -377,7 +447,7 @@
 										class="mt-0.5 size-3.5 shrink-0 text-muted-foreground group-hover:text-foreground"
 									/>
 									<span class="min-w-0 flex-1">
-										<span class="block truncate">{note.title || 'Untitled note'}</span>
+										<span class="block truncate">{note.title || irisT("Untitled note", $irisLocale)}</span>
 										{#if folderName}
 											<span class="block truncate text-xs text-muted-foreground"
 												>{irisT("in", $irisLocale)} {folderName}</span
@@ -426,6 +496,7 @@
 			<NotesContextMenu
 				{contextMenu}
 				{canEdit}
+				onShare={canShare ? shareFromContextMenu : undefined}
 				onNewNote={() => {
 					closeContextMenu();
 					newNote(notes, contextMenu.folderId);
@@ -506,6 +577,17 @@
 	onConfirm={deleteItem}
 	onCancel={() => (showConfirmDelete = false)}
 />
+
+{#if Number.isFinite(Number(page.params.war_room_id))}
+	<NoteShareDialog
+		bind:open={shares.dialogOpen}
+		warRoomId={Number(page.params.war_room_id)}
+		warRoomName={warRoom?.room?.name ?? null}
+		target={shares.dialogTarget}
+		canEdit={canShare}
+		onChanged={() => void shares.load()}
+	/>
+{/if}
 
 <NotesNewFolderDialog
 	bind:open={showNewFolder}

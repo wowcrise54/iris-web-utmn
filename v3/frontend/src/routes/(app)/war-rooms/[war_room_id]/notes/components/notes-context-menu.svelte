@@ -17,6 +17,8 @@
 		onRename: () => void;
 		onMove: () => void;
 		onDelete: () => void;
+		/** Opens the share-with-cases dialog. Omitted = entry hidden. */
+		onShare?: () => void;
 	};
 
 	let {
@@ -28,14 +30,22 @@
 		onCopyMdLink,
 		onRename,
 		onMove,
-		onDelete
+		onDelete,
+		onShare
 	}: Props = $props();
+
+	// The synthetic root bucket (folderId 0) is not a real folder.
+	const shareable = $derived(
+		!!onShare &&
+			((contextMenu.source === 'note' && contextMenu.noteId != null) ||
+				(contextMenu.source === 'folder' && !!contextMenu.folderId))
+	);
 </script>
 
 <div
 	class="fixed z-50 min-w-[180px] rounded-md border bg-background p-1 shadow-md"
-	style:left="{contextMenu.x}{irisT("px", $irisLocale)}"
-	style:top="{contextMenu.y}{irisT("px", $irisLocale)}"
+	style:left="{contextMenu.x}px"
+	style:top="{contextMenu.y}px"
 	tabindex="0"
 	role="menu"
 	onclick={(event) => event.stopPropagation()}
@@ -70,6 +80,14 @@
 			onclick={() => onCopyMdLink(contextMenu.noteId)}
 		>
 			{irisT("Copy MD link", $irisLocale)}
+		</Button>
+	{/if}
+
+	{#if shareable}
+		<hr class="my-1" />
+
+		<Button variant="ghost" class="w-full justify-start" onclick={() => onShare?.()}>
+			{irisT("Share with cases…", $irisLocale)}
 		</Button>
 	{/if}
 

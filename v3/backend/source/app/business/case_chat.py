@@ -11,15 +11,21 @@ pulling the API layer back into itself.
 """
 from __future__ import annotations
 
+import base64
+import uuid
 from datetime import datetime, timedelta, timezone
 from typing import Any, Optional
 
+from app.datamgmt.ai_workflows.ai_workflows_db import ai_workflows_db_tokens_today
 from app.db import db
+from app.iris_engine.llm.attachments import ATTACHMENTS_MAX_PER_MESSAGE
+from app.iris_engine.llm.attachments import attachments_sniff
 from app.models.authorization import User
 from app.models.case_chat import (
     STATUS_APPROVED,
     STATUS_DENIED,
     STATUS_PENDING,
+    CaseChatAttachment,
     CaseChatConversation,
     CaseChatEgressAudit,
     CaseChatMessage,
@@ -142,6 +148,17 @@ def rename_conversation(
     return conv
 
 
+def set_auto_approve_write_tools(
+    conv: CaseChatConversation, enabled: bool,
+) -> CaseChatConversation:
+    """Record the analyst's opt-in to run writes without the
+    Approve/Deny card. Whether the admin allows it is the caller's
+    check; the loop re-checks it on every turn."""
+    conv.auto_approve_write_tools = bool(enabled)
+    db.session.commit()
+    return conv
+
+
 # ---- Messages --------------------------------------------------------
 
 def list_messages(conversation_id: int) -> list[CaseChatMessage]:
@@ -170,6 +187,256 @@ def append_message(
     conversation.updated_at = datetime.now(timezone.utc)
     db.session.commit()
     return msg
+
+
+# ---- Attachments -----------------------------------------------------
+
+def create_attachment(
+    *,
+    conversation: CaseChatConversation,
+    user_id: int,
+    filename: str,
+    raw: bytes,
+) -> CaseChatAttachment:
+    """Store a file for the next turn. Raises `AttachmentRejectedError`
+    when the file can't be sent to the model."""
+    sniffed = attachments_sniff(raw)
+    attachment = CaseChatAttachment(
+        conversation_id=conversation.id,
+        user_id=user_id,
+        filename=(filename or 'file').strip()[:255] or 'file',
+        kind=sniffed.kind,
+        media_type=sniffed.media_type,
+        size=len(raw),
+        data=raw,
+    )
+    db.session.add(attachment)
+    db.session.commit()
+    return attachment
+
+
+def get_attachment(attachment_id: int) -> CaseChatAttachment:
+    attachment = db.session.get(CaseChatAttachment, attachment_id)
+    if attachment is None:
+        raise ObjectNotFoundError()
+    return attachment
+
+
+def stage_attachments(
+    conversation_id: int, user_id: int, attachment_ids: list[int],
+) -> list[CaseChatAttachment]:
+    """Mark the attachments of a sent turn, for the run to pick up with it.
+
+    Each must be the caller's, in this conversation, and not sent yet.
+    """
+    if not attachment_ids:
+        return []
+    wanted = list(dict.fromkeys(attachment_ids))
+    if len(wanted) > ATTACHMENTS_MAX_PER_MESSAGE:
+        raise BusinessProcessingError(
+            f'At most {ATTACHMENTS_MAX_PER_MESSAGE} files can be sent at once.')
+    rows = (
+        CaseChatAttachment.query
+        .filter(CaseChatAttachment.id.in_(wanted),
+                CaseChatAttachment.conversation_id == conversation_id,
+                CaseChatAttachment.user_id == user_id,
+                CaseChatAttachment.staged_at.is_(None))
+        .with_for_update()
+        .all()
+    )
+    if len(rows) != len(wanted):
+        db.session.rollback()
+        raise BusinessProcessingError('Unknown or already sent attachment.')
+    now = _now()
+    for row in rows:
+        row.staged_at = now
+    db.session.commit()
+    order = {attachment_id: i for i, attachment_id in enumerate(wanted)}
+    return sorted(rows, key=lambda row: order[row.id])
+
+
+def take_staged_attachments(conversation_id: int) -> list[CaseChatAttachment]:
+    """The attachments sent but not handed to the model yet, oldest first."""
+    return (
+        CaseChatAttachment.query
+        .filter(CaseChatAttachment.conversation_id == conversation_id,
+                CaseChatAttachment.staged_at.isnot(None),
+                CaseChatAttachment.message_id.is_(None))
+        .order_by(CaseChatAttachment.staged_at, CaseChatAttachment.id)
+        .all()
+    )
+
+
+def link_attachments(
+    attachments: list[CaseChatAttachment], message: CaseChatMessage,
+) -> None:
+    for attachment in attachments:
+        attachment.message_id = message.id
+    db.session.commit()
+
+
+def get_attachments_by_id(attachment_ids: set[int]) -> dict[int, CaseChatAttachment]:
+    if not attachment_ids:
+        return {}
+    rows = (
+        CaseChatAttachment.query
+        .filter(CaseChatAttachment.id.in_(attachment_ids))
+        .all()
+    )
+    return {row.id: row for row in rows}
+
+
+# ---- Live-run control ------------------------------------------------
+#
+# One loop run drives a conversation at a time. The run holds a token on
+# the conversation row and beats on it; meanwhile a user turn is queued
+# rather than started, and a stop request raises a flag the run polls.
+# Everything goes through the row (locked where it matters) because the
+# run and the socket steering it may live in different workers.
+
+# A run that hasn't beaten for this long is presumed dead — its worker
+# crashed or was recycled mid-turn — and stops blocking new turns. The
+# loop beats about every second, even while the provider is silent.
+RUN_STALE_AFTER = timedelta(seconds=90)
+
+
+def _now() -> datetime:
+    # Naive UTC, like the column, so the staleness arithmetic can't
+    # trip over the session timezone.
+    return datetime.now(timezone.utc).replace(tzinfo=None)
+
+
+def _lock_conversation(conversation_id: int) -> CaseChatConversation:
+    conv = (
+        CaseChatConversation.query
+        .filter_by(id=conversation_id)
+        .with_for_update()
+        .populate_existing()
+        .first()
+    )
+    if conv is None:
+        raise ObjectNotFoundError()
+    return conv
+
+
+def _run_is_live(conv: CaseChatConversation) -> bool:
+    return (conv.run_token is not None
+            and conv.run_heartbeat_at is not None
+            and _now() - conv.run_heartbeat_at < RUN_STALE_AFTER)
+
+
+def _take_queue(conv: CaseChatConversation) -> list[str]:
+    texts = list(conv.queued_user_texts or [])
+    conv.queued_user_texts = []
+    return texts
+
+
+def claim_run_or_queue(
+    conversation_id: int, text: str,
+) -> tuple[Optional[str], list[str]]:
+    """Start a run for a new user turn, or queue the turn behind the live one.
+
+    Returns `(run_token, texts)`. A `None` token means a run is live and
+    `text` was queued for it to pick up. Otherwise the caller owns the
+    new run and must hand `texts` — anything still queued, then `text` —
+    to the model as the user turn.
+    """
+    conv = _lock_conversation(conversation_id)
+    if _run_is_live(conv):
+        conv.queued_user_texts = [*(conv.queued_user_texts or []), text]
+        db.session.commit()
+        return None, []
+    texts = [*_take_queue(conv), text]
+    token = _start_run(conv)
+    return token, texts
+
+
+def start_run(conversation_id: int) -> str:
+    """Claim the conversation for a run unconditionally (approve / deny
+    resume a paused run, there is nothing to queue behind)."""
+    return _start_run(_lock_conversation(conversation_id))
+
+
+def _start_run(conv: CaseChatConversation) -> str:
+    token = str(uuid.uuid4())
+    conv.run_token = token
+    conv.run_heartbeat_at = _now()
+    conv.interrupt_requested = False
+    db.session.commit()
+    return token
+
+
+def beat_run(conversation_id: int, run_token: str) -> bool:
+    """Heartbeat the run; True when it should stop — a stop was requested,
+    or another run took the conversation over."""
+    owned = (
+        CaseChatConversation.query
+        .filter_by(id=conversation_id, run_token=run_token)
+        .update({'run_heartbeat_at': _now()}, synchronize_session=False)
+    )
+    db.session.commit()
+    if not owned:
+        return True
+    return bool(
+        db.session.query(CaseChatConversation.interrupt_requested)
+        .filter_by(id=conversation_id)
+        .scalar()
+    )
+
+
+def take_queued_texts(conversation_id: int, run_token: str) -> list[str]:
+    """Hand the run the user turns queued since it last looked."""
+    conv = _lock_conversation(conversation_id)
+    texts = _take_queue(conv) if conv.run_token == run_token else []
+    db.session.commit()
+    return texts
+
+
+def finish_run(conversation_id: int, run_token: str) -> list[str]:
+    """End the run — unless user turns were queued meanwhile.
+
+    Returns those turns; the run then carries on with them, its stop
+    request (if any) spent. Atomic with `claim_run_or_queue`
+    under the row lock, so a turn can't be queued behind a run that has
+    already decided to end.
+    """
+    conv = _lock_conversation(conversation_id)
+    if conv.run_token != run_token:
+        db.session.commit()
+        return []
+    texts = _take_queue(conv)
+    conv.interrupt_requested = False
+    if texts:
+        conv.run_heartbeat_at = _now()
+    else:
+        conv.run_token = None
+    db.session.commit()
+    return texts
+
+
+def release_run(conversation_id: int, run_token: str) -> None:
+    """End the run without looking at the queue (error paths). Turns left
+    queued go out with the next user turn. No-op once the run is over."""
+    # The run may be ending on a failed transaction; everything it wrote
+    # was committed as it went, so there is nothing to lose here.
+    db.session.rollback()
+    (
+        CaseChatConversation.query
+        .filter_by(id=conversation_id, run_token=run_token)
+        .update({'run_token': None, 'interrupt_requested': False},
+                synchronize_session=False)
+    )
+    db.session.commit()
+
+
+def request_interrupt(conversation_id: int) -> bool:
+    """Ask the live run to stop. False when no run is live."""
+    conv = _lock_conversation(conversation_id)
+    live = _run_is_live(conv)
+    if live:
+        conv.interrupt_requested = True
+    db.session.commit()
+    return live
 
 
 # ---- Pending tool calls ---------------------------------------------
@@ -231,6 +498,16 @@ def resolve_pending_tool_call(
     row.resolved_by_user_id = user.id
     db.session.commit()
     return row, True
+
+
+def list_pending_tool_call_ids(conversation_id: int) -> list[int]:
+    return [
+        row.id for row in
+        CaseChatPendingToolCall.query
+        .filter_by(conversation_id=conversation_id, status=STATUS_PENDING)
+        .order_by(CaseChatPendingToolCall.created_at, CaseChatPendingToolCall.id)
+        .all()
+    ]
 
 
 def count_pending_tool_calls(
@@ -422,8 +699,8 @@ def sum_tokens_today(*, user_id: Optional[int] = None) -> int:
         from app.models.alerts import AlertAnalysis
         background = db.session.query(db.func.sum(AlertAnalysis.tokens)).filter(
             AlertAnalysis.updated >= midnight).scalar()
-        return int(query.scalar() or 0) + int(background or 0)
-    return int(query.scalar() or 0)
+        return int(query.scalar() or 0) + ai_workflows_db_tokens_today(user_id=user_id) + int(background or 0)
+    return int(query.scalar() or 0) + ai_workflows_db_tokens_today(user_id=user_id)
 
 
 def list_egress_audit(
@@ -548,6 +825,12 @@ def dpo_export_for_user(user_id: int) -> dict[str, Any]:
             .order_by(CaseChatEgressAudit.created_at.asc())
             .all()
         )
+        attachments = (
+            CaseChatAttachment.query
+            .filter(CaseChatAttachment.conversation_id == conv.id)
+            .order_by(CaseChatAttachment.id.asc())
+            .all()
+        )
         conv_payload.append({
             'id': conv.id,
             'case_id': conv.case_id,
@@ -578,6 +861,16 @@ def dpo_export_for_user(user_id: int) -> dict[str, Any]:
                     'created_at': e.created_at.isoformat() if e.created_at else None,
                 }
                 for e in egress
+            ],
+            'attachments': [
+                {
+                    'id': a.id, 'message_id': a.message_id,
+                    'filename': a.filename, 'kind': a.kind,
+                    'media_type': a.media_type, 'size': a.size,
+                    'data_base64': base64.b64encode(bytes(a.data)).decode('ascii'),
+                    'created_at': a.created_at.isoformat() if a.created_at else None,
+                }
+                for a in attachments
             ],
         })
     return {

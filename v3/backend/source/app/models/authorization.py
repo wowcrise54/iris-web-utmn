@@ -26,6 +26,7 @@ from sqlalchemy import JSON
 from sqlalchemy import Boolean
 from sqlalchemy import Column
 from sqlalchemy import ForeignKey
+from sqlalchemy import Index
 from sqlalchemy import Integer
 from sqlalchemy import LargeBinary
 from sqlalchemy import String
@@ -93,6 +94,28 @@ class Permissions(enum.Enum):
     # on cases where the holder already has full access — see
     # `/api/v2/cases/<id>/access/*`.
     case_access_manage = 0x8000000
+
+    # Curate the vulnerability catalogue: edit any entry (not only the
+    # ones the holder created). Deleting and merging entries stays with
+    # server administrators.
+    vulnerabilities_write = 0x10000000
+
+    # See any vulnerability data: the catalogue, the findings on the case
+    # and registry assets the holder can already see, the war-room matrix
+    # and tracked entries. Without it, vulnerability data is hidden
+    # everywhere (on top of the case / registry access checks).
+    vulnerabilities_read = 0x20000000
+    # Add catalogue entries (public quick add or private IRIS-VULN-*),
+    # record and update findings on the assets the holder can write, and
+    # track vulnerabilities on war rooms. Requires `vulnerabilities_read`.
+    vulnerabilities_create = 0x40000000
+
+    # See AI workflows, their runs (on the entities the holder can
+    # access) and use the keystore entries shared with them.
+    ai_workflows_read = 0x80000000
+    # Create and edit AI workflows (owned by the holder) and keystore
+    # entries. Runs always act within the owner's own permissions.
+    ai_workflows_write = 0x100000000
 
 
 class WarRoomAccessLevel(enum.Enum):
@@ -182,6 +205,12 @@ class UserCaseAccess(db.Model):
 
 class UserCaseEffectiveAccess(db.Model):
     __tablename__ = "user_case_effective_access"
+    # Not unique, although each (user, case) pair should appear once:
+    # existing databases hold duplicates, and the writers are
+    # check-then-insert. See migration c3e8f1a4d726.
+    __table_args__ = (
+        Index('ix_user_case_effective_access_user_id_case_id', 'user_id', 'case_id'),
+    )
 
     id = Column(BigInteger, primary_key=True, nullable=False)
     user_id = Column(BigInteger, ForeignKey('user.id'), nullable=False)
@@ -190,8 +219,6 @@ class UserCaseEffectiveAccess(db.Model):
 
     user = relationship('User')
     case = relationship('Cases')
-
-    UniqueConstraint('case_id', 'user_id')
 
 
 class UserOrganisation(db.Model):

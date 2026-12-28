@@ -15,7 +15,8 @@
 -->
 <script lang="ts">
 	import { translate as irisT, useLocale } from '$lib/i18n/context';
-	const locale = useLocale();
+	const irisLocale = useLocale();
+
 	import { onMount, type Snippet } from 'svelte';
 	import { mode } from 'mode-watcher';
 	import type {
@@ -352,7 +353,7 @@
 			? 'ring-2 ring-inset ring-primary/40'
 			: ''}"
 		role="application"
-		aria-label={irisT('Graph canvas', $locale)}
+		aria-label={irisT("Graph canvas", $irisLocale)}
 		tabindex={clickToUse ? 0 : undefined}
 		data-testid="cytoscape-canvas"
 		oncontextmenu={(e) => e.preventDefault()}
@@ -363,7 +364,7 @@
 			class="pointer-events-none absolute bottom-2 left-1/2 z-10 -translate-x-1/2 whitespace-nowrap rounded-full border bg-background px-2 py-0.5 text-2xs text-muted-foreground opacity-0 transition-opacity duration-150 group-hover/cy:opacity-100"
 			data-testid="cytoscape-click-to-use"
 		>
-			Click to zoom
+			{irisT("Click to zoom", $irisLocale)}
 		</div>
 	{/if}
 	{#if nodeTooltip && tip}

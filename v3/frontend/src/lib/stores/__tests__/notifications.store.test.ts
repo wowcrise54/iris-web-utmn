@@ -6,10 +6,10 @@
  * transitions: refresh(), receive(), markRead(), markAllRead() — the
  * socket bridge is mocked so we don't need a live server.
  */
-import { describe, it, expect, vi, beforeEach } from 'vitest';
+import { describe, it, expect, vi, beforeEach, afterEach } from 'vitest';
 import { get } from 'svelte/store';
 
-vi.mock('$app/environment', () => ({ browser: true }));
+vi.mock('$app/environment', () => ({ browser: true, dev: false }));
 vi.mock('$env/dynamic/public', () => ({ env: { PUBLIC_EXTERNAL_API_URL: '' } }));
 
 // Silence the real socket — we don't need it for these tests. `io()`
@@ -36,8 +36,10 @@ vi.mock('$lib/services/notifications.service', () => ({
 	}
 }));
 
-import { notifications } from '../notifications.store';
+import { notifications, showServerToast } from '../notifications.store';
+import { toasts } from '../toast.store';
 import { NotificationsService } from '$lib/services/notifications.service';
+import { io } from 'socket.io-client';
 
 const makeNotif = (id: number, read = false) => ({
 	id,
@@ -175,5 +177,167 @@ describe('notifications store', () => {
 		const state = get(notifications);
 		expect(state.items).toHaveLength(0);
 		expect(state.unreadCount).toBe(0);
+	});
+
+	it('onSocketEvent() binds extra listeners on the shared socket', async () => {
+		const handler = vi.fn();
+		const off = notifications.onSocketEvent('ai_suggestion', handler);
+		(NotificationsService.list as unknown as ReturnType<typeof vi.fn>).mockResolvedValueOnce({
+			ok: true,
+			status: 200,
+			data: { data: [], unread_count: 0 }
+		});
+
+		await notifications.initialize();
+
+		const ioMock = io as unknown as ReturnType<typeof vi.fn>;
+		const socket = ioMock.mock.results[ioMock.mock.results.length - 1].value as {
+			on: ReturnType<typeof vi.fn>;
+		};
+		const call = socket.on.mock.calls.find(([event]) => event === 'ai_suggestion');
+		expect(call).toBeDefined();
+		call![1]({ action: 'created' });
+		expect(handler).toHaveBeenCalledWith({ action: 'created' });
+		off();
+		notifications.reset();
+	});
+
+	it('watchRoom() joins on every connect and leaves once on unsubscribe', async () => {
+		const off = notifications.watchRoom('room_watch', 'room_unwatch', { run_uuid: 'r1' });
+		(NotificationsService.list as unknown as ReturnType<typeof vi.fn>).mockResolvedValueOnce({
+			ok: true,
+			status: 200,
+			data: { data: [], unread_count: 0 }
+		});
+
+		await notifications.initialize();
+
+		const ioMock = io as unknown as ReturnType<typeof vi.fn>;
+		const socket = ioMock.mock.results[ioMock.mock.results.length - 1].value as {
+			on: ReturnType<typeof vi.fn>;
+			emit: ReturnType<typeof vi.fn>;
+			connected?: boolean;
+		};
+		const onConnect = socket.on.mock.calls.find(([event]) => event === 'connect')![1];
+		onConnect();
+		onConnect();
+		const joins = socket.emit.mock.calls.filter(([event]) => event === 'room_watch');
+		expect(joins).toEqual([
+			['room_watch', { run_uuid: 'r1' }],
+			['room_watch', { run_uuid: 'r1' }]
+		]);
+
+		socket.connected = true;
+		off();
+		off();
+		const leaves = socket.emit.mock.calls.filter(([event]) => event === 'room_unwatch');
+		expect(leaves).toEqual([['room_unwatch', { run_uuid: 'r1' }]]);
+		onConnect();
+		expect(socket.emit.mock.calls.filter(([event]) => event === 'room_watch')).toHaveLength(2);
+		notifications.reset();
+	});
+
+	it('watchRoom() resolves a function payload at each join and passes the ack', async () => {
+		let node = 'a';
+		const onAck = vi.fn();
+		const off = notifications.watchRoom('room_join', 'room_leave', () => ({ node }), onAck);
+		(NotificationsService.list as unknown as ReturnType<typeof vi.fn>).mockResolvedValueOnce({
+			ok: true,
+			status: 200,
+			data: { data: [], unread_count: 0 }
+		});
+		await notifications.initialize();
+		const ioMock = io as unknown as ReturnType<typeof vi.fn>;
+		const socket = ioMock.mock.results[ioMock.mock.results.length - 1].value as {
+			on: ReturnType<typeof vi.fn>;
+			emit: ReturnType<typeof vi.fn>;
+			connected?: boolean;
+		};
+		const onConnect = socket.on.mock.calls.find(([event]) => event === 'connect')![1];
+		onConnect();
+		node = 'b';
+		onConnect();
+		const joins = socket.emit.mock.calls.filter(([event]) => event === 'room_join');
+		expect(joins.map(([, payload]) => payload)).toEqual([{ node: 'a' }, { node: 'b' }]);
+		joins[1][2]({ ok: true });
+		expect(onAck).toHaveBeenCalledWith({ ok: true });
+		socket.connected = true;
+		off();
+		expect(socket.emit.mock.calls.filter(([event]) => event === 'room_leave')).toEqual([
+			['room_leave', { node: 'b' }]
+		]);
+		notifications.reset();
+	});
+
+	it('emit() only sends on a live connection', async () => {
+		expect(notifications.emit('ping', { a: 1 })).toBe(false);
+		(NotificationsService.list as unknown as ReturnType<typeof vi.fn>).mockResolvedValueOnce({
+			ok: true,
+			status: 200,
+			data: { data: [], unread_count: 0 }
+		});
+		await notifications.initialize();
+		const ioMock = io as unknown as ReturnType<typeof vi.fn>;
+		const socket = ioMock.mock.results[ioMock.mock.results.length - 1].value as {
+			emit: ReturnType<typeof vi.fn>;
+			connected?: boolean;
+		};
+		expect(notifications.emit('ping', { a: 1 })).toBe(false);
+		socket.connected = true;
+		const onAck = vi.fn();
+		expect(notifications.emit('ping', { a: 1 }, onAck)).toBe(true);
+		expect(socket.emit).toHaveBeenCalledWith('ping', { a: 1 }, onAck);
+		notifications.reset();
+	});
+});
+
+describe('server toasts', () => {
+	beforeEach(() => {
+		vi.useFakeTimers();
+		get(toasts).forEach((t) => toasts.dismiss(t.id));
+	});
+
+	afterEach(() => {
+		vi.useRealTimers();
+	});
+
+	const push = (patch: Record<string, unknown> = {}) =>
+		showServerToast({
+			title: 'Hello',
+			body: 'there',
+			link: '/case/1',
+			severity: 'critical',
+			timeout_seconds: 2,
+			...patch
+		} as Parameters<typeof showServerToast>[0]);
+
+	it('maps the severity to a variant and keeps the link', () => {
+		push();
+		expect(get(toasts)[0]).toMatchObject({
+			title: 'Hello',
+			description: 'there',
+			variant: 'destructive',
+			link: { href: '/case/1', label: 'Open' }
+		});
+	});
+
+	it('closes after the timeout', () => {
+		push();
+		vi.advanceTimersByTime(1999);
+		expect(get(toasts)).toHaveLength(1);
+		vi.advanceTimersByTime(1);
+		expect(get(toasts)).toHaveLength(0);
+	});
+
+	it('stays until closed with a timeout of 0', () => {
+		push({ timeout_seconds: 0, severity: null });
+		vi.advanceTimersByTime(3_600_000);
+		expect(get(toasts)).toHaveLength(1);
+		expect(get(toasts)[0].variant).toBe('default');
+	});
+
+	it('ignores a toast without a title', () => {
+		push({ title: '' });
+		expect(get(toasts)).toHaveLength(0);
 	});
 });

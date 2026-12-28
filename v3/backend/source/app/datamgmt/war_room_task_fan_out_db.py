@@ -1,6 +1,6 @@
 from sqlalchemy import select
 
-from app.business.war_room_task_fan_out import InvalidFanOut, default_task_status_id, fan_out_tags
+from app.business.legacy_war_room_task_fan_out import InvalidFanOut, default_task_status_id, fan_out_tags
 from app.datamgmt.case.case_tasks_db import stage_task
 from app.db import db
 from app.models.authorization import CaseAccessLevel, User, UserCaseEffectiveAccess

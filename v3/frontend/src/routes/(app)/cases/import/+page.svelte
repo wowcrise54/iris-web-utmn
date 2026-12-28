@@ -165,7 +165,18 @@
 	});
 
 	const willCreate = $derived(lookupRows.filter((r) => r.entry.will_create));
-	const needsDecision = $derived(lookupRows.filter((r) => r.entry.requires_decision));
+	// The bundle's customer is chosen on the confirm step, from the customers
+	// the operator can use, rather than mapped here like a reference row.
+	const needsDecision = $derived(
+		lookupRows.filter((r) => r.entry.requires_decision && r.lookup !== 'customer')
+	);
+	// How the server reports a bundle customer that is not one the operator
+	// can use here — whether it is missing or someone else's — when they may
+	// not create customers either: the import needs a customer picked for it.
+	const customerToReplace = $derived(
+		lookupRows.find((r) => r.lookup === 'customer' && r.entry.requires_decision) ?? null
+	);
+	const customerNeedsChoice = $derived(customerToReplace !== null);
 
 	// Every principal the operator chose to `map` needs a real target, and
 	// every reference row the server refuses to invent needs a choice.
@@ -566,9 +577,9 @@
 			{#if step !== 'upload' && inspection}
 				<div class="w-full max-w-4xl rounded-lg border p-5">
 					<div class="flex flex-wrap items-baseline justify-between gap-2">
-						<h2 class="text-base font-semibold">{inspection.case.name ?? 'Unnamed case'}</h2>
+						<h2 class="text-base font-semibold">{inspection.case.name ?? irisT("Unnamed case", $irisLocale)}</h2>
 						<span class="text-xs text-muted-foreground">
-							{inspection.manifest.source_organisation ?? 'Unknown source'}
+							{inspection.manifest.source_organisation ?? irisT("Unknown source", $irisLocale)}
 							{#if inspection.manifest.source_iris_version}{irisT("· IRIS", $irisLocale)} {inspection.manifest.source_iris_version}
 							{/if}
 							{#if inspection.manifest.exported_by}{irisT("· exported by", $irisLocale)} {inspection.manifest.exported_by}
@@ -665,7 +676,7 @@
 											>
 												<SelectTrigger class="w-64">
 													{directory.find((u) => u.user_id === decision.target_user_id)
-														?.user_name ?? 'Choose a user'}
+														?.user_name ?? irisT("Choose a user", $irisLocale)}
 												</SelectTrigger>
 												<SelectContent>
 													{#each directory as user (user.user_id)}
@@ -712,7 +723,7 @@
 				<div class="w-full max-w-4xl rounded-lg border p-5">
 					<h2 class="text-base font-semibold">{irisT("Reference data", $irisLocale)}</h2>
 
-					{#if needsDecision.length === 0 && willCreate.length === 0}
+					{#if needsDecision.length === 0 && willCreate.length === 0 && !customerNeedsChoice}
 						<p class="mt-1 text-sm text-muted-foreground">
 							{irisT("Everything the bundle refers to already exists on this instance.", $irisLocale)}
 						</p>
@@ -756,7 +767,7 @@
 											onValueChange={(value) => setLookupTarget(row.entry.ref, Number(value))}
 										>
 											<SelectTrigger class="w-56">
-												{options.find((o) => o.id === chosen)?.name ?? 'Choose a replacement'}
+												{options.find((o) => o.id === chosen)?.name ?? irisT("Choose a replacement", $irisLocale)}
 											</SelectTrigger>
 											<SelectContent>
 												{#each options as option (option.id)}
@@ -774,6 +785,16 @@
 							{/each}
 						</ul>
 					{/if}
+
+					{#if customerToReplace}
+						<div class="mt-4 flex items-start gap-2 text-xs text-muted-foreground">
+							<InfoIcon size={14} class="mt-0.5 shrink-0" />
+							<span>
+								{irisT("The bundle's customer, \"", $irisLocale)}{customerToReplace.entry.name ??
+									customerToReplace.entry.ref}{irisT("\", is not one you can use on this instance — you will\n\t\t\t\t\t\t\t\tchoose the case's customer on the next step.", $irisLocale)}
+							</span>
+						</div>
+					{/if}
 				</div>
 			{/if}
 
@@ -781,13 +802,17 @@
 				<div class="w-full max-w-4xl rounded-lg border p-5">
 					<h2 class="text-base font-semibold">{irisT("Customer", $irisLocale)}</h2>
 					<p class="mt-1 text-sm text-muted-foreground">
-						{irisT("Leave this alone to keep the customer named in the bundle — it will be matched by name,\n\t\t\t\t\t\tand created here if it doesn't exist yet.", $irisLocale)}
+						{#if customerNeedsChoice}
+							{irisT("The customer named in the bundle is not one you can use on this instance — choose the\n\t\t\t\t\t\t\tcustomer this case belongs to.", $irisLocale)}
+						{:else}
+							{irisT("Leave this alone to keep the customer named in the bundle — it will be matched by\n\t\t\t\t\t\t\tname, and created here if it doesn't exist yet.", $irisLocale)}
+						{/if}
 					</p>
 					<div class="mt-3 flex items-center gap-2">
 						<CustomerPicker
 							value={customerId}
 							selectedLabel={customerLabel}
-							placeholder={irisT("Keep the bundle's customer", $irisLocale)}
+							placeholder={customerNeedsChoice ? irisT("Choose a customer", $irisLocale) : irisT("Keep the bundle's customer", $irisLocale)}
 							disabled={busy}
 							onChange={(value, label) => {
 								customerId = value;
@@ -829,7 +854,7 @@
 									>
 										<SelectTrigger class="w-40">
 											{ACCESS_LEVELS.find((l) => l.value === String(grant?.access_level))?.label ??
-												'No access'}
+												irisT("No access", $irisLocale)}
 										</SelectTrigger>
 										<SelectContent>
 											<SelectItem value={NO_ACCESS}>{irisT("No access", $irisLocale)}</SelectItem>
@@ -895,7 +920,7 @@
 						{irisT("Continue", $irisLocale)}
 					</Button>
 				{:else}
-					<Button onclick={applyImport} disabled={busy}>
+					<Button onclick={applyImport} disabled={busy || (customerNeedsChoice && !customerId)}>
 						{#if busy}
 							<RefreshCwIcon size={14} class="mr-2 animate-spin" />
 							{irisT("Importing…", $irisLocale)}{:else}{irisT("Import case", $irisLocale)}{/if}

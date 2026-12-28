@@ -17,7 +17,8 @@
 #  Inc., 51 Franklin Street, Fifth Floor, Boston, MA  02110-1301, USA.
 
 from collections import Counter
-from datetime import datetime, timedelta, timezone
+from datetime import datetime, timedelta
+from datetime import timezone
 
 from app.db import db
 from app.blueprints.iris_user import iris_current_user
@@ -39,17 +40,32 @@ from app.datamgmt.case.case_events_db import update_event_iocs
 from app.datamgmt.case.case_events_db import get_case_event
 from app.datamgmt.case.case_events_db import get_event_assets_ids
 from app.datamgmt.case.case_events_db import get_event_iocs_ids
+from app.datamgmt.case.case_events_db import get_event_assets_roles
+from app.datamgmt.case.case_events_db import get_event_iocs_roles
 from app.datamgmt.case.case_events_db import delete_event
 from app.iris_engine.utils.common import parse_bf_date_format
 from app.iris_engine.utils.tracker import track_activity
 from app.iris_engine.utils.collab import collab_notify
+from app.business.case_graph_cleanup import case_graph_cleanup_edges
+from app.business.case_graph_cleanup import case_graph_cleanup_notify
 from app.iris_engine.module_handler.module_handler import call_modules_hook
 from app.business.case_timelines import attach_event_to_default_timeline_if_unset
 from app.business.case_timelines import set_event_timelines
+from app.business.case_timelines import check_event_timeline_ids
+from app.business.case_links import case_links_check_assets
+from app.business.case_links import case_links_check_iocs
+from app.business.events_search import events_search_check_ids
+from app.datamgmt.case.case_events_search_db import events_search_get_events
 
 
 def events_create(case_identifier, event: CasesEvent, event_category_id, event_assets,
-                  event_iocs, sync_iocs_assets, timeline_ids=None, *, asset_roles=None, ioc_roles=None) -> CasesEvent:
+                  event_iocs, sync_iocs_assets, timeline_ids=None,
+                  event_assets_roles=None, event_iocs_roles=None) -> CasesEvent:
+    # Checked before the event is written, so a rejected request leaves no event behind
+    if timeline_ids is not None:
+        check_event_timeline_ids(case_identifier, timeline_ids)
+    event_assets = case_links_check_assets(case_identifier, event_assets, 'event_assets')
+    event_iocs = case_links_check_iocs(case_identifier, event_iocs, 'event_iocs')
 
     event.case_id = case_identifier
     event.event_added = datetime.utcnow()
@@ -65,11 +81,12 @@ def events_create(case_identifier, event: CasesEvent, event_category_id, event_a
 
     setattr(event, 'event_category_id', event_category_id)
 
-    success, log = update_event_assets(event.event_id, case_identifier, event_assets, event_iocs, sync_iocs_assets, roles=asset_roles)
+    success, log = update_event_assets(event.event_id, case_identifier, event_assets, event_iocs, sync_iocs_assets,
+                                       roles=event_assets_roles)
     if not success:
         raise BusinessProcessingError('Error while saving linked assets', data=log)
 
-    success, log = update_event_iocs(event.event_id, case_identifier, event_iocs, roles=ioc_roles)
+    success, log = update_event_iocs(event.event_id, case_identifier, event_iocs, roles=event_iocs_roles)
     if not success:
         raise BusinessProcessingError('Error while saving linked iocs', data=log)
 
@@ -85,6 +102,7 @@ def events_create(case_identifier, event: CasesEvent, event_category_id, event_a
     event = call_modules_hook('on_postload_event_create', event, caseid=case_identifier)
 
     track_activity(f'added event "{event.event_title}"', caseid=case_identifier)
+    case_graph_cleanup_notify(case_identifier, 'created', 'event', event.event_id)
     return event
 
 
@@ -103,8 +121,25 @@ def events_get_iocs_ids(event: CasesEvent) -> list[int]:
     return get_event_iocs_ids(event.event_id, event.case_id)
 
 
+def events_get_assets_roles(event: CasesEvent) -> dict:
+    """`{asset_id: role}` of the assets linked to the event."""
+    return get_event_assets_roles(event.event_id, event.case_id)
+
+
+def events_get_iocs_roles(event: CasesEvent) -> dict:
+    """`{ioc_id: role}` of the IOCs linked to the event."""
+    return get_event_iocs_roles(event.event_id, event.case_id)
+
+
 def events_update(event: CasesEvent, event_category_id, event_assets, event_iocs,
-                  event_sync_iocs_assets, timeline_ids=None, *, asset_roles=None, ioc_roles=None) -> CasesEvent:
+                  event_sync_iocs_assets, timeline_ids=None,
+                  event_assets_roles=None, event_iocs_roles=None) -> CasesEvent:
+    """`event_assets_roles` / `event_iocs_roles` are `{id: role}`; None
+    keeps the role each linked object already had."""
+    # Checked before the changes are committed, so a rejected request leaves the event as it was
+    event_assets = case_links_check_assets(event.case_id, event_assets, 'event_assets')
+    event_iocs = case_links_check_iocs(event.case_id, event_iocs, 'event_iocs')
+
     add_obj_history_entry(event, 'updated')
 
     update_timeline_state(event.case_id)
@@ -114,11 +149,12 @@ def events_update(event: CasesEvent, event_category_id, event_assets, event_iocs
 
     setattr(event, 'event_category_id', event_category_id)
 
-    success, log = update_event_assets(event.event_id, event.case_id, event_assets, event_iocs, event_sync_iocs_assets, roles=asset_roles)
+    success, log = update_event_assets(event.event_id, event.case_id, event_assets, event_iocs, event_sync_iocs_assets,
+                                       roles=event_assets_roles)
     if not success:
         raise BusinessProcessingError('Error while saving linked assets', data=log)
 
-    success, log = update_event_iocs(event.event_id, event.case_id, event_iocs, roles=ioc_roles)
+    success, log = update_event_iocs(event.event_id, event.case_id, event_iocs, roles=event_iocs_roles)
     if not success:
         raise BusinessProcessingError('Error while saving linked iocs', data=log)
 
@@ -128,15 +164,53 @@ def events_update(event: CasesEvent, event_category_id, event_assets, event_iocs
     event = call_modules_hook('on_postload_event_update', event, caseid=event.case_id)
 
     track_activity(f"updated event \"{event.event_title}\"", caseid=event.case_id)
+    case_graph_cleanup_notify(event.case_id, 'updated', 'event', event.event_id)
     return event
 
 
 def events_delete(user, event: CasesEvent):
+    # The graph edges of the event go in the same transaction as the event
+    case_graph_cleanup_edges(event.case_id, 'event', [event.event_id])
     delete_event(user.id, event)
 
     call_modules_hook('on_postload_event_delete', event.event_id, caseid=event.case_id)
     collab_notify(event.case_id, 'events', 'deletion', event.event_id)
     track_activity(f'deleted event "{event.event_title}" in timeline', event.case_id)
+    case_graph_cleanup_notify(event.case_id, 'deleted', 'event', event.event_id)
+
+
+def events_convert_date(date_value: str) -> dict:
+    """Best-effort parse of a free-form date into the event form's date/time/tz fields.
+
+    Backs the "magic" date converter of the event dialog. Unix timestamps
+    (seconds or milliseconds) are read as UTC; naive dates default to +00:00.
+    """
+    value = (date_value or '').strip()
+    if not value:
+        raise BusinessProcessingError('No date provided')
+
+    if value.isdigit() and len(value) in (10, 13):
+        seconds = int(value) / 1000 if len(value) == 13 else int(value)
+        parsed_date = datetime.fromtimestamp(seconds, tz=timezone.utc)
+    else:
+        parsed_date = parse_bf_date_format(value)
+
+    if parsed_date is None:
+        raise BusinessProcessingError('Unable to find a matching date format')
+
+    tz = '+00:00'
+    offset = parsed_date.utcoffset()
+    if offset is not None:
+        total_minutes = int(offset.total_seconds()) // 60
+        sign = '-' if total_minutes < 0 else '+'
+        hours, minutes = divmod(abs(total_minutes), 60)
+        tz = f'{sign}{hours:02d}:{minutes:02d}'
+
+    return {
+        'date': parsed_date.strftime('%Y-%m-%d'),
+        'time': parsed_date.strftime('%H:%M:%S.%f')[:-3],
+        'tz': tz
+    }
 
 
 _HISTOGRAM_STEPS = (60, 300, 900, 3600, 21600, 86400, 604800, 2592000, 31536000)
@@ -244,7 +318,6 @@ def events_list_filtered(case_identifier, filters, page: int = 1, per_page: int 
 
         if include_stats:
             stats_rows.append(row)
-
         ras = row._asdict()
         ras['event_date'] = ras['event_date'].strftime('%Y-%m-%dT%H:%M:%S.%f')
         ras['event_date_wtz'] = ras['event_date_wtz'].strftime('%Y-%m-%dT%H:%M:%S.%f') \
@@ -262,7 +335,8 @@ def events_list_filtered(case_identifier, filters, page: int = 1, per_page: int 
                 'asset_type': asset.type,
                 'ip': asset.asset_ip,
                 'description': asset.asset_description,
-                'compromised': asset.asset_compromise_status_id == CompromiseStatus.compromised.value
+                'compromised': asset.asset_compromise_status_id == CompromiseStatus.compromised.value,
+                'role': asset.role or 'involved'
             }
             for asset in assets_cache
             if asset.event_id == ras['event_id']
@@ -277,7 +351,8 @@ def events_list_filtered(case_identifier, filters, page: int = 1, per_page: int 
                     'id': ioc.ioc_id,
                     'name': f'{ioc.ioc_value}',
                     'ioc_value': ioc.ioc_value,
-                    'description': ioc.ioc_description
+                    'description': ioc.ioc_description,
+                    'role': ioc.role or 'involved'
                 })
         ras['iocs'] = event_iocs
         ras['timeline_ids'] = timelines_by_event.get(ras['event_id'], [])
@@ -367,3 +442,33 @@ def events_list_filtered(case_identifier, filters, page: int = 1, per_page: int 
     if include_stats:
         result['statistics'] = _timeline_statistics(stats_rows)
     return result
+
+
+def events_set_flag(case_identifier, event_ids, flagged) -> int:
+    """Flag or unflag a selection of events of the case in one transaction.
+
+    Each event gets its history entry and its `on_postload_event_update`
+    hook, as if it had been flagged on its own. Returns how many events
+    changed state.
+    """
+    cleaned = events_search_check_ids(case_identifier, event_ids)
+    flagged = bool(flagged)
+    action = 'flagged' if flagged else 'unflagged'
+
+    changed = [event for event in events_search_get_events(case_identifier, cleaned)
+               if bool(event.event_is_flagged) != flagged]
+    if not changed:
+        return 0
+
+    for event in changed:
+        event.event_is_flagged = flagged
+        add_obj_history_entry(event, action)
+
+    update_timeline_state(case_identifier)
+    db.session.commit()
+
+    for event in changed:
+        call_modules_hook('on_postload_event_update', event, caseid=case_identifier)
+
+    track_activity(f'{action} {len(changed)} event(s) in timeline', caseid=case_identifier)
+    return len(changed)

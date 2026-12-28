@@ -20,8 +20,10 @@
 	 * to `.iris-triage` so nothing leaks into the rest of the app.
 	 */
 	import { getContext, onDestroy, onMount } from 'svelte';
-	import { Check, Copy } from 'lucide-svelte';
+	import { page as appPage } from '$app/state';
+	import { Check, Copy, EllipsisIcon, LinkIcon, PencilIcon } from 'lucide-svelte';
 	import type { Alert } from '$lib/types/resources/alert';
+	import { AiSuggestionsChip, AiSuggestionsPanel } from '$lib/components/ai-suggestions';
 	import type { AlertCluster } from '$lib/types/resources/alert-cluster';
 	import type { AlertQueueUnit } from '$lib/types/resources/alert-queue-unit';
 	import type { Asset } from '$lib/types/resources/asset';
@@ -50,7 +52,14 @@
 	import { current_user } from '$lib/stores/auth.store';
 	import ConfirmationDialog from '$lib/components/ui/dialog/ConfirmationDialog.svelte';
 	import AlertAssetEditDialog from '../alert-asset-edit-dialog.svelte';
-	import { hasChanges, saveAlertAsset, saveAlertIoc } from '../../helpers/alert-observables';
+	import {
+		alertAssetsCount,
+		alertIocsCount,
+		hasChanges,
+		saveAlertAsset,
+		saveAlertIoc
+	} from '../../helpers/alert-observables';
+	import { fullAlertObservables } from '../../helpers/full-alert-observables.svelte';
 	import { getClosedAlertStatusId } from '../../helpers/alert-status';
 	import { clampSplitQueueWidth, SPLIT_QUEUE_KEY_STEP } from './split-resize';
 	import { clusterSelectionState, flattenAlertQueueUnits } from '$lib/utils/alert-queue';
@@ -112,6 +121,8 @@
 		page: number;
 		perPage: number;
 		selected: Record<number, boolean>;
+		/** Selection mode: the checkboxes only show while it is on. */
+		selecting?: boolean;
 		/** Which column the queue is ordered by, and in which direction. */
 		sort: AlertSortState;
 		/** Which quick-filter tab is active. `null` = All open (no owner filter). */
@@ -130,6 +141,18 @@
 		 * view uses, so the two views can never drift apart.
 		 */
 		selectionBar?: import('svelte').Snippet;
+		/**
+		 * How many alerts the selection holds when it reaches past this
+		 * page — every alert matching the search, say. The bar counts the
+		 * ticked rows of the page without it.
+		 */
+		selectionTotal?: number;
+		/**
+		 * Optional line under the bulk actions on what the selection
+		 * reaches — the offer to select the whole search, and the progress
+		 * of a bulk action.
+		 */
+		selectionScope?: import('svelte').Snippet;
 		/** Whether the filter panel is currently open (used to toggle the button label). */
 		filterPanelOpen?: boolean;
 		/** Called when the user clicks the "+ Filter" button. */
@@ -143,6 +166,7 @@
 		onSelectAll: (checked: boolean) => void;
 		onAssignToMe: (alert: Alert) => void;
 		onAssign: (alert: Alert) => void;
+		onUnassign: (alert: Alert) => void;
 		onEscalate: (alert: Alert) => void;
 		onMerge: (alert: Alert) => void;
 		onClose: (alert: Alert) => void;
@@ -198,11 +222,14 @@
 		page,
 		perPage,
 		selected,
+		selecting = false,
 		sort,
 		queueTab,
 		queueCounts,
 		filterBar,
 		selectionBar,
+		selectionTotal,
+		selectionScope,
 		filterPanelOpen = false,
 		onOpenFilters,
 		shortcutsEnabled = true,
@@ -212,6 +239,7 @@
 		onSelectAll,
 		onAssignToMe,
 		onAssign,
+		onUnassign,
 		onEscalate,
 		onMerge,
 		onClose,
@@ -276,7 +304,8 @@
 	let rowEls = $state<Record<number, HTMLElement | undefined>>({});
 	let showAssignMenu = $state<boolean>(false);
 	let showStatusMenu = $state<boolean>(false);
-	let showModulesMenu = $state<boolean>(false);
+	let showMoreMenu = $state<boolean>(false);
+	let showShareMenu = $state<boolean>(false);
 
 	// Buttons contributed by modules that registered
 	// `on_manual_trigger_alert`. Triggering one writes to the alert, so
@@ -288,7 +317,7 @@
 
 	let queuedEnrichment = $state<{ alertId: number; checks: Record<number, string> } | null>(null);
 	const triggerHook = async (alert: Alert, hookOption: HookOption) => {
-		showModulesMenu = false;
+		showMoreMenu = false;
 		const result = await callAlertHook([alert.alert_id], hookOption);
 		if (result.status === 'success' && hookOption.module_name === 'IRIS OpenCTI' && alert.iocs.length) {
 			queuedEnrichment = {
@@ -339,6 +368,20 @@
 	};
 
 	onDestroy(() => clearTimeout(copiedTimer));
+
+	// The list card's "Share" and "Markdown Link" items: a link to the
+	// alert's own page, raw or wrapped for a note or comment.
+	const alertUrl = (alert: Alert) => `${appPage.url.origin}/alerts/${alert.alert_id}`;
+
+	const shareAlert = async (alert: Alert, markdown: boolean) => {
+		showShareMenu = false;
+		const url = alertUrl(alert);
+		const text = markdown ? `[<i class="fa-solid fa-bell"></i> #${alert.alert_id}](${url})` : url;
+		await copyValue(text, `share-${alert.alert_id}`);
+		if (copiedKey === `share-${alert.alert_id}`) {
+			toast({ title: irisT("Link copied", $irisLocale), variant: 'success' });
+		}
+	};
 
 	// ---- resizable divider between queue and detail ----
 	//
@@ -427,7 +470,8 @@
 			const wrap = (e.target as HTMLElement | null)?.closest('.menu-wrap');
 			if (wrap?.getAttribute('data-menu') !== 'assign') showAssignMenu = false;
 			if (wrap?.getAttribute('data-menu') !== 'status') showStatusMenu = false;
-			if (wrap?.getAttribute('data-menu') !== 'modules') showModulesMenu = false;
+			if (wrap?.getAttribute('data-menu') !== 'more') showMoreMenu = false;
+			if (wrap?.getAttribute('data-menu') !== 'share') showShareMenu = false;
 		};
 		document.addEventListener('click', onDocClick, true);
 		return () => {
@@ -476,9 +520,13 @@
 		);
 	};
 
-	// Drives the selection bar. Counted over the page rather than over
-	// `selected`, whose keys can outlive the alerts they came from.
+	// Counted over the page rather than over `selected`, whose keys can
+	// outlive the alerts they came from.
 	const selectedCount = $derived(alerts.filter((a) => selected[a.alert_id] === true).length);
+
+	// Drives the selection bar: the page's own count unless the page said
+	// the selection reaches further.
+	const selectionCount = $derived(selectionTotal ?? selectedCount);
 
 	// Keep the cursor on a row that still exists after a refresh / page
 	// change, but never yank it off a row the analyst deliberately moved to.
@@ -647,7 +695,12 @@
 
 	// ---- derived detail data -----------------------------------------
 
-	const iocs = $derived(focused?.iocs ?? []);
+	// The queue lists only the first few assets and IOCs of each alert; the
+	// detail pane shows them all, fetched once the cursor rests on a row.
+	const focusedFull = fullAlertObservables(() => focused, 150);
+	const focusedObservables = $derived(focusedFull.alert);
+	const assets = $derived(focusedObservables?.assets ?? []);
+	const iocs = $derived(focusedObservables?.iocs ?? []);
 	const enrichmentQueued = $derived(
 		queuedEnrichment?.alertId === focusedId && iocs.some(ioc =>
 			ioc.ioc_id in (queuedEnrichment?.checks ?? {}) &&
@@ -662,6 +715,7 @@
 			!alertHooks.options.some(hook => hook.module_name === 'IRIS OpenCTI')) return;
 		return startOpenCTIRefresh(() => refresh(id));
 	});
+
 	const rawEvent = $derived(formatRawEvent(focused?.alert_source_content));
 
 	// ---- observable details ------------------------------------------
@@ -755,7 +809,13 @@
 
 		savingObservable = true;
 
-		const updated = await saveAlertIoc(focused, ioc.ioc_id, changes);
+		const target = focusedObservables ?? focused;
+		const updated = await saveAlertIoc(
+			target,
+			ioc.ioc_id,
+			changes,
+			target === focused ? [] : [focused]
+		);
 
 		savingObservable = false;
 
@@ -772,7 +832,13 @@
 
 		savingObservable = true;
 
-		const updated = await saveAlertAsset(focused, asset.asset_id, changes);
+		const target = focusedObservables ?? focused;
+		const updated = await saveAlertAsset(
+			target,
+			asset.asset_id,
+			changes,
+			target === focused ? [] : [focused]
+		);
 
 		savingObservable = false;
 
@@ -809,8 +875,8 @@
 			: []),
 		{
 			id: 'assets' as Tab,
-			label: irisT("Assets", $irisLocale),
-			count: (focused?.assets?.length ?? 0) > 0 ? focused?.assets?.length : undefined
+			label: 'Assets',
+			count: focused && alertAssetsCount(focused) > 0 ? alertAssetsCount(focused) : undefined
 		},
 		{
 			id: 'cluster' as Tab,
@@ -818,12 +884,10 @@
 			count: cluster?.alert_ids?.length,
 			dot: cluster != null
 		},
-		{ id: 'iocs' as Tab, label: irisT("IOCs", $irisLocale), count: iocs.length },
-		{ id: 'artifacts' as Tab, label: irisT('Artifacts', $irisLocale), count: focused?.artifacts?.length ?? 0 },
-		{ id: 'raw' as Tab, label: irisT("Raw event", $irisLocale), count: undefined },
-		{ id: 'events' as Tab, label: irisT('Events', $irisLocale), count: undefined },
-		{ id: 'timeline' as Tab, label: irisT("Timeline", $irisLocale), count: undefined },
-		{ id: 'notes' as Tab, label: irisT("Notes", $irisLocale), count: notes ? 1 : undefined },
+		{ id: 'iocs' as Tab, label: 'IOCs', count: focused ? alertIocsCount(focused) : 0 },
+		{ id: 'raw' as Tab, label: 'Raw event', count: undefined },
+		{ id: 'timeline' as Tab, label: 'Timeline', count: undefined },
+		{ id: 'notes' as Tab, label: 'Notes', count: notes ? 1 : undefined },
 		{
 			id: 'comments' as Tab,
 			label: irisT("Comments", $irisLocale),
@@ -891,7 +955,8 @@
 				move(-1);
 				break;
 			case 'e':
-				if (focused) {
+				// Like the button, gone once the alert is in a case.
+				if (focused && !focused.cases?.length) {
 					event.preventDefault();
 					onEscalate(focused);
 				}
@@ -1075,15 +1140,17 @@
 		     click one to order the whole result set by it, click it again to
 		     reverse. Ordering is server-side, so it survives paging. -->
 		<div class="queue-head">
-			<button
-				type="button"
-				class="checkbox"
-				role="checkbox"
-				aria-checked={allSelected}
-				aria-label={allSelected ? irisT("Deselect all alerts", $irisLocale) : irisT("Select all alerts", $irisLocale)}
-				data-checked={allSelected}
-				onclick={() => onSelectAll(!allSelected)}
-			></button>
+			{#if selecting}
+				<button
+					type="button"
+					class="checkbox"
+					role="checkbox"
+					aria-checked={allSelected}
+					aria-label={allSelected ? irisT("Deselect all alerts", $irisLocale) : irisT("Select all alerts", $irisLocale)}
+					data-checked={allSelected}
+					onclick={() => onSelectAll(!allSelected)}
+				></button>
+			{/if}
 			<div class="queue-cols" role="group" aria-label={irisT("Sort alerts", $irisLocale)}>
 				{#each ALERT_QUEUE_COLUMNS as col (col.id)}
 					{@const arrow = alertSortArrow(sort, col.id)}
@@ -1105,15 +1172,18 @@
 			</div>
 		</div>
 
-		{#if selectionBar && selectedCount > 0}
+		{#if selectionBar && selectionCount > 0}
 			<div class="selection-bar">
 				<span class="selection-count"
-					>{selectedCount} {irisT("selected", $irisLocale)}{#if allSelected} {irisT("· whole page", $irisLocale)}{/if}</span
+					>{selectionCount.toLocaleString()} {irisT("selected", $irisLocale)}{#if allSelected && selectionCount === selectedCount}{irisT("·\r\n\t\t\t\t\t\twhole page", $irisLocale)}{/if}</span
 				>
 				<button type="button" class="selection-clear" onclick={() => onSelectAll(false)}
 					>{irisT("Clear", $irisLocale)}</button
 				>
 				<div class="selection-actions">{@render selectionBar()}</div>
+				{#if selectionScope}
+					<div class="selection-scope">{@render selectionScope()}</div>
+				{/if}
 			</div>
 		{/if}
 
@@ -1125,19 +1195,22 @@
 			{@const sev = severityVar(alert.severity?.severity_name)}
 			<div
 				class="row"
+				class:row-plain={!selecting}
 				class:row-new={isUntriagedStatus(alert.status?.status_name)}
 				class:row-focused={isFocused}
 				bind:this={rowEls[alert.alert_id]}
 			>
-				<button
-					type="button"
-					class="checkbox"
-					role="checkbox"
-					aria-checked={selected[alert.alert_id] === true}
-					aria-label={`${irisT("Select alert", $irisLocale)} ${alert.alert_id}`}
-					data-checked={selected[alert.alert_id] === true}
-					onclick={() => onSelect(alert.alert_id, !selected[alert.alert_id])}
-				></button>
+				{#if selecting}
+					<button
+						type="button"
+						class="checkbox"
+						role="checkbox"
+						aria-checked={selected[alert.alert_id] === true}
+						aria-label="{irisT("Select alert", $irisLocale)} {alert.alert_id}"
+						data-checked={selected[alert.alert_id] === true}
+						onclick={() => onSelect(alert.alert_id, !selected[alert.alert_id])}
+					></button>
+				{/if}
 
 				<button
 					type="button"
@@ -1179,8 +1252,8 @@
 									>
 								</span>
 							{/if}
-							{#if assetLabel(alert.assets)}
-								<span class="chip-mono">{assetLabel(alert.assets)}</span>
+							{#if assetLabel(alert.assets, alert.assets_count)}
+								<span class="chip-mono">{assetLabel(alert.assets, alert.assets_count)}</span>
 							{/if}
 							{#if primaryTechnique(alert)}
 								<span class="chip-mono">{primaryTechnique(alert)}</span>
@@ -1207,17 +1280,20 @@
 						{@const picked = clusterSelection(unit.alerts)}
 						<div class="cluster-group" class:cluster-shut={!open}>
 							<div class="cluster-head">
-								<button
-									type="button"
-									class="checkbox"
-									role="checkbox"
-									aria-checked={picked === 'all' ? true : picked === 'some' ? 'mixed' : false}
-										aria-label={irisT("{action} linked alerts ({count}) in {name}", $irisLocale, { action: irisT(picked === 'all' ? "Deselect" : "Select", $irisLocale), count: unit.alerts.length, name: unit.cluster.cluster_title })}
-									data-checked={picked === 'all'}
-									data-partial={picked === 'some'}
-									disabled={unit.alerts.length === 0}
-									onclick={() => toggleClusterSelection(unit.alerts)}
-								></button>
+								{#if selecting}
+									<button
+										type="button"
+										class="checkbox"
+										role="checkbox"
+										aria-checked={picked === 'all' ? true : picked === 'some' ? 'mixed' : false}
+										aria-label="{picked === 'all' ? irisT("Deselect", $irisLocale) : irisT("Select", $irisLocale)} {irisT("the", $irisLocale)} {unit.alerts
+											.length} {irisT("alerts of", $irisLocale)} {unit.cluster.cluster_title}"
+										data-checked={picked === 'all'}
+										data-partial={picked === 'some'}
+										disabled={unit.alerts.length === 0}
+										onclick={() => toggleClusterSelection(unit.alerts)}
+									></button>
+								{/if}
 
 								<button
 									type="button"
@@ -1237,7 +1313,7 @@
 									<span class="cluster-title">{unit.cluster.cluster_title}</span>
 									<span class="cluster-count"
 										>{unit.alerts_total}
-										{unit.alerts_total === 1 ? 'alert' : 'alerts'}</span
+										{unit.alerts_total === 1 ? irisT("alert", $irisLocale) : irisT("alerts", $irisLocale)}</span
 									>
 									{#if picked !== 'none'}
 										<!-- Folding a cluster shut hides its ticked rows, so the
@@ -1318,7 +1394,7 @@
 				<div class="detail-head-row">
 					<span class="sev-pill">
 						<span class="sev-dot" style="color:{sev}">●</span>
-						<span class="sev-pill-label">{f.severity?.severity_name ?? 'Unspecified'}</span>
+						<span class="sev-pill-label">{f.severity?.severity_name ?? irisT("Unspecified", $irisLocale)}</span>
 					</span>
 					<span class="detail-ref copy-row">
 						#A-{f.alert_id}
@@ -1338,17 +1414,65 @@
 					{/if}
 					<div class="spacer"></div>
 					<div class="detail-actions">
-						<button type="button" class="btn-accent" onclick={() => onEscalate(f)}
-							>{irisT("Escalate to case", $irisLocale)}</button
-						>
-						<button type="button" class="btn-outline" onclick={() => onMerge(f)}>{irisT("Merge…", $irisLocale)}</button>
-						{#if canEdit}
-							<button
-								type="button"
-								class="btn-outline"
-								title={irisT("Edit alert", $irisLocale)}
-								onclick={() => onEdit?.(f)}>{irisT("Edit", $irisLocale)}</button
+						<AiSuggestionsChip entityType="alert" entityId={f.alert_id} />
+						{#if f.cases?.length}
+							<!--
+							  Already escalated: the way to its case, not a second
+							  escalation (#1169). Merge… still adds it to another.
+							-->
+							{#each f.cases as caseId (caseId)}
+								<a class="btn-outline" href={`/case/${caseId}`}>{irisT("Escalated to case #", $irisLocale)}{caseId}</a>
+							{/each}
+						{:else}
+							<button type="button" class="btn-accent" onclick={() => onEscalate(f)}
+								>{irisT("Escalate to case", $irisLocale)}</button
 							>
+						{/if}
+						{#if canSetStatus}
+							<!--
+							  The list view's "Set status" dropdown, minus the
+							  selection detour: it writes to the alert on screen.
+							  The trigger doubles as the status read-out, which the
+							  detail head otherwise only carried in the queue row.
+							-->
+							<div class="menu-wrap" data-menu="status">
+								<button
+									type="button"
+									class="btn-outline btn-status"
+									title={irisT("Set the alert status", $irisLocale)}
+									onclick={() => (showStatusMenu = !showStatusMenu)}
+									aria-haspopup="true"
+									aria-expanded={showStatusMenu}
+								>
+									<span
+										class="btn-status-dot"
+										style="color:{statusVar(f.status?.status_name)}"
+										aria-hidden="true">●</span
+									>
+									{f.status?.status_name ?? irisT("Unspecified", $irisLocale)} ▾
+								</button>
+								{#if showStatusMenu}
+									<div class="menu-dropdown" role="menu">
+										{#each alertStatuses as alertStatus (alertStatus.status_id)}
+											{@const closes = alertStatus.status_id === closedStatusId}
+											<button
+												type="button"
+												class="menu-item"
+												class:menu-item-current={alertStatus.status_id === f.status?.status_id}
+												role="menuitem"
+												onclick={() => {
+													showStatusMenu = false;
+													// The ellipsis is this pane's mark for "opens a dialog",
+													// the way `Merge…` and `Assign to…` already carry it.
+													if (closes) onClose(f);
+													else onSetStatus(f, alertStatus.status_id);
+												}}
+												>{alertStatus.status_name}{#if closes}…{/if}</button
+											>
+										{/each}
+									</div>
+								{/if}
+							</div>
 						{/if}
 						<div class="menu-wrap" data-menu="assign">
 							<button
@@ -1378,67 +1502,103 @@
 											showAssignMenu = false;
 										}}>{irisT("Assign to…", $irisLocale)}</button
 									>
+									{#if f.alert_owner_id != null}
+										<button
+											type="button"
+											class="menu-item"
+											role="menuitem"
+											onclick={() => {
+												onUnassign(f);
+												showAssignMenu = false;
+											}}>{irisT("Unassign", $irisLocale)}</button
+										>
+									{/if}
 								</div>
 							{/if}
 						</div>
-						{#if canSetStatus}
-							<!--
-							  The list view's "Set status" dropdown, minus the
-							  selection detour: it writes to the alert on screen.
-							  The trigger doubles as the status read-out, which the
-							  detail head otherwise only carried in the queue row.
-							-->
-							<div class="menu-wrap" data-menu="status">
-								<button
-									type="button"
-									class="btn-outline btn-status"
-									title={irisT("Set the alert status", $irisLocale)}
-									onclick={() => (showStatusMenu = !showStatusMenu)}
-									aria-haspopup="true"
-									aria-expanded={showStatusMenu}
-								>
-									<span
-										class="btn-status-dot"
-										style="color:{statusVar(f.status?.status_name)}"
-										aria-hidden="true">●</span
-									>
-									{f.status?.status_name ?? 'Unspecified'} ▾
-								</button>
-								{#if showStatusMenu}
-									<div class="menu-dropdown" role="menu">
-										{#each alertStatuses as alertStatus (alertStatus.status_id)}
-											{@const closes = alertStatus.status_id === closedStatusId}
-											<button
-												type="button"
-												class="menu-item"
-												class:menu-item-current={alertStatus.status_id === f.status?.status_id}
-												role="menuitem"
-												onclick={() => {
-													showStatusMenu = false;
-													// The ellipsis is this pane's mark for "opens a dialog",
-													// the way `Merge…` and `Assign to…` already carry it.
-													if (closes) onClose(f);
-													else onSetStatus(f, alertStatus.status_id);
-												}}
-												>{alertStatus.status_name}{#if closes}…{/if}</button
-											>
-										{/each}
-									</div>
-								{/if}
-							</div>
+
+						<!--
+						  The triage decisions above stay labelled; the rest goes
+						  icon-only after the rule, the rarer and destructive ones
+						  behind "More" so the row stays on one line.
+						-->
+						<span class="actions-sep" aria-hidden="true"></span>
+
+						{#if canEdit}
+							<button
+								type="button"
+								class="btn-outline btn-icon"
+								title={irisT("Edit alert", $irisLocale)}
+								aria-label={irisT("Edit alert", $irisLocale)}
+								onclick={() => onEdit?.(f)}
+							>
+								<PencilIcon size="15" aria-hidden="true" />
+							</button>
 						{/if}
-						{#if canTriggerHooks}
-							<div class="menu-wrap" data-menu="modules">
-								<button
-									type="button"
-									class="btn-outline"
-									title={irisT("Actions contributed by modules", $irisLocale)}
-									onclick={() => (showModulesMenu = !showModulesMenu)}
-									aria-haspopup="true"
-									aria-expanded={showModulesMenu}>{irisT("Modules ▾", $irisLocale)}</button
-								>
-								{#if showModulesMenu}
-									<div class="menu-dropdown" role="menu">
+						<div class="menu-wrap" data-menu="share">
+							<button
+								type="button"
+								class="btn-outline btn-icon"
+								title={irisT("Share — copy a link to this alert", $irisLocale)}
+								aria-label={irisT("Share", $irisLocale)}
+								onclick={() => (showShareMenu = !showShareMenu)}
+								aria-haspopup="true"
+								aria-expanded={showShareMenu}
+							>
+								<LinkIcon size="15" aria-hidden="true" />
+							</button>
+							{#if showShareMenu}
+								<div class="menu-dropdown" role="menu">
+									<button
+										type="button"
+										class="menu-item"
+										role="menuitem"
+										onclick={() => shareAlert(f, false)}>{irisT("Copy link", $irisLocale)}</button
+									>
+									<button
+										type="button"
+										class="menu-item"
+										role="menuitem"
+										onclick={() => shareAlert(f, true)}>{irisT("Copy Markdown link", $irisLocale)}</button
+									>
+								</div>
+							{/if}
+						</div>
+						<div class="menu-wrap" data-menu="more">
+							<button
+								type="button"
+								class="btn-outline btn-icon"
+								title={irisT("More actions", $irisLocale)}
+								aria-label={irisT("More actions", $irisLocale)}
+								onclick={() => (showMoreMenu = !showMoreMenu)}
+								aria-haspopup="true"
+								aria-expanded={showMoreMenu}
+							>
+								<EllipsisIcon size="15" aria-hidden="true" />
+							</button>
+							{#if showMoreMenu}
+								<div class="menu-dropdown" role="menu">
+									<button
+										type="button"
+										class="menu-item"
+										role="menuitem"
+										onclick={() => {
+											showMoreMenu = false;
+											onMerge(f);
+										}}>{irisT("Merge…", $irisLocale)}</button
+									>
+									<button
+										type="button"
+										class="menu-item"
+										role="menuitem"
+										onclick={() => {
+											showMoreMenu = false;
+											onClose(f);
+										}}>{irisT("Close…", $irisLocale)}</button
+									>
+									{#if canTriggerHooks}
+										<!-- Actions contributed by modules. -->
+										<div class="menu-section" role="presentation">{irisT("Actions", $irisLocale)}</div>
 										{#each alertHooks.options as hookOption (hookOptionKey(hookOption))}
 											<button
 												type="button"
@@ -1448,21 +1608,21 @@
 												>{hookOption.manual_hook_ui_name}</button
 											>
 										{/each}
-									</div>
-								{/if}
-							</div>
-						{/if}
-						<button type="button" class="btn-outline btn-muted" onclick={() => onClose(f)}
-							>{irisT("Close", $irisLocale)}</button
-						>
-						{#if canDelete}
-							<button
-								type="button"
-								class="btn-outline btn-danger"
-								title={irisT("Delete alert", $irisLocale)}
-								onclick={() => onDelete?.(f)}>{irisT("Delete", $irisLocale)}</button
-							>
-						{/if}
+									{/if}
+									{#if canDelete}
+										<button
+											type="button"
+											class="menu-item menu-item-danger"
+											role="menuitem"
+											onclick={() => {
+												showMoreMenu = false;
+												onDelete?.(f);
+											}}>{irisT("Delete alert", $irisLocale)}</button
+										>
+									{/if}
+								</div>
+							{/if}
+						</div>
 					</div>
 				</div>
 
@@ -1519,7 +1679,7 @@
 
 			{#if activeTab === 'graph'}
 				<div class="graph-pane">
-					<AlertRelatedGraph alertId={f.alert_id} />
+					<AlertRelatedGraph alertId={f.alert_id} fill />
 				</div>
 			{:else if activeTab === 'artifacts'}
 				<div class="flow-pane">{#key f.alert_id}<AlertArtifacts alert={f} canManage={canManageMaterials} />{/key}</div>
@@ -1557,6 +1717,7 @@
 					<div class="detail-main">
 						{#if activeTab === 'overview'}
 							<YukiAssessment alert={f} />
+							<AiSuggestionsPanel entityType="alert" entityId={f.alert_id} hideWhenNoneOpen />
 							{#if f.alert_description}
 								<section class="section">
 									<div class="section-head copy-row">
@@ -1644,11 +1805,11 @@
 								</section>
 							{/if}
 
-							{#if (f.assets?.length ?? 0) > 0}
+							{#if assets.length > 0}
 								<section class="section">
 									<h3 class="section-title">{irisT("Assets", $irisLocale)}</h3>
 									<div class="asset-list">
-										{#each f.assets as a (a.asset_id)}
+										{#each assets as a (a.asset_id)}
 											<div class="asset-row">
 												<div class="asset-name copy-row">
 													<span class="asset-name-text">{a.asset_name}</span>
@@ -1672,7 +1833,7 @@
 										{#each iocs as ioc (ioc.ioc_id)}
 											{@const flag = observableFlag(ioc)}
 											<span class="ioc-chip copy-row">
-												<span class="ioc-kind">{ioc.ioc_type?.type_name ?? 'ioc'}</span>
+												<span class="ioc-kind">{ioc.ioc_type?.type_name ?? irisT("ioc", $irisLocale)}</span>
 												<span class="ioc-val">{ioc.ioc_value}</span>
 												{#if flag.text}
 													<span class="ioc-flag" style="color:{flag.color}">{flag.text}</span>
@@ -1684,7 +1845,7 @@
 								</section>
 							{/if}
 
-							{#if !f.alert_description && !f.alert_source_link && (!f.alert_context || Object.keys(f.alert_context).length === 0) && (f.assets?.length ?? 0) === 0 && iocs.length === 0}
+							{#if !f.alert_description && !f.alert_source_link && (!f.alert_context || Object.keys(f.alert_context).length === 0) && assets.length === 0 && iocs.length === 0}
 								<p class="section-empty">{irisT("No overview data for this alert.", $irisLocale)}</p>
 							{/if}
 
@@ -1721,11 +1882,11 @@
 						{#if activeTab === 'assets'}
 							<section class="section">
 								<h3 class="section-title">{irisT("Assets", $irisLocale)}</h3>
-								{#if (f.assets?.length ?? 0) === 0}
+								{#if assets.length === 0}
 									<p class="section-empty">{irisT("No assets linked to this alert.", $irisLocale)}</p>
 								{:else}
 									<div class="asset-list">
-										{#each f.assets as a (a.asset_id)}
+										{#each assets as a (a.asset_id)}
 											<div class="asset-row">
 												<div class="obs-head">
 													<div class="obs-main">
@@ -1801,7 +1962,10 @@
 												<span class="cluster-body">
 													<span class="cluster-title">{member.alert_title}</span>
 													<span class="cluster-meta"
-														>{[assetLabel(member.assets), primaryTechnique(member)]
+														>{[
+															assetLabel(member.assets, member.assets_count),
+															primaryTechnique(member)
+														]
 															.filter(Boolean)
 															.join(' · ')}</span
 													>
@@ -2000,7 +2164,7 @@
 								</div>
 								<div class="side-row">
 									<span class="side-label">{irisT("Owner", $irisLocale)}</span>
-									<span class="side-value">{f.owner?.user_name ?? 'Unassigned'}</span>
+									<span class="side-value">{f.owner?.user_name ?? irisT("Unassigned", $irisLocale)}</span>
 								</div>
 								<div class="side-row">
 									<span class="side-label">{irisT("Severity", $irisLocale)}</span>
@@ -2017,7 +2181,7 @@
 								<div class="side-row">
 									<span class="side-label">{irisT("Resolution", $irisLocale)}</span>
 									<span class="side-value"
-										>{f.resolution_status?.resolution_status_name ?? 'Unset'}</span
+										>{f.resolution_status?.resolution_status_name ?? irisT("Unset", $irisLocale)}</span
 									>
 								</div>
 							</div>
@@ -2036,7 +2200,7 @@
 										? ''
 										: 's'} {irisT("by", $irisLocale)}
 									<span class="side-strong"
-										>{cluster.source_rule?.rule_name ?? 'a correlation rule'}</span
+										>{cluster.source_rule?.rule_name ?? irisT("a correlation rule", $irisLocale)}</span
 									>.
 								</p>
 								<button
@@ -2609,6 +2773,10 @@
 		gap: 6px;
 		flex-wrap: wrap;
 	}
+	/* A line of its own under the count and the actions. */
+	.selection-scope {
+		flex-basis: 100%;
+	}
 
 	.queue-scroll {
 		flex: 1;
@@ -2775,6 +2943,9 @@
 	 */
 	.row-new {
 		background: var(--s-card);
+	}
+	.row-plain {
+		grid-template-columns: 1fr;
 	}
 	.row:hover {
 		background: var(--s-hover);
@@ -3001,10 +3172,17 @@
 
 	.detail-actions {
 		display: flex;
+		align-items: center;
 		gap: 7px;
-		/* Edit, Status, Modules and Delete make eight buttons in this row; on
-		   a narrow detail pane they wrap rather than pushing the head out. */
+		/* Still wraps on a very narrow pane rather than pushing the head out. */
 		flex-wrap: wrap;
+	}
+	/* Splits the labelled triage decisions from the icon-only tools. */
+	.actions-sep {
+		width: 1px;
+		height: 20px;
+		margin: 0 3px;
+		background: var(--b-6);
 	}
 	.btn-accent,
 	.btn-outline {
@@ -3033,8 +3211,17 @@
 	.btn-outline:hover {
 		background: var(--s-hover);
 	}
-	.btn-muted {
+	/* Icon-only, square-ish; the name is in `title` and `aria-label`. */
+	.btn-icon {
+		display: inline-flex;
+		align-items: center;
+		justify-content: center;
+		padding: 7px 9px;
 		color: var(--t-6);
+	}
+	.btn-icon:hover,
+	.btn-icon[aria-expanded='true'] {
+		color: var(--t-1);
 	}
 	/* Carries the current status name, so it needs the dot on the same
 	   baseline as the label rather than the plain text box the other
@@ -3047,19 +3234,7 @@
 	.btn-status-dot {
 		font-size: 9px;
 	}
-	/* Reads as destructive at rest, not only on hover — it is the one
-	   action in this row that cannot be undone. */
-	.btn-danger {
-		color: var(--crit-t);
-		border-color: var(--b-red);
-	}
-	.btn-danger:hover {
-		color: var(--on-acc);
-		background: var(--crit);
-		border-color: var(--crit);
-	}
-
-	/* Shared by the header's three dropdowns (Assign, Status, Modules). */
+	/* Shared by the header's dropdowns (Status, Assign, Share, More). */
 	.menu-wrap {
 		position: relative;
 	}
@@ -3106,6 +3281,24 @@
 	.menu-item-current {
 		font-weight: 600;
 		color: var(--t-max);
+	}
+	/* Heads the module actions inside "More". */
+	.menu-section {
+		padding: 9px 13px 4px;
+		font-size: 10.5px;
+		letter-spacing: 0.06em;
+		text-transform: uppercase;
+		color: var(--t-9);
+		border-top: 1px solid var(--b-4);
+	}
+	/* Reads as destructive at rest, not only on hover, and sits apart at
+	   the bottom of "More": the one action here that cannot be undone. */
+	.menu-item-danger,
+	.menu-item-danger:hover {
+		color: var(--crit-t);
+	}
+	.menu-item.menu-item-danger {
+		border-top: 1px solid var(--b-4);
 	}
 
 	/* The copy button sits beside the heading, not inside it — a <button>
@@ -3356,9 +3549,14 @@
 		margin: 0;
 	}
 
+	/* Bounded flex column so the graph's canvas can take the full height
+	   left under its filter bar. */
 	.graph-pane {
 		flex: 1;
 		min-height: 0;
+		display: flex;
+		flex-direction: column;
+		padding: 13px 15px;
 		overflow: hidden;
 		background: var(--s-sunken);
 	}

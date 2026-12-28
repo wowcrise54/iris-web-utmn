@@ -95,7 +95,7 @@
 				<Button variant="outline" size="sm" class="gap-1">
 					<BookmarkIcon class="size-4" />
 					<span class="max-w-[160px] truncate">
-						{selectedPresetName() ?? 'Saved filters'}
+						{selectedPresetName() ?? irisT("Saved filters", $irisLocale)}
 					</span>
 					<ChevronDownIcon class="size-3" />
 				</Button>

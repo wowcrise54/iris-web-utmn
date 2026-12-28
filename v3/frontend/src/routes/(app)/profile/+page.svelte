@@ -205,7 +205,7 @@
 		} else {
 			toast({
 				title: irisT("Could not load profile", $irisLocale),
-				description: res.error?.message ?? 'Unknown error',
+				description: res.error?.message ?? irisT("Unknown error", $irisLocale),
 				variant: 'destructive'
 			});
 		}
@@ -215,7 +215,7 @@
 	onMount(load);
 
 	const renewApiKey = async () => {
-		if (!confirm('Are you sure? The current API key will be revoked and cannot be used anymore.'))
+		if (!confirm(irisT("Are you sure? The current API key will be revoked and cannot be used anymore.", $irisLocale)))
 			return;
 
 		renewing = true;
@@ -615,7 +615,7 @@
 						items={timezoneItems}
 						bind:value={timezoneValue}
 						placeholder={irisT("Select a timezone", $irisLocale)}
-						searchPlaceholder="Search timezones..."
+						searchPlaceholder={irisT("Search timezones...", $irisLocale)}
 						emptyMessage={irisT("No timezones found.", $irisLocale)}
 						aria-label={irisT("Timezone", $irisLocale)}
 						onValueChange={setTimezone}

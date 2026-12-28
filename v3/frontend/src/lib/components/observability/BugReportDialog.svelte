@@ -66,7 +66,7 @@
 			);
 			toast({
 				title: irisT("Bug report sent", $irisLocale),
-				description: eventId ? `Event id: ${eventId}` : 'Attached to the current session',
+				description: eventId ? `Event id: ${eventId}` : irisT("Attached to the current session", $irisLocale),
 				variant: 'success'
 			});
 			return true;
@@ -168,7 +168,7 @@
 			</div>
 			<p class="text-2xs text-muted-foreground">
 				{irisT("Auto-attached: current URL, browser user-agent, and the last server request id (", $irisLocale)}{getLastRequestId() ??
-					'none yet'}).
+					irisT("none yet", $irisLocale)}).
 			</p>
 			{#if submitError}
 				<p class="whitespace-pre-wrap text-2xs text-destructive">{submitError}</p>

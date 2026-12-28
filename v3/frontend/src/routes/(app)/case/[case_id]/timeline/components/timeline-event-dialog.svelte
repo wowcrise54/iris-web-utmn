@@ -13,9 +13,15 @@
 		CASE_TIMELINE_CTX,
 		type CaseTimelineContext
 	} from '$lib/contexts/case-timeline.context.svelte';
-	import type { CaseTimelineEvent, EventGraphRole } from '$lib/services/case-timeline.service';
+	import {
+		CaseTimelineService,
+		type CaseTimelineEvent,
+		type EventLinkRole
+	} from '$lib/services/case-timeline.service';
+	import { eventLinkRoles, eventLinkRolesPayload } from '$lib/utils/event-roles';
 	import type { CaseTimeline } from '$lib/services/case-timelines.service';
 	import TimelineEventForm, { type TimelineEventFormData } from './timeline-event-form.svelte';
+	import { eventWallClockDate, normaliseEventTime } from '../event-datetime';
 
 	type Props = {
 		open: boolean;
@@ -51,7 +57,7 @@
 		onOpenChange: (open: boolean) => void;
 	};
 
-	type FieldValue = string | number | boolean | number[] | null;
+	type FieldValue = string | number | boolean | number[] | Record<number, EventLinkRole> | null;
 
 	let {
 		open = $bindable(),
@@ -75,10 +81,6 @@
 	const timeline = getContext<CaseTimelineContext>(CASE_TIMELINE_CTX);
 
 	let isSaving = $state(false);
-	let assetRoles = $state<Record<number, EventGraphRole>>({});
-	let iocRoles = $state<Record<number, EventGraphRole>>({});
-	const selectedRoles = (ids: number[], roles: Record<number, EventGraphRole>) =>
-		Object.fromEntries(ids.map((id) => [id, roles[id] ?? 'involved']));
 
 	const dateFromEvent = (value?: string): string => {
 		if (!value) return new Date().toISOString().slice(0, 10);
@@ -107,6 +109,8 @@
 		parent_event_id: null,
 		event_assets: [],
 		event_iocs: [],
+		event_assets_roles: {},
+		event_iocs_roles: {},
 		event_in_summary: false,
 		event_in_graph: true,
 		event_sync_iocs_assets: true,
@@ -142,11 +146,13 @@
 			return fallback != null ? [fallback] : [];
 		};
 
+		const stored = event ? eventWallClockDate(event) : undefined;
+
 		form = {
 			event_title: event?.event_title ?? '',
-			event_date: dateFromEvent(event?.event_date),
-			event_time: timeFromEvent(event?.event_date),
-			event_tz: event?.event_tz ?? '+00:00',
+			event_date: dateFromEvent(stored?.event_date),
+			event_time: timeFromEvent(stored?.event_date),
+			event_tz: stored?.event_tz ?? '+00:00',
 			event_content: event?.event_content ?? '',
 			event_raw: event?.event_raw ?? '',
 			event_source: event?.event_source ?? '',
@@ -155,6 +161,8 @@
 			parent_event_id: event?.parent_event_id ?? selectedParent?.event_id ?? null,
 			event_assets: resolveAssetIds(),
 			event_iocs: resolveIocIds(),
+			event_assets_roles: eventLinkRoles(event, 'asset'),
+			event_iocs_roles: eventLinkRoles(event, 'ioc'),
 			event_in_summary: event?.event_in_summary ?? false,
 			event_in_graph: event?.event_in_graph ?? true,
 			event_sync_iocs_assets: false,
@@ -166,8 +174,6 @@
 			custom_attributes: (event?.custom_attributes ?? {}) as Record<string, Record<string, unknown>>
 		};
 
-		assetRoles = { ...event?.event_assets_roles };
-		iocRoles = { ...event?.event_iocs_roles };
 		isSaving = false;
 	};
 
@@ -182,7 +188,29 @@
 		};
 	};
 
-	const toEventDate = () => `${form.event_date}T${form.event_time}`;
+	// Backs the form's "magic" date converter: the backend brute-forces
+	// the usual log/ISO/epoch formats and we spread the result over the
+	// date, time and TZ inputs. Returns an error message on failure so
+	// the form can show it inline.
+	const convertDate = async (value: string): Promise<string | null> => {
+		const caseId = timeline.currentCaseId();
+		if (caseId === null) return 'No case selected';
+
+		const res = await CaseTimelineService.convertDate(caseId, value, { fetch });
+		if (!res.ok || !res.data || typeof res.data === 'string') {
+			return res.error?.message ?? 'Unable to find a matching pattern for the date';
+		}
+
+		form = {
+			...form,
+			event_date: res.data.date,
+			event_time: res.data.time,
+			event_tz: res.data.tz
+		};
+		return null;
+	};
+
+	const toEventDate = () => `${form.event_date}T${normaliseEventTime(form.event_time)}`;
 
 	const save = async () => {
 		if (!form.event_title.trim() || !form.event_date || !form.event_time || !form.event_tz) {
@@ -204,8 +232,8 @@
 				event_tz: form.event_tz,
 				event_assets: form.event_assets,
 				event_iocs: form.event_iocs,
-				event_assets_roles: selectedRoles(form.event_assets, assetRoles),
-				event_iocs_roles: selectedRoles(form.event_iocs, iocRoles),
+				event_assets_roles: eventLinkRolesPayload(form.event_assets, form.event_assets_roles),
+				event_iocs_roles: eventLinkRolesPayload(form.event_iocs, form.event_iocs_roles),
 				event_raw: form.event_raw,
 				event_source: form.event_source,
 				event_in_summary: form.event_in_summary,
@@ -228,10 +256,10 @@
 			}
 
 			toast({
-				title: event ? 'Event updated' : 'Event created',
+				title: event ? irisT("Event updated", $irisLocale) : irisT("Event created", $irisLocale),
 				description: event
-					? 'Timeline event updated successfully.'
-					: 'Timeline event created successfully.',
+					? irisT("Timeline event updated successfully.", $irisLocale)
+					: irisT("Timeline event created successfully.", $irisLocale),
 				variant: 'success'
 			});
 
@@ -240,7 +268,7 @@
 			const message = error instanceof Error ? error.message : 'Unknown error';
 
 			toast({
-				title: event ? 'Update failed' : 'Create failed',
+				title: event ? irisT("Update failed", $irisLocale) : irisT("Create failed", $irisLocale),
 				description: message,
 				variant: 'destructive'
 			});
@@ -254,25 +282,16 @@
 	});
 </script>
 
-{#snippet rolePicker(label: string, role: EventGraphRole, change: (role: EventGraphRole) => void)}
-	<label class="flex items-center justify-between gap-3 text-sm">
-		<span class="min-w-0 break-words">{label}</span>
-		<select class="rounded-md border bg-background px-2 py-1" value={role}
-			onchange={(e) => change(e.currentTarget.value as EventGraphRole)}>
-			<option value="involved">{irisT('Involved', $irisLocale)}</option>
-			<option value="source">{irisT('Source', $irisLocale)}</option>
-			<option value="target">{irisT('Target', $irisLocale)}</option>
-		</select>
-	</label>
-{/snippet}
-
 <Dialog.Root
 	bind:open
 	onOpenChange={(nextOpen) => {
 		if (!nextOpen) close();
 	}}
 >
-	<Dialog.Content class="flex max-h-[90vh] max-w-[980px] flex-col gap-0 overflow-hidden p-0">
+	<Dialog.Content
+		class="flex max-h-[90vh] max-w-[980px] flex-col gap-0 overflow-hidden p-0"
+		data-tour="event-form"
+	>
 		<Dialog.Header class="shrink-0 border-b px-6 py-4">
 			<Dialog.Title class="text-base font-medium">
 				{event ? irisT("Edit event", $irisLocale) : irisT("Add event", $irisLocale)}
@@ -291,28 +310,19 @@
 				{onAddAsset}
 				{onRefreshIocs}
 				{onAddIoc}
+				onConvertDate={convertDate}
+				caseId={timeline.currentCaseId()}
 				onUpdateField={updateField}
 			/>
-			{#if form.event_in_graph && (form.event_assets.length || form.event_iocs.length)}
-				<fieldset class="mt-4 space-y-2 rounded-md border p-3">
-					<legend class="px-1 text-sm font-medium">{irisT('Roles in the investigation graph', $irisLocale)}</legend>
-					{#each form.event_assets as id (id)}
-						{@render rolePicker(assets.find((asset) => asset.asset_id === id)?.asset_name ?? `Asset #${id}`,
-							assetRoles[id] ?? 'involved', (role) => (assetRoles[id] = role))}
-					{/each}
-					{#each form.event_iocs as id (id)}
-						{@render rolePicker(iocs.find((ioc) => ioc.ioc_id === id)?.ioc_value ?? `IOC #${id}`,
-							iocRoles[id] ?? 'involved', (role) => (iocRoles[id] = role))}
-					{/each}
-				</fieldset>
-			{/if}
 		</div>
 
 		<div class="flex shrink-0 items-center justify-end gap-2 border-t px-6 py-4">
 			<Button variant="outline" disabled={isSaving} onclick={close}>{irisT("Cancel", $irisLocale)}</Button>
 
 			<Button disabled={isSaving} onclick={save}>
-				{#if isSaving}{irisT("Saving...", $irisLocale)}{:else}
+				{#if isSaving}
+					{irisT("Saving...", $irisLocale)}
+				{:else}
 					{event ? irisT("Save event", $irisLocale) : irisT("Add event", $irisLocale)}
 				{/if}
 			</Button>

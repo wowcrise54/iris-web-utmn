@@ -91,7 +91,7 @@
 						style={dotStyle(event.event_color)}
 					></span>
 					<div class="flex items-baseline justify-between gap-3">
-						<span class="text-xs font-medium">{event.event_title ?? 'Untitled event'}</span>
+						<span class="text-xs font-medium">{event.event_title ?? irisT("Untitled event", $irisLocale)}</span>
 						<span class="shrink-0 text-2xs tabular-nums text-muted-foreground">
 							{formatDate(event.event_date)}
 							{#if event.event_tz}<span class="ml-1">{event.event_tz}</span>{/if}

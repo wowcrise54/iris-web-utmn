@@ -11,7 +11,8 @@
 	import type { RequestResponse } from '$lib/services/api.service';
 	import { CommentsService, type Comment } from '$lib/services/comments.service';
 
-	let { asset, onRefresh }: { asset: Asset; onRefresh: () => void } = $props();
+	let { asset, caseId, onRefresh }: { asset: Asset; caseId: number; onRefresh: () => void } =
+		$props();
 
 	let comments = $state<Comment[]>([]);
 	let comment_text = $state('');
@@ -52,7 +53,12 @@
 	};
 
 	const refresh = async () => {
-		const res = await CommentsService.list('assets', asset.asset_id);
+		const assetId = asset?.asset_id;
+		if (assetId === undefined) return;
+
+		const res = await CommentsService.list('assets', assetId);
+		// The asset may have been switched or deleted while this was in flight.
+		if (asset?.asset_id !== assetId) return;
 		if (!res.ok) {
 			showError('Failed to load comments', res.error?.message);
 			return;
@@ -61,11 +67,11 @@
 		const data = res.data;
 		comments = data && typeof data === 'object' && Array.isArray(data.data) ? data.data : [];
 
-		lastLoadedAssetId = asset.asset_id;
+		lastLoadedAssetId = assetId;
 
 		await scrollToBottom();
 
-		onRefresh();
+		if (asset?.asset_id === assetId) onRefresh();
 	};
 
 	const saveComment = async () => {
@@ -131,6 +137,9 @@
 			onChange={(value) => (comment_text = value)}
 			onSave={saveComment}
 			initialMode="edit"
+			maxHeight="40vh"
+			{caseId}
+			collabMode="none"
 		/>
 	</div>
 

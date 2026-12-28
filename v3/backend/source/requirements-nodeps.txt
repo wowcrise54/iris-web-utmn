@@ -1,0 +1,7 @@
+# Installed with `pip install --no-deps -r requirements-nodeps.txt`,
+# after requirements.txt, which declares these packages' dependencies.
+# See the comment there.
+#
+# docx-generator is vendored rather than fetched from its GitHub release
+# so the image build doesn't depend on github.com being reachable.
+dependencies/docx_generator-0.9.1-py3-none-any.whl

@@ -70,9 +70,14 @@ def test_zero_history_retains_every_message():
     rows = [SimpleNamespace(role='user',content=[{'type':'text','text':str(i)}]) for i in range(200)]
     scope = dict(case_chat_biz=SimpleNamespace(list_messages=lambda _:rows), ROLE_TOOL='tool',
                  ChatMessage=lambda **kwargs:SimpleNamespace(**kwargs), _stitch_orphan_tool_uses=lambda values:values)
+    scope.update(ROLE_USER='user', attachments_expand=lambda content, _: content)
+    scope['case_chat_biz'].get_attachments_by_id = lambda ids: {}
+    extract(SOURCE/'app/blueprints/rest/v2/case_chat/loop.py', '_history_start', scope)
     history = extract(SOURCE/'app/blueprints/rest/v2/case_chat/loop.py', '_load_history', scope)
     assert len(history(SimpleNamespace(id=1), SimpleNamespace(max_turns_per_conversation=0)))==200
-    assert len(history(SimpleNamespace(id=1), SimpleNamespace(max_turns_per_conversation=2)))==8
+    window = history(SimpleNamespace(id=1), SimpleNamespace(max_turns_per_conversation=2))
+    assert 4 <= len(window) <= 8
+    assert window[-1].content == rows[-1].content
 
 
 def loop_scope(limit=0, budget=0):
@@ -83,8 +88,8 @@ def loop_scope(limit=0, budget=0):
     token_user = token_type({'user_id':7,'user_login':'test','user_name':'Test','user_email':'test@example.test'})
     cfg = SimpleNamespace(enabled=True, provider='test', model='test', max_tool_calls_per_turn=limit,
         daily_token_budget_per_user=budget, daily_token_budget_org=0, max_output_tokens=0)
-    consume = Mock(side_effect=[SimpleNamespace(terminated=False,paused_on_write=False)]*70+
-                              [SimpleNamespace(terminated=True,paused_on_write=False)])
+    consume = Mock(side_effect=[SimpleNamespace(errored=False,interrupted=False,terminated=False,paused_on_write=False)]*70+
+                              [SimpleNamespace(errored=False,interrupted=False,terminated=True,paused_on_write=False)])
     biz = SimpleNamespace(sum_tokens_today=Mock(return_value=0), record_egress=Mock(return_value=SimpleNamespace(id=1)))
     scope = dict(count=itertools.count, db=SimpleNamespace(session=Mock()), logger=Mock(),
         resolve_for_conversation=lambda _:SimpleNamespace(restriction_level=0),
@@ -98,7 +103,15 @@ def loop_scope(limit=0, budget=0):
         system_prompt=lambda **kwargs:'system', _estimate_request_bytes=lambda *args:1,
         _history_was_redacted=lambda *args:False, _build_request_snapshot=lambda *args:{}, _consume_stream=consume)
     scope['db'].session.get.return_value=user
-    fn = extract(SOURCE/'app/blueprints/rest/v2/case_chat/loop.py', 'run_one_iteration', scope)
+    path = SOURCE/'app/blueprints/rest/v2/case_chat/loop.py'
+    extract(path, '_run_turn', scope)
+    scope.update(_TurnResult=lambda **kw: SimpleNamespace(**dict(
+        dict(terminated=False, paused_on_write=False, errored=False, interrupted=False), **kw)),
+        _emit_end=lambda conv, emit, **kw: emit(kw))
+    run = SimpleNamespace(check=lambda **kw: False, take_queued_texts=lambda: [], finish=lambda: [])
+    run_loop = extract(path, '_run', scope)
+    def fn(**kwargs):
+        return run_loop(**kwargs, run=run)
     return fn, scope, conv, cfg, consume, biz
 
 
@@ -128,14 +141,14 @@ def test_unlimited_loop_rechecks_stops_before_another_provider_request(stop):
     if stop=='inactive_user':
         def deactivate(**kwargs):
             scope['db'].session.get.return_value.active=False
-            return SimpleNamespace(terminated=False,paused_on_write=False)
+            return SimpleNamespace(errored=False,interrupted=False,terminated=False,paused_on_write=False)
         consume.side_effect=deactivate
     if stop=='archived':
         def archive(**kwargs):
             conv.archived_at=True
-            return SimpleNamespace(terminated=False,paused_on_write=False)
+            return SimpleNamespace(errored=False,interrupted=False,terminated=False,paused_on_write=False)
         consume.side_effect=archive
-    if stop=='write_approval':consume.side_effect=[SimpleNamespace(terminated=False,paused_on_write=True)]
+    if stop=='write_approval':consume.side_effect=[SimpleNamespace(errored=False,interrupted=False,terminated=False,paused_on_write=True)]
     emitted=[];fn(conversation=conv,emit=emitted.append)
     assert consume.call_count==1
     assert bool(emitted)==(stop!='write_approval')

@@ -69,7 +69,8 @@ class _SchemaIsolationTestCase(TestCase):
             case_id=_CASE_IDENTIFIER,
             client_id=_CUSTOMER_IDENTIFIER,
             state_id=1,
-            reviewer_id=None
+            reviewer_id=None,
+            owner_id=None
         )
 
         self.schemas = [MagicMock(name='schema-0'), MagicMock(name='schema-1')]
@@ -103,6 +104,7 @@ class TestCreateBuildsItsOwnSchema(_SchemaIsolationTestCase):
         patch(f'{_CASES_MODULE}.call_deprecated_on_preload_modules_hook',
               side_effect=lambda _hook, data: data).start()
         patch(f'{_CASES_MODULE}.cases_create', return_value=self.case).start()
+        patch(f'{_CASES_MODULE}.ac_current_user_has_customer_access', return_value=True).start()
 
     def _create(self):
         body = {
@@ -132,6 +134,7 @@ class TestUpdateBuildsItsOwnSchema(_SchemaIsolationTestCase):
 
     def setUp(self):
         super().setUp()
+        patch(f'{_CASES_MODULE}.cases_exists', return_value=True).start()
         patch(f'{_CASES_MODULE}.cases_get_by_identifier', return_value=self.case).start()
         patch(f'{_CASES_MODULE}.ac_fast_check_current_user_has_case_access',
               return_value=CaseAccessLevel.full_access.value).start()
@@ -171,7 +174,8 @@ class TestReadBuildsItsOwnSchema(_SchemaIsolationTestCase):
               return_value=CaseAccessLevel.full_access.value).start()
 
     def _read(self):
-        with app.test_request_context(f'/api/v2/cases/{_CASE_IDENTIFIER}'):
+        with app.test_request_context(f'/api/v2/cases/{_CASE_IDENTIFIER}'), \
+                patch(f'{_CASES_MODULE}.CaseDetailsSchema.get_protagonists', return_value=[]):
             return cases_operations.read(_CASE_IDENTIFIER)
 
     def test_two_reads_build_two_schemas(self):

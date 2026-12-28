@@ -34,8 +34,8 @@
 
 <div
 	class="fixed z-50 min-w-[180px] rounded-md border bg-background p-1 shadow-md"
-	style:left="{contextMenu.x}{irisT("px", $irisLocale)}"
-	style:top="{contextMenu.y}{irisT("px", $irisLocale)}"
+	style:left="{contextMenu.x}px"
+	style:top="{contextMenu.y}px"
 	tabindex="0"
 	role="menu"
 	onclick={(event) => event.stopPropagation()}

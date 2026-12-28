@@ -34,7 +34,9 @@ from app.business.case_transfer.resolvers import (
     _allocate_email,
     inspect_lookups,
     _lookup_entries,
+    resolve_lookups,
 )
+from app.models.errors import BusinessProcessingError
 
 
 # ---------------------------------------------------------------------------
@@ -395,3 +397,166 @@ class TestInspectLookups(TestCase):
         entry = report['tag'][0]
         self.assertEqual(entry['ref'], 'tag:99')
         self.assertEqual(entry['name'], 'ransomware')
+
+
+# ---------------------------------------------------------------------------
+# Optional lookups (asset flags)
+# ---------------------------------------------------------------------------
+
+class TestOptionalLookups(TestCase):
+
+    @patch('app.business.case_transfer.resolvers.find_lookup_ids_by_name', return_value={})
+    def test_unknown_flag_will_be_dropped(self, _mock):
+        report = inspect_lookups({'asset_flag': [{'ref': 'asset_flag:1', 'name': 'Nuked'}]})
+        entry = report['asset_flag'][0]
+        self.assertFalse(entry['will_create'])
+        self.assertFalse(entry['requires_decision'])
+        self.assertTrue(entry['will_drop'])
+
+    @patch('app.business.case_transfer.resolvers.find_lookup_ids_by_name', return_value={'Isolated': 2})
+    def test_known_flag_is_matched(self, _mock):
+        report = inspect_lookups({'asset_flag': [{'ref': 'asset_flag:1', 'name': 'Isolated'}]})
+        entry = report['asset_flag'][0]
+        self.assertEqual(2, entry['matched_id'])
+        self.assertFalse(entry['will_drop'])
+
+    @patch('app.business.case_transfer.resolvers.find_lookup_ids_by_name', return_value={})
+    def test_non_optional_lookup_never_drops(self, _mock):
+        report = inspect_lookups({'case_state': [{'ref': 'cs:1', 'name': 'Open'}]})
+        self.assertFalse(report['case_state'][0]['will_drop'])
+
+    @patch('app.business.case_transfer.resolvers.create_lookup_row')
+    @patch('app.business.case_transfer.resolvers.find_lookup_ids_by_name', return_value={'Isolated': 2})
+    def test_resolve_maps_known_and_drops_unknown_flags(self, _find, create):
+        lookups = {'asset_flag': [{'ref': 'asset_flag:1', 'name': 'Isolated'},
+                                   {'ref': 'asset_flag:2', 'name': 'Nuked'}]}
+        ref_map, created = resolve_lookups(lookups, {})
+        self.assertEqual({'asset_flag:1': 2, 'asset_flag:2': None}, ref_map)
+        self.assertEqual([], created)
+        create.assert_not_called()
+
+    @patch('app.business.case_transfer.resolvers.create_lookup_row')
+    @patch('app.business.case_transfer.resolvers.find_lookup_ids_by_name', return_value={})
+    def test_create_decision_for_a_flag_is_refused(self, _find, create):
+        lookups = {'asset_flag': [{'ref': 'asset_flag:1', 'name': 'Nuked'}]}
+        with self.assertRaises(BusinessProcessingError):
+            resolve_lookups(lookups, {'asset_flag:1': {'action': 'create'}})
+        create.assert_not_called()
+
+
+# ---------------------------------------------------------------------------
+# Vulnerabilities and the create permission
+# ---------------------------------------------------------------------------
+
+class TestVulnerabilityLookups(TestCase):
+
+    _LOOKUPS = {'vulnerability': [{'ref': 'vulnerability:1', 'name': 'CVE-2024-3400'},
+                                  {'ref': 'vulnerability:2', 'name': 'CVE-2099-0001'}]}
+
+    @patch('app.business.case_transfer.resolvers.vulnerabilities_transfer_create', return_value=9)
+    @patch('app.business.case_transfer.resolvers.vulnerabilities_transfer_match',
+           return_value={'CVE-2024-3400': 4})
+    def test_unknown_vulnerability_is_created_when_allowed(self, _match, create):
+        ref_map, created = resolve_lookups(self._LOOKUPS, {})
+        self.assertEqual({'vulnerability:1': 4, 'vulnerability:2': 9}, ref_map)
+        self.assertEqual([{'lookup': 'vulnerability', 'name': 'CVE-2099-0001', 'id': 9}], created)
+        create.assert_called_once()
+
+    @patch('app.business.case_transfer.resolvers.vulnerabilities_transfer_create')
+    @patch('app.business.case_transfer.resolvers.vulnerabilities_transfer_match',
+           return_value={'CVE-2024-3400': 4})
+    def test_unknown_vulnerability_is_refused_without_create_permission(self, _match, create):
+        with self.assertRaises(BusinessProcessingError):
+            resolve_lookups(self._LOOKUPS, {}, may_create_vulnerabilities=False)
+        create.assert_not_called()
+
+    @patch('app.business.case_transfer.resolvers.lookup_row_exists', return_value=True)
+    @patch('app.business.case_transfer.resolvers.vulnerabilities_transfer_create')
+    @patch('app.business.case_transfer.resolvers.vulnerabilities_transfer_match',
+           return_value={'CVE-2024-3400': 4})
+    def test_mapping_works_without_create_permission(self, _match, create, _exists):
+        ref_map, _ = resolve_lookups(self._LOOKUPS, {'vulnerability:2': {'action': 'map', 'target_id': 5}},
+                                     may_create_vulnerabilities=False)
+        self.assertEqual({'vulnerability:1': 4, 'vulnerability:2': 5}, ref_map)
+        create.assert_not_called()
+
+
+# ---------------------------------------------------------------------------
+# Customers and the caller's rights over them
+# ---------------------------------------------------------------------------
+
+class TestCustomerLookups(TestCase):
+
+    _LOOKUPS = {'customer': [{'ref': 'customer:1', 'name': 'Acme'}]}
+
+    @staticmethod
+    def _usable(*customer_ids):
+        return lambda customer_id: customer_id in customer_ids
+
+    @patch('app.business.case_transfer.resolvers.find_lookup_ids_by_name', return_value={'Acme': 4})
+    def test_inspect_matches_a_customer_the_caller_can_use(self, _find):
+        entry = inspect_lookups(self._LOOKUPS, may_use_customer=self._usable(4))['customer'][0]
+        self.assertEqual(4, entry['matched_id'])
+        self.assertFalse(entry['requires_decision'])
+
+    @patch('app.business.case_transfer.resolvers.find_lookup_ids_by_name')
+    def test_inspect_reports_an_unusable_customer_like_a_missing_one(self, find):
+        reports = []
+        for matches in ({'Acme': 4}, {}):
+            find.return_value = matches
+            reports.append(inspect_lookups(self._LOOKUPS, may_use_customer=self._usable(9))['customer'][0])
+        self.assertEqual(reports[1], reports[0])
+        self.assertIsNone(reports[0]['matched_id'])
+        self.assertFalse(reports[0]['will_create'])
+        self.assertTrue(reports[0]['requires_decision'])
+
+    @patch('app.business.case_transfer.resolvers.find_lookup_ids_by_name', return_value={'Acme': 4})
+    def test_inspect_without_a_predicate_matches_nothing(self, _find):
+        self.assertIsNone(inspect_lookups(self._LOOKUPS)['customer'][0]['matched_id'])
+
+    @patch('app.business.case_transfer.resolvers.find_lookup_ids_by_name', return_value={})
+    def test_inspect_creates_a_missing_customer_only_when_allowed(self, _find):
+        self.assertFalse(inspect_lookups(self._LOOKUPS)['customer'][0]['will_create'])
+        self.assertTrue(inspect_lookups(self._LOOKUPS, may_create_customers=True)['customer'][0]['will_create'])
+
+    @patch('app.business.case_transfer.resolvers.find_lookup_ids_by_name', return_value={'Acme': 4})
+    def test_inspect_never_offers_to_create_a_customer_that_exists(self, _find):
+        entry = inspect_lookups(self._LOOKUPS, may_create_customers=True)['customer'][0]
+        self.assertFalse(entry['will_create'])
+        self.assertTrue(entry['requires_decision'])
+
+    @patch('app.business.case_transfer.resolvers.find_lookup_ids_by_name', return_value={'Acme': 4})
+    def test_resolve_maps_a_customer_the_caller_can_use(self, _find):
+        ref_map, _ = resolve_lookups(self._LOOKUPS, {}, may_use_customer=self._usable(4))
+        self.assertEqual({'customer:1': 4}, ref_map)
+
+    @patch('app.business.case_transfer.resolvers.create_lookup_row')
+    @patch('app.business.case_transfer.resolvers.find_lookup_ids_by_name', return_value={'Acme': 4})
+    def test_resolve_refuses_a_customer_the_caller_cannot_use(self, _find, create):
+        with self.assertRaises(BusinessProcessingError):
+            resolve_lookups(self._LOOKUPS, {}, may_use_customer=self._usable(9), may_create_customers=True)
+        create.assert_not_called()
+
+    @patch('app.business.case_transfer.resolvers.create_lookup_row')
+    @patch('app.business.case_transfer.resolvers.find_lookup_ids_by_name')
+    def test_resolve_gives_one_answer_for_unusable_and_missing(self, find, create):
+        messages = []
+        for matches in ({'Acme': 4}, {}):
+            find.return_value = matches
+            with self.assertRaises(BusinessProcessingError) as raised:
+                resolve_lookups(self._LOOKUPS, {}, may_use_customer=self._usable(9))
+            messages.append(raised.exception.get_message())
+        self.assertEqual(messages[1], messages[0])
+        create.assert_not_called()
+
+    @patch('app.business.case_transfer.resolvers.create_lookup_row', return_value=12)
+    @patch('app.business.case_transfer.resolvers.find_lookup_ids_by_name', return_value={})
+    def test_resolve_creates_a_missing_customer_when_allowed(self, _find, _create):
+        ref_map, created = resolve_lookups(self._LOOKUPS, {}, may_create_customers=True)
+        self.assertEqual({'customer:1': 12}, ref_map)
+        self.assertEqual([{'lookup': 'customer', 'name': 'Acme', 'id': 12}], created)
+
+    @patch('app.business.case_transfer.resolvers.find_lookup_ids_by_name', return_value={})
+    def test_resolve_leaves_the_override_to_the_importer(self, _find):
+        ref_map, _ = resolve_lookups(self._LOOKUPS, {}, customer_identifier=5)
+        self.assertEqual({'customer:1': 5}, ref_map)

@@ -36,6 +36,7 @@ from sqlalchemy import create_engine
 from sqlalchemy import text
 from sqlalchemy.dialects.postgresql import JSON
 from sqlalchemy.dialects.postgresql import UUID
+from sqlalchemy.dialects.postgresql import insert as pg_insert
 from sqlalchemy.ext.declarative import declarative_base
 from sqlalchemy.orm import relationship
 from sqlalchemy.orm import sessionmaker
@@ -102,8 +103,9 @@ class CaseEventsAssets(db.Model):
     event_id = Column(ForeignKey('cases_events.event_id'))
     asset_id = Column(ForeignKey('case_assets.asset_id'))
     case_id = Column(ForeignKey('cases.case_id'))
-
-    role = Column(String(16), nullable=False, server_default='involved')
+    # Part the asset plays in the event: `source`, `target` or `involved`
+    # (the investigation graph derives directed edges from it)
+    role = Column(String(16), nullable=False, default='involved', server_default=text("'involved'"))
 
     event = relationship('CasesEvent')
     asset = relationship('CaseAssets')
@@ -117,8 +119,8 @@ class CaseEventsIoc(db.Model):
     event_id = Column(ForeignKey('cases_events.event_id'))
     ioc_id = Column(ForeignKey('ioc.ioc_id'))
     case_id = Column(ForeignKey('cases.case_id'))
-
-    role = Column(String(16), nullable=False, server_default='involved')
+    # Part the IOC plays in the event: `source`, `target` or `involved`
+    role = Column(String(16), nullable=False, default='involved', server_default=text("'involved'"))
 
     event = relationship('CasesEvent')
     ioc = relationship('Ioc')
@@ -155,29 +157,6 @@ class CaseEventCategory(db.Model):
 
     event = relationship('CasesEvent', cascade="delete")
     category = relationship('EventCategory')
-
-
-class CaseGraphAssets(db.Model):
-    __tablename__ = 'case_graph_assets'
-
-    id = Column(Integer, primary_key=True)
-    case_id = Column(ForeignKey('cases.case_id'))
-    asset_id = Column(Integer)
-    asset_type_id = Column(ForeignKey('assets_type.asset_id'))
-
-    case = relationship('Cases')
-    asset_type = relationship('AssetsType')
-
-
-class CaseGraphLinks(db.Model):
-    __tablename__ = 'case_graph_links'
-
-    id = Column(Integer, primary_key=True)
-    case_id = Column(ForeignKey('cases.case_id'))
-    source_id = Column(ForeignKey('case_graph_assets.id'))
-    dest_id = Column(ForeignKey('case_graph_assets.id'))
-
-    case = relationship('Cases')
 
 
 class Languages(db.Model):
@@ -276,8 +255,8 @@ class IocAssetLink(db.Model):
     __tablename__ = 'ioc_asset_link'
 
     ioc_asset_link_id = Column(Integer, primary_key=True)
-    ioc_id = Column(ForeignKey('ioc.ioc_id'), nullable=False)
-    asset_id = Column(ForeignKey('case_assets.asset_id'), nullable=False)
+    ioc_id = Column(ForeignKey('ioc.ioc_id'), nullable=False, index=True)
+    asset_id = Column(ForeignKey('case_assets.asset_id'), nullable=False, index=True)
 
     ioc = relationship('Ioc', back_populates='assets')
     asset = relationship('CaseAssets', back_populates='iocs')
@@ -316,6 +295,16 @@ class Notes(db.Model):
     custom_attributes = Column(JSON)
     directory_id = Column(ForeignKey('note_directory.id'), nullable=True)
     modification_history = Column(JSON)
+    # Set when this case note is a read-only mirror of a war-room note
+    # (see `WarRoomNoteShare`). The war room is the source of truth; the
+    # mirror is rewritten by the share reconciler and refused by every
+    # case-side write path.
+    mirror_source_note_id = Column(BigInteger,
+                                   ForeignKey('war_room_note.note_id', ondelete='SET NULL'),
+                                   nullable=True, index=True)
+    mirror_war_room_id = Column(BigInteger,
+                                ForeignKey('war_room.war_room_id', ondelete='SET NULL'),
+                                nullable=True)
 
     user = relationship('User')
     case = relationship('Cases')
@@ -345,6 +334,11 @@ class NoteDirectory(db.Model):
     name = Column(Text, nullable=False)
     parent_id = Column(ForeignKey('note_directory.id'), nullable=True)
     case_id = Column(ForeignKey('cases.case_id'), nullable=False)
+    # Set on the locked "War room · <name>" directory that holds the
+    # mirrored notes of a war room in this case.
+    mirror_war_room_id = Column(BigInteger,
+                                ForeignKey('war_room.war_room_id', ondelete='SET NULL'),
+                                nullable=True)
 
     parent = relationship('NoteDirectory', remote_side=[id], backref='subdirectories')
     case = relationship('Cases', backref='note_directories')
@@ -440,12 +434,26 @@ class Tags(db.Model):
         self.tag_namespace = namespace
 
     def save(self):
+        """Store the tag unless its title is taken, and return the stored one.
+
+        Use the returned tag: this instance itself never joins the session.
+        """
         existing_tag = self.get_by_title(self.tag_title)
         if existing_tag:
             return existing_tag
-        db.session.add(self)
+
+        # Concurrent requests bringing the same new tag all miss the lookup
+        # above. The insert leaves the title to whichever lands first
+        # instead of failing the others on the unique constraint (#1173).
+        db.session.execute(
+            pg_insert(Tags.__table__).values(
+                tag_title=self.tag_title,
+                tag_namespace=self.tag_namespace,
+                tag_creation_date=self.tag_creation_date,
+            ).on_conflict_do_nothing(index_elements=['tag_title'])
+        )
         db.session.commit()
-        return self
+        return self.get_by_title(self.tag_title)
 
     @classmethod
     def get_by_title(cls, tag_title):
@@ -517,6 +525,8 @@ class ServerSettings(db.Model):
     id = Column(Integer, primary_key=True)
     https_proxy = Column(Text)
     http_proxy = Column(Text)
+    # Hosts reached without the proxies above, see `proxy_exceptions`
+    no_proxy = Column(Text)
     prevent_post_mod_repush = Column(Boolean)
     prevent_post_objects_repush = Column(Boolean, default=False)
     has_updates_available = Column(Boolean)
@@ -599,7 +609,9 @@ class ServerSettings(db.Model):
         Integer, nullable=False, default=8, server_default=text('8'))
     chatbot_auto_execute_read_tools = Column(
         Boolean, nullable=False, default=True, server_default=text('true'))
-    chatbot_auto_approve_write_tools = Column(
+    # Lets analysts switch off the Approve/Deny card for writes in a
+    # conversation of theirs; never on for them by default.
+    chatbot_allow_auto_approve_write_tools = Column(
         Boolean, nullable=False, default=False, server_default=text('false'))
     # Budget caps — checked against `case_chat_egress_audit` sums for
     # today before every LLM call. 500k tokens/user/day ≈ $2/user on
@@ -766,21 +778,3 @@ class CeleryTaskMeta(db.Model):
 
     def __repr__(self):
         return str(self.id) + ' - ' + str(self.user)
-
-
-def create_safe_attr(session, attribute_display_name, attribute_description, attribute_for, attribute_content):
-    cat = CustomAttribute.query.filter(
-        CustomAttribute.attribute_display_name == attribute_display_name,
-        CustomAttribute.attribute_description == attribute_description,
-        CustomAttribute.attribute_for == attribute_for
-    ).first()
-    if cat:
-        return
-
-    instance = CustomAttribute()
-    instance.attribute_display_name = attribute_display_name
-    instance.attribute_description = attribute_description
-    instance.attribute_for = attribute_for
-    instance.attribute_content = attribute_content
-    session.add(instance)
-    session.commit()

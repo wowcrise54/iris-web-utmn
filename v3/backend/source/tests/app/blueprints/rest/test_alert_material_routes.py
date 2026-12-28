@@ -82,7 +82,7 @@ class TestMaterialRouteAccess(TestCase):
 
 class TestIocMaterialAccess(TestCase):
     def test_unlink_preserves_ioc_and_other_alerts(self):
-        ioc = SimpleNamespace(ioc_id=2, case_id=4)
+        ioc = SimpleNamespace(ioc_id=2, case_id=4, ioc_value='sample.test', ioc_type_id=1)
         alert = SimpleNamespace(alert_id=1, iocs=[ioc])
         other = SimpleNamespace(iocs=[ioc])
         with patch.object(iocs, '_owned_alert', return_value=alert), \

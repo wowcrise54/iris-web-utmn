@@ -25,6 +25,7 @@ from sqlalchemy import String
 from sqlalchemy import Column
 from sqlalchemy import DateTime
 from sqlalchemy import ForeignKey
+from sqlalchemy import Index
 from sqlalchemy import Integer
 from sqlalchemy import Text
 from sqlalchemy import text
@@ -68,7 +69,8 @@ class Alert(db.Model):
     alert_customer_id = Column(ForeignKey('client.client_id'), nullable=False)
     alert_classification_id = Column(ForeignKey('case_classification.id'))
     alert_resolution_status_id = Column(ForeignKey('alert_resolution_status.resolution_status_id'), nullable=True)
-    alert_investigation_flow_id = Column(ForeignKey('investigation_flows.flow_id'), nullable=True)
+    alert_investigation_flow_id = Column(ForeignKey('investigation_flows.flow_id', ondelete='SET NULL'),
+                                         nullable=True)
 
     # Timestamps for lifecycle tracking. `date_update` mirrors the pattern
     # used on cases/notes/etc — bumped on every persistent write via
@@ -143,6 +145,13 @@ class AlertResolutionStatus(db.Model):
 
 class SimilarAlertsCache(db.Model):
     __tablename__ = 'similar_alerts_cache'
+    # Hash rather than btree on the value columns: they are unbounded text
+    # and a btree entry is capped at ~2.7 kB. See migration c3e8f1a4d726.
+    __table_args__ = (
+        Index('ix_similar_alerts_cache_alert_id', 'alert_id'),
+        Index('ix_similar_alerts_cache_asset_name', 'asset_name', postgresql_using='hash'),
+        Index('ix_similar_alerts_cache_ioc_value', 'ioc_value', postgresql_using='hash'),
+    )
 
     id = Column(BigInteger, primary_key=True)
     customer_id = Column(BigInteger, ForeignKey('client.client_id'), nullable=False)

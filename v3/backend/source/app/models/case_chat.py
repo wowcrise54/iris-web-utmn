@@ -28,6 +28,7 @@ from sqlalchemy import DateTime
 from sqlalchemy import ForeignKey
 from sqlalchemy import Index
 from sqlalchemy import Integer
+from sqlalchemy import LargeBinary
 from sqlalchemy import String
 from sqlalchemy import UniqueConstraint
 from sqlalchemy import text
@@ -112,6 +113,27 @@ class CaseChatConversation(db.Model):
     resolved_restriction_level = Column(Integer, nullable=False, default=0,
                                         server_default=text('0'))
 
+    # Live-run control, kept here rather than in memory because the run
+    # and the socket asking to steer it may sit in different workers.
+    # `run_token` names the loop currently driving the conversation and
+    # `run_heartbeat_at` lets the run of a crashed worker go stale. While
+    # a run is live, a user turn is parked in `queued_user_texts` until
+    # the loop reaches a point where it can take it, and
+    # `interrupt_requested` asks the loop to stop where it is.
+    run_token = Column(String(36), nullable=True)
+    run_heartbeat_at = Column(DateTime, nullable=True)
+    interrupt_requested = Column(Boolean, nullable=False, default=False,
+                                 server_default=text('false'))
+    queued_user_texts = Column(JSONB, nullable=False, default=list,
+                               server_default=text("'[]'::jsonb"))
+
+    # The analyst's opt-in to run writes without the Approve/Deny card.
+    # Only honoured while the effective chatbot config allows it
+    # (`allow_auto_approve_write_tools`), so an admin turning that off
+    # puts every conversation back to asking.
+    auto_approve_write_tools = Column(Boolean, nullable=False, default=False,
+                                      server_default=text('false'))
+
     user = relationship('User')
     # No ORM `case` relationship — same reason `UserActivity.case`
     # was left off: `Cases` may not be mapper-ready at import time in
@@ -165,6 +187,46 @@ class CaseChatMessage(db.Model):
     __table_args__ = (
         Index('ix_case_chat_message_conversation_created',
               'conversation_id', 'created_at'),
+    )
+
+
+class CaseChatAttachment(db.Model):
+    """A file the analyst sent to Yuki: an image, a PDF or a text file.
+
+    Uploaded on its own before the turn, then named by id in the `send`
+    event: `staged_at` marks it as sent, and the run that hands the turn
+    to the model links it to the user message (`message_id`). The
+    message keeps a small `{type: 'attachment', attachment_id, ...}`
+    block; the loop swaps it for the bytes on the way to the provider.
+    """
+    __tablename__ = 'case_chat_attachment'
+
+    id = Column(BigInteger, primary_key=True)
+    conversation_id = Column(
+        BigInteger,
+        ForeignKey('case_chat_conversation.id', ondelete='CASCADE'),
+        nullable=False,
+    )
+    message_id = Column(
+        BigInteger,
+        ForeignKey('case_chat_message.id', ondelete='SET NULL'),
+        nullable=True,
+    )
+    user_id = Column(
+        BigInteger, ForeignKey('user.id', ondelete='CASCADE'), nullable=False)
+    filename = Column(String(255), nullable=False)
+    # 'image' | 'pdf' | 'text', from the bytes rather than the browser.
+    kind = Column(String(16), nullable=False)
+    media_type = Column(String(64), nullable=False)
+    size = Column(Integer, nullable=False)
+    data = Column(LargeBinary, nullable=False)
+    staged_at = Column(DateTime, nullable=True)
+    created_at = Column(DateTime, nullable=False,
+                        server_default=text('now()'))
+
+    __table_args__ = (
+        Index('ix_case_chat_attachment_conversation_message',
+              'conversation_id', 'message_id'),
     )
 
 

@@ -1,8 +1,21 @@
-# Active IRIS v3.0.0-beta.6 with native FastAPI and EN/RU
+# IRIS v3.0.0 feature port for the UTMN FastAPI and SvelteKit fork
 
 The active application is now built from `v3/backend` and `v3/frontend`.
 The old `source` tree is preserved for recovery. See `v3/README.md` and the
 current four-file Compose command in `AGENTS.md`.
+
+## Stable feature baseline
+
+The [v3.0.0 tag](https://github.com/dfir-iris/iris-web/tree/v3.0.0) pins these revisions.
+
+- iris-web `3520852b49907a92d2e0f4759931669e0b5f1abf`
+- iris-backend `ddeaa943a3cea1226ef3459d760c73def434bae2`
+- iris-frontend `7602922dfe2d3eaccdb24e3d92d44fb77b502587`
+
+The fork keeps its ASGI runtime, deployment files and local integrations. See
+[v3/STABLE-3.0.0.md](v3/STABLE-3.0.0.md) for schema and API compatibility.
+
+## Original v3.0.0-beta.6 import
 
 Pinned upstream commits: meta `cc172b492a271114b4ff4340abe273ee072f306f`,
 backend `77ec7a3a6932e970fdf18632d66d962c97e388be`,

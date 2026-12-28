@@ -16,6 +16,9 @@ URL layout (mounted at `/api/v2/war-rooms`):
     GET    /<id>                fetch a single war room
     PATCH  /<id>                update name/state/etc.   [war_rooms_write]
     DELETE /<id>                delete (cascade)         [war_rooms_create]
+    PUT    /<id>/category       file under a category    [war_rooms_write]
+
+    /categories                 see categories.py
 
     GET    /<id>/members        list members
     POST   /<id>/members        add member (also grants ACL)
@@ -42,6 +45,7 @@ from app.blueprints.rest.endpoints import response_api_not_found
 from app.blueprints.rest.endpoints import response_api_success
 from app.blueprints.rest.v2.war_rooms.access import require_war_room_read
 from app.blueprints.rest.v2.war_rooms.access import require_war_room_write
+from app.blueprints.rest.v2.war_rooms.access import war_room_readable_attached_case_ids
 from app.business.war_room_chat import emit_system_event
 from app.blueprints.rest.v2.war_rooms.serializers import serialize_case_attachment
 from app.blueprints.rest.v2.war_rooms.serializers import serialize_member
@@ -59,6 +63,7 @@ from app.business.war_rooms import (
     war_room_members_list,
     war_room_people,
     war_room_remove_member,
+    war_room_set_category,
     war_room_unarchive,
     war_room_update,
 )
@@ -68,21 +73,32 @@ from app.models.errors import BusinessProcessingError
 from app.models.errors import ObjectNotFoundError
 
 
+from app.blueprints.rest.v2.war_rooms.board import war_rooms_board_blueprint
+from app.blueprints.rest.v2.war_rooms.categories import war_rooms_categories_blueprint
 from app.blueprints.rest.v2.war_rooms.chat import war_rooms_chat_blueprint
 from app.blueprints.rest.v2.war_rooms.datastore import war_rooms_datastore_blueprint
+from app.blueprints.rest.v2.war_rooms.decisions import war_rooms_decisions_blueprint
+from app.blueprints.rest.v2.war_rooms.legacy_decisions import legacy_decisions_blueprint
+from app.blueprints.rest.v2.war_rooms.dim_hooks import war_rooms_dim_hooks_blueprint
+from app.blueprints.rest.v2.war_rooms.graph import war_rooms_graph_blueprint
 from app.blueprints.rest.v2.war_rooms.linked_case_timelines import war_rooms_linked_case_timelines_blueprint
+from app.blueprints.rest.v2.war_rooms.note_shares import war_rooms_note_shares_blueprint
 from app.blueprints.rest.v2.war_rooms.notes import war_rooms_notes_blueprint
 from app.blueprints.rest.v2.war_rooms.notes_folders import war_rooms_notes_folders_blueprint
-from app.blueprints.rest.v2.war_rooms.decisions import war_rooms_decisions_blueprint
+from app.blueprints.rest.v2.war_rooms.scope import war_rooms_scope_blueprint
 from app.blueprints.rest.v2.war_rooms.sitreps import war_rooms_sitreps_blueprint
 from app.blueprints.rest.v2.war_rooms.tasks import war_rooms_tasks_blueprint
 from app.blueprints.rest.v2.war_rooms.teams import war_rooms_teams_blueprint
 from app.blueprints.rest.v2.war_rooms.timelines import war_rooms_timelines_blueprint
+from app.blueprints.rest.v2.war_rooms.trackers import war_rooms_tracker_steps_blueprint
+from app.blueprints.rest.v2.war_rooms.trackers import war_rooms_trackers_blueprint
+from app.blueprints.rest.v2.war_rooms.vulnerabilities import war_rooms_vulnerabilities_blueprint
 
 
 war_rooms_blueprint = Blueprint(
     'war_rooms_rest_v2', __name__, url_prefix='/war-rooms'
 )
+war_rooms_blueprint.register_blueprint(war_rooms_categories_blueprint)
 war_rooms_blueprint.register_blueprint(war_rooms_chat_blueprint)
 war_rooms_blueprint.register_blueprint(war_rooms_tasks_blueprint)
 war_rooms_blueprint.register_blueprint(war_rooms_notes_blueprint)
@@ -90,9 +106,18 @@ war_rooms_blueprint.register_blueprint(war_rooms_notes_folders_blueprint)
 war_rooms_blueprint.register_blueprint(war_rooms_linked_case_timelines_blueprint)
 war_rooms_blueprint.register_blueprint(war_rooms_timelines_blueprint)
 war_rooms_blueprint.register_blueprint(war_rooms_sitreps_blueprint)
-war_rooms_blueprint.register_blueprint(war_rooms_decisions_blueprint)
+war_rooms_blueprint.register_blueprint(legacy_decisions_blueprint)
 war_rooms_blueprint.register_blueprint(war_rooms_datastore_blueprint)
 war_rooms_blueprint.register_blueprint(war_rooms_teams_blueprint)
+war_rooms_blueprint.register_blueprint(war_rooms_decisions_blueprint)
+war_rooms_blueprint.register_blueprint(war_rooms_dim_hooks_blueprint)
+war_rooms_blueprint.register_blueprint(war_rooms_tracker_steps_blueprint)
+war_rooms_blueprint.register_blueprint(war_rooms_trackers_blueprint)
+war_rooms_blueprint.register_blueprint(war_rooms_board_blueprint)
+war_rooms_blueprint.register_blueprint(war_rooms_graph_blueprint)
+war_rooms_blueprint.register_blueprint(war_rooms_scope_blueprint)
+war_rooms_blueprint.register_blueprint(war_rooms_note_shares_blueprint)
+war_rooms_blueprint.register_blueprint(war_rooms_vulnerabilities_blueprint)
 
 
 def _is_admin():
@@ -152,6 +177,7 @@ def create_war_room():
             color=raw.get('color'),
             created_by_id=iris_current_user.id,
             custom_attributes=raw.get('custom_attributes'),
+            category_id=raw.get('category_id'),
         )
     except BusinessProcessingError as e:
         return response_api_error(e.get_message())
@@ -211,6 +237,27 @@ def update_war_room(war_room_id):
             author_id=iris_current_user.id,
         )
 
+    return response_api_success(data=serialize_war_room(war_room))
+
+
+@war_rooms_blueprint.put('/<int:war_room_id>/category')
+@ac_api_requires()
+@api_doc(tags=['WarRooms'], summary='File a war room under a category (category_id null: no category)')
+def set_war_room_category(war_room_id):
+    err = require_war_room_write(war_room_id)
+    if err is not None:
+        return err
+
+    raw = request.get_json(silent=True)
+    if not isinstance(raw, dict) or 'category_id' not in raw:
+        return response_api_error('category_id is required (null for no category)')
+
+    try:
+        war_room = war_room_set_category(war_room_id, raw['category_id'])
+    except ObjectNotFoundError:
+        return response_api_not_found()
+    except BusinessProcessingError as e:
+        return response_api_error(e.get_message())
     return response_api_success(data=serialize_war_room(war_room))
 
 
@@ -318,15 +365,8 @@ def add_member(war_room_id):
     except BusinessProcessingError as e:
         return response_api_error(e.get_message())
 
+    # The stream shows the member change from the war-room activity
     rows = war_room_members_list(war_room_id)
-    member_row = next((r for r in rows if r.user_id == user_id), None)
-    if member_row is not None:
-        emit_system_event(
-            war_room_id, 'system',
-            f'Added member {member_row.name or member_row.login} '
-            f'as {member_row.role}',
-            author_id=iris_current_user.id,
-        )
     return response_api_created([serialize_member(r) for r in rows if r.user_id == user_id][0])
 
 
@@ -338,11 +378,6 @@ def remove_member(war_room_id, user_id):
     if err is not None:
         return err
     war_room_remove_member(war_room_id, user_id)
-    emit_system_event(
-        war_room_id, 'system',
-        f'Removed member #{user_id}',
-        author_id=iris_current_user.id,
-    )
     return response_api_deleted()
 
 
@@ -353,29 +388,37 @@ def remove_member(war_room_id, user_id):
 @api_doc(tags=['WarRooms'], summary='List people on a war room')
 def list_people(war_room_id):
     """Return the union of war-room members and every user with
-    effective access to any attached case.
+    effective access to an attached case the caller can read.
 
     Surfaced as a banner above the war-room tabs so an operator can
     see at a glance who's on the war. Read-only — adding members
-    still goes through the Members tab.
+    still goes through the Members tab. Who works on a case the caller
+    cannot read is that case's business, not the room's.
     """
     err = require_war_room_read(war_room_id)
     if err is not None:
         return err
-    return response_api_success(data=war_room_people(war_room_id))
+    readable = war_room_readable_attached_case_ids(war_room_id)
+    return response_api_success(data=war_room_people(war_room_id, readable))
 
 
 # --- Case attachment --------------------------------------------------------
 
 @war_rooms_blueprint.get('/<int:war_room_id>/cases')
 @ac_api_requires()
-@api_doc(tags=['WarRooms'], summary='List cases attached to a war room')
+@api_doc(tags=['WarRooms'], summary='List the cases attached to a war room that the caller can read')
 def list_cases(war_room_id):
+    """Return the attached cases the caller can read.
+
+    The others are left out: war-room read access says nothing about the
+    cases, and a row carries the case name, customer and owner.
+    """
     err = require_war_room_read(war_room_id)
     if err is not None:
         return err
+    readable = set(war_room_readable_attached_case_ids(war_room_id))
     rows = war_room_cases_list(war_room_id)
-    return response_api_success(data=[serialize_case_attachment(r) for r in rows])
+    return response_api_success(data=[serialize_case_attachment(r) for r in rows if r.case_id in readable])
 
 
 @war_rooms_blueprint.post('/<int:war_room_id>/cases')

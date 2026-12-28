@@ -153,6 +153,7 @@
 <Dialog.Root bind:open {onOpenChange}>
 	<Dialog.Content
 		class="flex max-h-[calc(100dvh-2rem)] w-[min(720px,calc(100dvw-2rem))] max-w-none flex-col overflow-auto p-0"
+		data-tour="case-form"
 	>
 		<Dialog.Header class="border-b px-8 py-6">
 			<Dialog.Title class="text-xl font-semibold">{irisT("Create a new case", $irisLocale)}</Dialog.Title>
@@ -177,7 +178,7 @@
 			<form class="mt-4 grid grid-cols-1 gap-4 sm:grid-cols-2" onsubmit={onSubmit}>
 				<div class="flex flex-col gap-2">
 					<div class="text-sm font-medium">{irisT("Case name *", $irisLocale)}</div>
-					<Input class="text-sm" autocomplete="off" bind:value={caseName} />
+					<Input class="text-sm" autocomplete="off" bind:value={caseName} data-tour="case-name" />
 				</div>
 
 				<div class="flex flex-col gap-2">
@@ -195,7 +196,7 @@
 						value={caseTemplateId}
 						options={templateOptions}
 						placeholder={irisT("Select case template", $irisLocale)}
-						searchPlaceholder="Search template..."
+						searchPlaceholder={irisT("Search template...", $irisLocale)}
 						onChange={(value) => (caseTemplateId = value as string)}
 					/>
 				</div>
@@ -206,7 +207,7 @@
 						value={classificationId}
 						options={classificationOptions}
 						placeholder={irisT("Select classification", $irisLocale)}
-						searchPlaceholder="Search classification..."
+						searchPlaceholder={irisT("Search classification...", $irisLocale)}
 						onChange={(value) => (classificationId = value as string)}
 					/>
 				</div>
@@ -218,7 +219,12 @@
 
 				<div class="flex flex-col gap-2">
 					<div class="text-sm font-medium">{irisT("Short description *", $irisLocale)}</div>
-					<Input class="text-sm" autocomplete="off" bind:value={shortDescription} />
+					<Input
+						class="text-sm"
+						autocomplete="off"
+						bind:value={shortDescription}
+						data-tour="case-description"
+					/>
 				</div>
 
 				{#if error}

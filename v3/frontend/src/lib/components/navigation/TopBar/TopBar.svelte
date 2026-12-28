@@ -1,6 +1,4 @@
 <script lang="ts">
-	import { logger } from '$lib/observability/logger';
-
 	import { translate as irisT, useLocale } from '$lib/i18n/context';
 	const irisLocale = useLocale();
 
@@ -13,10 +11,11 @@
 		SparklesIcon,
 		PlusIcon,
 		RefreshCwIcon,
-		SquareCheckBigIcon
+		WorkflowIcon
 	} from 'lucide-svelte';
 	import { runtimeConfig } from '$lib/stores/runtime-config.store.svelte';
 	import { CHAT_PANEL_CTX, type ChatPanelContext } from '$lib/contexts/chat-panel.context.svelte';
+	import { USER_CTX, type UserCtx } from '$lib/contexts/user-context.context.svelte';
 	import BugReportDialog from '$lib/components/observability/BugReportDialog.svelte';
 	import {
 		Tooltip,
@@ -31,6 +30,7 @@
 	import * as DropdownMenu from '$lib/components/ui/dropdown-menu';
 	import ActionButton from './ActionButton.svelte';
 	import NotificationBell from './NotificationBell.svelte';
+	import RunWorkflowModal from './RunWorkflowModal.svelte';
 	import SwitchContextModal from './SwitchContextModal.svelte';
 	import TopBarSearch from './TopBarSearch.svelte';
 
@@ -41,6 +41,11 @@
 	// isn't set, so guard defensively).
 	const chatPanel = getContext<ChatPanelContext | undefined>(CHAT_PANEL_CTX);
 	const chatbotEnabled = $derived<boolean>(runtimeConfig.chatbot.enabled);
+	const userCtx = getContext<UserCtx | undefined>(USER_CTX);
+	// Manual runs need `ai_workflows_write`, as `POST /ai-workflows/<id>/run` does
+	const canRunWorkflows = $derived<boolean>(
+		runtimeConfig.aiWorkflowsEnabled && (userCtx?.can('ai_workflows_write') ?? false)
+	);
 
 	const case_id = $derived<number>(cases.currentCaseId());
 	const currentCase = $derived<Case>(cases.currentCase());
@@ -54,6 +59,7 @@
 	let goToCaseTriggerEl = $state<HTMLElement | null>(null);
 	let showSwitchContext = $state(false);
 	let showBugReport = $state(false);
+	let showRunWorkflow = $state(false);
 
 	let caseNumber = $state<number | null>(null);
 
@@ -86,38 +92,36 @@
 		return () => window.removeEventListener('keydown', onKey);
 	});
 
-	const addTaskLog = () => {
-		logger.debug('Add Task Log');
-	};
-
 	const createCase = () => {
 		cases.ui.showAddModal = true;
 	};
 
-	const topBarButtons = [
+	const topBarButtons = $derived([
 		{
 			icon: RefreshCwIcon,
 			tooltip: irisT("Switch Context (Ctrl + K)", $irisLocale),
 			action: () => (showSwitchContext = true)
 		},
-		{ icon: SquareCheckBigIcon, tooltip: irisT("Add Task Log", $irisLocale), action: addTaskLog },
-		{ icon: PlusIcon, tooltip: irisT("Create Case", $irisLocale), action: createCase },
-		{ icon: BugIcon, tooltip: irisT("Report an issue", $irisLocale), action: () => (showBugReport = true) }
-	];
+		...(canRunWorkflows
+			? [{ icon: WorkflowIcon, tooltip: 'Run a workflow', action: () => (showRunWorkflow = true) }]
+			: []),
+		{ icon: PlusIcon, tooltip: 'Create Case', action: createCase },
+		{ icon: BugIcon, tooltip: 'Report an issue', action: () => (showBugReport = true) }
+	]);
 
 	const caseButtons = [
-		{ label: irisT("Summary", $irisLocale), path: '' },
-		{ label: $irisLocale === "ru" ? "Карточка инцидента" : "Incident card", path: 'incident-card' },
+		{ label: 'Summary', path: '' },
+		{ label: 'Incident card', path: 'incident-card' },
 		{ label: 'PT Sandbox', path: 'sandbox' },
-		{ label: $irisLocale === "ru" ? "Реагирование" : "Response", path: 'response' },
-		{ label: irisT("Notes", $irisLocale), path: 'notes' },
-		{ label: irisT("Assets", $irisLocale), path: 'assets' },
-		{ label: irisT("IOC", $irisLocale), path: 'iocs' },
-		{ label: irisT("Timeline", $irisLocale), path: 'timeline' },
-		{ label: irisT("Graph", $irisLocale), path: 'graph' },
-		{ label: irisT("Response trackers", $irisLocale), path: 'trackers' },
-		{ label: irisT("Tasks", $irisLocale), path: 'tasks' },
-		{ label: irisT("Evidence", $irisLocale), path: 'evidence' }
+		{ label: 'Incident response', path: 'response' },
+		{ label: 'Notes', path: 'notes' },
+		{ label: 'Assets', path: 'assets' },
+		{ label: 'IOC', path: 'iocs' },
+		{ label: 'Timeline', path: 'timeline' },
+		{ label: 'Graph', path: 'graph' },
+		{ label: 'Tasks', path: 'tasks' },
+		{ label: 'Evidence', path: 'evidence' },
+		{ label: 'Trackers', path: 'trackers' }
 	];
 
 	const isCaseButtonActive = (path: string) => {
@@ -133,7 +137,7 @@
 </script>
 
 <!--
-  Flex bar with three groups: case title (left, hugs left), case-section
+  Flex bar with three groups: case switcher (left, hugs left), case-section
   nav (centre, mx-auto), action cluster (right, hugs right). The
   `mx-auto` on the centre wrapper distributes whatever empty space is
   left between the title and the action cluster evenly into the margins
@@ -142,25 +146,36 @@
   (rather than centred in the full viewport). When the gap shrinks past
   the nav's intrinsic width, the `min-w-0 overflow-hidden` lets the
   inline strip yield gracefully and the dropdown variant takes over.
+
+  The header is a size container so the tab strip switches on the bar's
+  own width, not the viewport's — the sidebar beside it eats a variable
+  share of the viewport depending on whether it is collapsed.
 -->
 <header
 	style="background-color: hsl(var(--iris-blue));"
-	class="shadow-elevation-1 flex max-h-14 min-h-14 items-center gap-3 px-3 text-white sm:px-5"
+	class="shadow-elevation-1 flex max-h-14 min-h-14 items-center gap-3 px-3 text-white @container sm:px-5"
 >
 	{#if case_id !== null && pathname.startsWith('/case') && pathname !== '/cases'}
-		<div class="flex min-w-0 items-center gap-2">
-			<button
-				onclick={() => (showSwitchContext = true)}
-				title={currentCaseTitle}
-				class="min-w-0 truncate text-sm font-medium text-white/90 transition-colors hover:text-white"
-			>
-				{currentCaseTitle}
-			</button>
-		</div>
+		<!--
+		  Only the case number here: the case header right below already
+		  carries the full name, and printing it twice cost the tab strip
+		  the room it needs to stay inline on laptop widths. The full name
+		  stays reachable through the tooltip.
+		-->
+		<button
+			onclick={() => (showSwitchContext = true)}
+			title={`${currentCaseTitle ?? ''} — Switch context (Ctrl + K)`}
+			aria-label={irisT("Switch context, current case: {value1}", $irisLocale, { value1: (currentCaseTitle ?? `#${case_id}`) })}
+			class="flex h-8 shrink-0 items-center gap-1.5 rounded-md border border-white/15 bg-white/10 px-2.5 font-mono text-xs font-medium text-white transition-colors hover:bg-white/20"
+		>
+			#{case_id}
+			<ChevronDownIcon size="14" class="opacity-70" />
+		</button>
 
 		<!--
-		  Centre grid cell. Contains BOTH the inline tab strip (visible at
-		  2xl+) and the dropdown trigger (visible below 2xl). Both surfaces
+		  Centre grid cell. Contains BOTH the inline tab strip (visible once
+		  the bar is @[96rem] / 96rem wide) and the dropdown trigger (visible
+		  below that). Both surfaces
 		  live inside one wrapping `<div>` so they occupy a single grid
 		  track regardless of which one is currently rendered — previously
 		  they were siblings of the header itself, so the `<DropdownMenu.Root>`
@@ -169,12 +184,12 @@
 
 		  `min-w-0 overflow-hidden` lets the inline strip be clipped if the
 		  viewport really can't fit it (rather than spilling into the next
-		  cell); the dropdown variant takes over below `2xl` where the strip
+		  cell); the dropdown variant takes over below `@[96rem]` where the strip
 		  is hidden outright.
 		-->
 		<div class="mx-auto flex h-full min-w-0 items-stretch overflow-hidden">
 			<nav
-				class="hidden h-full min-w-0 items-stretch overflow-hidden 2xl:flex"
+				class="hidden h-full min-w-0 items-stretch overflow-hidden @[96rem]:flex"
 				aria-label={irisT("Case sections", $irisLocale)}
 			>
 				{#each caseButtons as button}
@@ -186,7 +201,7 @@
 							: irisT("text-white/65 hover:text-white", $irisLocale)}"
 						aria-current={active ? 'page' : undefined}
 					>
-						{button.label}
+						{irisT(button.label, $irisLocale)}
 						<span
 							aria-hidden="true"
 							class="pointer-events-none absolute inset-x-2 -bottom-px h-[2px] rounded-full transition-all {active
@@ -198,11 +213,11 @@
 			</nav>
 
 			<DropdownMenu.Root>
-				<DropdownMenu.Trigger class="flex items-center 2xl:hidden">
+				<DropdownMenu.Trigger class="flex items-center @[96rem]:hidden">
 					<span
 						class="flex items-center gap-1 border-b-2 border-transparent px-2 py-1.5 text-sm font-medium text-white/85 transition-colors hover:text-white aria-expanded:border-white"
 					>
-						{activeCaseButton.label}
+						{irisT(activeCaseButton.label, $irisLocale)}
 						<ChevronDownIcon size="14" />
 					</span>
 				</DropdownMenu.Trigger>
@@ -212,7 +227,7 @@
 							onclick={() =>
 								goto(button.path === '' ? caseBasePath : `${caseBasePath}/${button.path}`)}
 						>
-							{button.label}
+							{irisT(button.label, $irisLocale)}
 						</DropdownMenu.Item>
 					{/each}
 				</DropdownMenu.Content>
@@ -305,7 +320,7 @@
 		{#each topBarButtons as topBarButton}
 			<ActionButton
 				icon={topBarButton.icon}
-				tooltip={topBarButton.tooltip}
+				tooltip={irisT(topBarButton.tooltip, $irisLocale)}
 				action={topBarButton.action}
 			/>
 		{/each}
@@ -319,3 +334,10 @@
 />
 
 <BugReportDialog open={showBugReport} onOpenChange={(v) => (showBugReport = v)} />
+
+{#if canRunWorkflows}
+	<RunWorkflowModal
+		bind:open={showRunWorkflow}
+		entity={case_id !== null ? { type: 'case', id: case_id } : null}
+	/>
+{/if}

@@ -39,6 +39,7 @@ from app.datamgmt.manage.manage_managed_assets_db import managed_assets_db_delet
 from app.datamgmt.manage.manage_managed_assets_db import managed_assets_db_diff
 from app.datamgmt.manage.manage_managed_assets_db import managed_assets_db_export_rows
 from app.datamgmt.manage.manage_managed_assets_db import managed_assets_db_filter
+from app.datamgmt.manage.manage_managed_assets_db import managed_assets_db_flush
 from app.datamgmt.manage.manage_managed_assets_db import managed_assets_db_get
 from app.datamgmt.manage.manage_managed_assets_db import managed_assets_db_get_by_identity
 from app.datamgmt.manage.manage_managed_assets_db import managed_assets_db_is_integrity_error
@@ -91,14 +92,17 @@ def managed_assets_viewer_scope(user, permissions):
     """
     # Late import: `iris_engine.access_control.utils` imports back into
     # the business package, so resolving it at module scope would cycle.
+    from app.iris_engine.access_control.utils import ac_get_administrator_readable_case_ids
     from app.iris_engine.access_control.utils import ac_get_fast_user_cases_access
     from app.business.access_controls import access_controls_user_accessible_customers
 
+    user_id = getattr(user, 'id', None)
     is_administrator = ac_has_permission_server_administrator(permissions)
     if is_administrator:
-        return ManagedAssetViewerScope(client_ids=None, case_ids=None, is_administrator=True)
+        # Unrestricted, except for the cases that explicitly deny this admin.
+        case_ids = ac_get_administrator_readable_case_ids(user_id) if user_id is not None else None
+        return ManagedAssetViewerScope(client_ids=None, case_ids=case_ids, is_administrator=True)
 
-    user_id = getattr(user, 'id', None)
     if user_id is None:
         return ManagedAssetViewerScope(client_ids=set(), case_ids=[], is_administrator=False)
 
@@ -261,6 +265,8 @@ def managed_assets_create(asset, user, source='api'):
     asset.created_by = getattr(user, 'id', None)
     asset.updated_by = getattr(user, 'id', None)
     managed_assets_db_add(asset)
+    # The audit entry points at the new row, which has no id until flushed
+    _write_or_conflict(managed_assets_db_flush)
     managed_assets_db_add_audit(asset, 'create', None, user, source=source)
     _commit_or_conflict()
     register_db_tags_from_string(asset.tags)
@@ -283,6 +289,8 @@ def managed_assets_update(asset, user, source='api'):
     if not asset.normalized_name:
         raise BusinessProcessingError('Asset name must not be empty')
 
+    changes = managed_assets_db_diff(asset)
+
     collision = managed_assets_db_get_by_identity(
         asset.client_id, asset.normalized_name, asset.asset_type_id
     )
@@ -291,7 +299,6 @@ def managed_assets_update(asset, user, source='api'):
             'An asset with this name and type already exists for this customer'
         )
 
-    changes = managed_assets_db_diff(asset)
     if not changes:
         # Nothing actually moved — do not manufacture an audit entry that
         # says a change happened.
@@ -324,8 +331,12 @@ def managed_assets_delete(asset, user, source='api'):
 
 
 def _commit_or_conflict():
+    _write_or_conflict(managed_assets_db_commit)
+
+
+def _write_or_conflict(write):
     try:
-        managed_assets_db_commit()
+        write()
     except Exception as exception:
         managed_assets_db_rollback()
         if managed_assets_db_is_integrity_error(exception):

@@ -895,6 +895,6 @@
 	bind:open={confirmOpen}
 	title={confirmTitle}
 	message={confirmMessage}
-	confirmText="Remove"
+	confirmText={irisT("Remove", $irisLocale)}
 	onConfirm={runConfirm}
 />

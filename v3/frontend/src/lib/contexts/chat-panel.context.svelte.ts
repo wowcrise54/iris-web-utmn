@@ -89,6 +89,12 @@ export const createChatPanelContext = () => {
 		 * no conversation is open.
 		 */
 		usage: ChatUsage | null;
+		/**
+		 * User turns sent while the assistant was running. The backend
+		 * hands them to the model at its next step; shown under the
+		 * stream until then.
+		 */
+		queuedTexts: string[];
 	}>({
 		open: false,
 		revealRequest: 0,
@@ -101,13 +107,26 @@ export const createChatPanelContext = () => {
 		error: null,
 		loading: false,
 		focusHint: null,
-		usage: null
+		usage: null,
+		queuedTexts: []
 	});
 
 	const mutation = $state<{ error: string | null }>({ error: null });
 
 	let socket: ChatSocketClient | null = null;
 	let conversationEpoch = 0;
+
+	// A stop normally ends with the run's own `assistant_end`. If that
+	// never comes (the worker running it died), unlock the panel anyway.
+	const STOP_FALLBACK_MS = 5000;
+	let stopFallbackTimer: ReturnType<typeof setTimeout> | null = null;
+
+	const _clearStopFallback = () => {
+		if (stopFallbackTimer != null) {
+			clearTimeout(stopFallbackTimer);
+			stopFallbackTimer = null;
+		}
+	};
 
 	// ---- Character-drip typing effect ----
 	// The socket delivers full-token SSE chunks (5-60 chars each). Painting
@@ -271,6 +290,7 @@ export const createChatPanelContext = () => {
 			},
 			onAssistantEnd: (payload) => {
 				if (payload.conversation_id !== state.currentConversation?.id) return;
+				_clearStopFallback();
 				// Flush any un-dripped characters so the final rendered
 				// message matches what the model actually sent (no lost
 				// tail if the socket closed while pending had data).
@@ -293,9 +313,19 @@ export const createChatPanelContext = () => {
 			},
 			onUserMessagePersisted: (payload) => {
 				if (payload.conversation_id !== state.currentConversation?.id) return;
-				// Refresh to pick up the newly-persisted user turn.
+				// The run is taking a user turn — the first one, or turns
+				// sent while it ran. What it streamed so far is persisted
+				// by now, so restart the staged message after the new turn.
+				_flushTyping();
 				if (state.currentConversation) {
+					state.streamingAssistant = { text: '', pending: '', toolUses: [] };
+					state.streamingConversationId = state.currentConversation.id;
 					void refresh(state.currentConversation.id);
+				}
+			},
+			onUserMessageQueued: (payload) => {
+				if (state.currentConversation?.id === payload.conversation_id) {
+					state.queuedTexts = payload.queued_user_texts ?? [];
 				}
 			},
 			onError: (payload) => {
@@ -304,6 +334,7 @@ export const createChatPanelContext = () => {
 					payload.conversation_id !== state.currentConversation?.id
 				)
 					return;
+				_clearStopFallback();
 				_flushTyping();
 				state.error = payload.message || 'Chatbot error';
 				state.streamingAssistant = null;
@@ -343,6 +374,7 @@ export const createChatPanelContext = () => {
 			state.pendingToolCalls = conv.pending_tool_calls ?? [];
 			if (state.pendingToolCalls.length && state.streamingConversationId == null)
 				state.progress = { stage: 'awaiting_approval' };
+			state.queuedTexts = conv.queued_user_texts ?? [];
 			// `usage` is absent on very old conversations that were
 			// persisted before the aggregate was added — keep the last
 			// known value in that case rather than blanking the footer.
@@ -423,6 +455,25 @@ export const createChatPanelContext = () => {
 		return false;
 	};
 
+	const setAutoApproveWriteTools = async (
+		conversationId: number,
+		enabled: boolean
+	): Promise<boolean> => {
+		mutation.error = null;
+
+		const res = await ChatService.setAutoApproveWriteTools(conversationId, enabled);
+		if (res.ok && res.data && typeof res.data !== 'string') {
+			const updated = res.data as ChatConversation;
+			if (state.currentConversation?.id === updated.id) {
+				state.currentConversation = updated;
+			}
+			return true;
+		}
+
+		mutation.error = res.error?.message ?? null;
+		return false;
+	};
+
 	const archiveConversation = async (conversationId: number): Promise<boolean> => {
 		mutation.error = null;
 
@@ -438,6 +489,7 @@ export const createChatPanelContext = () => {
 			state.streamingConversationId = null;
 			state.messages = [];
 			state.pendingToolCalls = [];
+			state.queuedTexts = [];
 			state.usage = null;
 		}
 		return true;
@@ -463,6 +515,7 @@ export const createChatPanelContext = () => {
 				state.currentConversation = conv;
 				state.messages = [];
 				state.pendingToolCalls = [];
+				state.queuedTexts = [];
 				_ensureSocket().joinConversation(conv.id);
 				return conv.id;
 			}
@@ -490,6 +543,7 @@ export const createChatPanelContext = () => {
 				state.currentConversation = conv;
 				state.messages = [];
 				state.pendingToolCalls = [];
+				state.queuedTexts = [];
 				_ensureSocket().joinConversation(conv.id);
 				return conv.id;
 			}
@@ -527,6 +581,7 @@ export const createChatPanelContext = () => {
 				state.currentConversation = conv;
 				state.messages = [];
 				state.pendingToolCalls = [];
+				state.queuedTexts = [];
 				_ensureSocket().joinConversation(conv.id);
 				return conv.id;
 			}
@@ -537,12 +592,47 @@ export const createChatPanelContext = () => {
 		}
 	};
 
-	const send = (text: string) => {
-		if (!state.currentConversation) return;
+	/** Upload the files of a turn; null (and a toast) when one fails. */
+	const _uploadAttachments = async (
+		conversationId: number,
+		files: File[]
+	): Promise<number[] | null> => {
+		const ids: number[] = [];
+		for (const file of files) {
+			const res = await ChatService.uploadAttachment(conversationId, file);
+			if (!res.ok || !res.data || typeof res.data === 'string') {
+				const message = `Could not send ${file.name || 'the file'}: ${
+					res.error?.message ?? 'upload failed'
+				}`;
+				state.error = message;
+				toast({ title: message, variant: 'destructive' });
+				return null;
+			}
+			ids.push(res.data.attachment_id);
+		}
+		return ids;
+	};
+
+	/** Send a turn, with its files. False when it did not go out. */
+	const send = async (text: string, files: File[] = []): Promise<boolean> => {
+		if (!state.currentConversation) return false;
+		const conversationId = state.currentConversation.id;
 		state.error = null;
+		const attachmentIds = files.length ? await _uploadAttachments(conversationId, files) : [];
+		if (attachmentIds === null) return false;
+		if (state.currentConversation?.id !== conversationId) return false;
+		if (state.streamingConversationId === conversationId) {
+			// Mid-run: the backend queues the turn for the run's next step.
+			state.queuedTexts = [...state.queuedTexts, text];
+			_ensureSocket().send(conversationId, text, attachmentIds);
+			return true;
+		}
 		state.progress = { stage: 'waiting_model' };
+		// Writes still waiting for approval are denied by the backend when
+		// a new turn comes in — the analyst has moved on.
+		state.pendingToolCalls = [];
 		state.streamingAssistant = { text: '', pending: '', toolUses: [] };
-		state.streamingConversationId = state.currentConversation.id;
+		state.streamingConversationId = conversationId;
 		// Prepend a one-line focus hint on the FIRST send of a
 		// conversation that was started with e.g. an alert focus. The
 		// LLM receives it as part of the user turn and treats the id
@@ -551,10 +641,11 @@ export const createChatPanelContext = () => {
 		// alert_identifier they can pull from the hint.
 		let outbound = text;
 		if (state.focusHint?.alertId != null) {
-			outbound = `[context: focused on alert #${state.focusHint.alertId}]\n\n${text}`;
+			outbound = `[context: focused on alert #${state.focusHint.alertId}]${text ? `\n\n${text}` : ''}`;
 			state.focusHint = null;
 		}
-		_ensureSocket().send(state.currentConversation.id, outbound);
+		_ensureSocket().send(conversationId, outbound, attachmentIds);
+		return true;
 	};
 
 	/**
@@ -569,9 +660,10 @@ export const createChatPanelContext = () => {
 			caseId?: number | null;
 			warRoomId?: number | null;
 			alertId?: number | null;
-		} = {}
+		} = {},
+		files: File[] = []
 	): Promise<boolean> => {
-		if (!text.trim()) return false;
+		if (!text.trim() && files.length === 0) return false;
 		if (!state.currentConversation) {
 			let convId: number | null = null;
 			if (scope.warRoomId != null) {
@@ -586,8 +678,7 @@ export const createChatPanelContext = () => {
 				state.focusHint = { alertId: scope.alertId };
 			}
 		}
-		send(text);
-		return true;
+		return send(text, files);
 	};
 
 	/**
@@ -654,8 +745,7 @@ export const createChatPanelContext = () => {
 		try {
 			const id = await start();
 			if (id == null || state.currentConversation?.id !== id) return false;
-			send(prompt);
-			return true;
+			return await send(prompt);
 		} catch {
 			state.error = error;
 			return false;
@@ -679,6 +769,22 @@ export const createChatPanelContext = () => {
 			'Could not start graph analysis. Please try again.',
 			false
 		);
+
+	/** Stop the running turn. Partial output stays; tools not run yet don't run. */
+	const stop = () => {
+		const conversationId = state.streamingConversationId;
+		if (conversationId == null) return;
+		_ensureSocket().stop(conversationId);
+		_clearStopFallback();
+		stopFallbackTimer = setTimeout(() => {
+			stopFallbackTimer = null;
+			if (state.streamingConversationId !== conversationId) return;
+			_flushTyping();
+			state.streamingAssistant = null;
+			state.streamingConversationId = null;
+			void refresh(conversationId);
+		}, STOP_FALLBACK_MS);
+	};
 
 	const approveTool = (pendingToolCallId: number) => {
 		if (!state.currentConversation) return;
@@ -737,9 +843,11 @@ export const createChatPanelContext = () => {
 		listWarRoomConversations,
 		listGlobalConversations,
 		renameConversation,
+		setAutoApproveWriteTools,
 		archiveConversation,
 		send,
 		sendOrStart,
+		stop,
 		startWithScope,
 		analyzeAlert,
 		analyzeSandbox,

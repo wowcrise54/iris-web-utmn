@@ -183,6 +183,12 @@ def _visible_case_sighting_ids(asset, scope):
     ).where(and_(*conditions))
 
 
+def managed_assets_db_visible_case_asset_ids(asset, scope):
+    """Select of the `case_assets.asset_id`s of `asset` that `scope` may
+    see (its visible sightings), for other modules to filter on."""
+    return _visible_case_sighting_ids(asset, scope)
+
+
 # ---------------------------------------------------------------------------
 # Reads
 # ---------------------------------------------------------------------------
@@ -194,11 +200,15 @@ def managed_assets_db_get(identifier):
 
 
 def managed_assets_db_get_by_identity(client_id, normalized_name, asset_type_id):
-    return ManagedAsset.query.filter(
-        ManagedAsset.client_id == client_id,
-        ManagedAsset.normalized_name == normalized_name,
-        ManagedAsset.asset_type_id == asset_type_id,
-    ).first()
+    # Without autoflush: the caller checks a pending rename against this
+    # lookup, and flushing it first would hit the identity UNIQUE (a 500
+    # instead of the conflict) and reset the history the audit diff reads.
+    with db.session.no_autoflush:
+        return ManagedAsset.query.filter(
+            ManagedAsset.client_id == client_id,
+            ManagedAsset.normalized_name == normalized_name,
+            ManagedAsset.asset_type_id == asset_type_id,
+        ).first()
 
 
 def _registry_visibility_clause(scope):
@@ -218,6 +228,19 @@ def _registry_visibility_clause(scope):
     if scope.get_case_ids() is None:
         return None
     return or_(ManagedAsset.source != 'observed', _sighting_exists_clause(scope))
+
+
+def managed_assets_db_scope_clauses(scope):
+    """Predicates on `ManagedAsset` restricting it to what `scope` may
+    see (customer membership and row visibility), for other modules."""
+    clauses = []
+    client_ids = scope.get_client_ids()
+    if client_ids is not None:
+        clauses.append(ManagedAsset.client_id.in_(list(client_ids)))
+    visibility = _registry_visibility_clause(scope)
+    if visibility is not None:
+        clauses.append(visibility)
+    return clauses
 
 
 def managed_assets_db_is_visible(asset, scope):
@@ -369,6 +392,12 @@ def managed_assets_db_sighting_summary(assets, scope):
         return summary
 
     normalized = _normalized_case_asset_name()
+    # The identity IN spans two tables (the customer is on the case or
+    # the alert), so the planner has to derive an index condition from it
+    # to use `idx_case_assets_name_normalized_type`, or it reads, and
+    # normalises the name of, every asset in the base to aggregate one
+    # page. A plain IN on the indexed expression leaves it no choice.
+    page_names = normalized.in_(sorted({a.normalized_name for a in assets}))
     is_compromised = CaseAssets.asset_compromise_status_id == _COMPROMISED
     compromised_flag = func.bool_or(is_compromised)
     not_compromised_flag = func.bool_or(CaseAssets.asset_compromise_status_id == _NOT_COMPROMISED)
@@ -399,6 +428,7 @@ def managed_assets_db_sighting_summary(assets, scope):
     ).select_from(CaseAssets).join(
         Cases, Cases.case_id == CaseAssets.case_id
     ).where(
+        page_names,
         tuple_(Cases.client_id, normalized, CaseAssets.asset_type_id).in_(keys)
     ).group_by(Cases.client_id, normalized, CaseAssets.asset_type_id)
 
@@ -419,6 +449,7 @@ def managed_assets_db_sighting_summary(assets, scope):
     ).select_from(CaseAssets).join(
         alert_assets_association, alert_assets_association.c.asset_id == CaseAssets.asset_id
     ).join(Alert, Alert.alert_id == alert_assets_association.c.alert_id).where(
+        page_names,
         tuple_(Alert.alert_customer_id, normalized, CaseAssets.asset_type_id).in_(keys)
     ).group_by(Alert.alert_customer_id, normalized, CaseAssets.asset_type_id)
 

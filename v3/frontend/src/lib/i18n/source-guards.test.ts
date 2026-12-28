@@ -48,16 +48,22 @@ function hasUntranslatedText(node: unknown): boolean {
 	return Object.values(node).some(hasUntranslatedText);
 }
 
-function untranslatedNodes(kind: 'title' | 'message' | 'aria-label' | 'ariaLabel'): string[] {
-	const failures: string[] = [];
+type LabelKind = 'title' | 'message' | 'aria-label' | 'ariaLabel';
+
+// The release adds hundreds of components. Parse each matching file once.
+function scanLabels() {
+    const failures: Record<LabelKind, string[]> = {
+        title: [], message: [], 'aria-label': [], ariaLabel: []
+    };
 	for (const file of svelteFiles(srcRoot)) {
 		const source = readFileSync(file, 'utf8');
-		if (kind === 'title' ? !/<title(?:\s|>)/.test(source) : !source.includes(kind)) continue;
+		if (!/(?:<title|message|aria-label|ariaLabel)/.test(source)) continue;
 		const visit = (node: unknown) => {
 			if (!isNode(node)) return;
-			if (node.name === kind && (kind === 'title' || node.type === 'Attribute')) {
+			const kind = node.name as LabelKind;
+            if (Object.hasOwn(failures, kind) && (kind === 'title' || node.type === 'Attribute')) {
 				if (hasUntranslatedText(kind === 'title' ? node.children : node.value)) {
-					failures.push(`${relative(srcRoot, file)}: ${source.slice(node.start, node.end).trim()}`);
+					failures[kind].push(`${relative(srcRoot, file)}: ${source.slice(node.start, node.end).trim()}`);
 				}
 			}
 			Object.values(node).forEach(visit);
@@ -65,6 +71,12 @@ function untranslatedNodes(kind: 'title' | 'message' | 'aria-label' | 'ariaLabel
 		visit(parse(source).html);
 	}
 	return failures;
+}
+
+let labels: ReturnType<typeof scanLabels>;
+function untranslatedNodes(kind: LabelKind) {
+    labels ??= scanLabels();
+    return labels[kind];
 }
 
 describe('localization source guards', () => {
@@ -76,7 +88,7 @@ describe('localization source guards', () => {
 	});
 	it('routes every static page title fragment through irisT', () => {
 		expect(untranslatedNodes('title')).toEqual([]);
-	});
+	}, 30000);
 	it('routes static confirmation message fragments through irisT', () => {
 		expect(untranslatedNodes('message')).toEqual([]);
 	});

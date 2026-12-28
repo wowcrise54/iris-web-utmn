@@ -154,14 +154,14 @@
 				: await BannersService.create(body);
 			if (res.ok) {
 				toast({
-					title: editing ? 'Banner updated' : 'Banner created',
+					title: editing ? irisT("Banner updated", $irisLocale) : irisT("Banner created", $irisLocale),
 					variant: 'success'
 				});
 				modalOpen = false;
 				await refresh();
 			} else {
 				toast({
-					title: editing ? 'Failed to update banner' : 'Failed to create banner',
+					title: editing ? irisT("Failed to update banner", $irisLocale) : irisT("Failed to create banner", $irisLocale),
 					description: res.error?.message,
 					variant: 'destructive'
 				});
@@ -328,7 +328,7 @@
 					onValueChange={(v: string) => (form.purpose = v as BannerPurpose)}
 				>
 					<SelectTrigger class="h-8 text-xs">
-						{PURPOSE_OPTIONS.find((o) => o.value === form.purpose)?.label ?? 'Info'}
+						{PURPOSE_OPTIONS.find((o) => o.value === form.purpose)?.label ?? irisT("Info", $irisLocale)}
 					</SelectTrigger>
 					<SelectContent>
 						{#each PURPOSE_OPTIONS as opt (opt.value)}
@@ -380,7 +380,7 @@
 	message={pendingDelete
 		? irisT("The banner \"{name}\" will be permanently deleted.", $irisLocale, { name: truncate(pendingDelete.text, 60) })
 		: ''}
-	confirmText="Delete"
+	confirmText={irisT("Delete", $irisLocale)}
 	confirmButtonVariant="destructive"
 	onConfirm={confirmDelete}
 />

@@ -35,6 +35,8 @@ from app.blueprints.iris_user import iris_current_user
 from app.blueprints.rest.v2.mcp import protocol
 from app.blueprints.rest.v2.mcp.dispatch import MCPError
 from app.blueprints.rest.v2.mcp.registry import mcp_resource
+from app.blueprints.rest.v2.war_rooms.access import WarRoomEventVisibility
+from app.blueprints.rest.v2.war_rooms.access import war_room_readable_attached_case_ids
 from app.blueprints.rest.v2.war_rooms.serializers import (
     serialize_case_attachment,
     serialize_case_war_room_summary,
@@ -471,15 +473,17 @@ def _resource_war_room_members(params: dict) -> dict:
 @mcp_resource(
     uri_template='iris://war-rooms/{war_room_id}/cases',
     name='iris_war_room_cases',
-    description='Cases attached to a war room.',
+    description='Cases attached to a war room that you can read.',
     permissions=(Permissions.war_rooms_read,),
 )
 def _resource_war_room_cases(params: dict) -> dict:
     war_room_id = int(params['war_room_id'])
     _require_war_room_access(war_room_id)
+    readable = set(war_room_readable_attached_case_ids(war_room_id))
     return {
         'cases': [
             serialize_case_attachment(r) for r in war_room_cases_list(war_room_id)
+            if r.case_id in readable
         ],
     }
 
@@ -493,7 +497,8 @@ def _resource_war_room_cases(params: dict) -> dict:
 def _resource_war_room_chat(params: dict) -> dict:
     war_room_id = int(params['war_room_id'])
     _require_war_room_access(war_room_id)
-    messages = list_messages(war_room_id, limit=100)
+    messages = list_messages(war_room_id, limit=100,
+                             readable_case_ids=war_room_readable_attached_case_ids(war_room_id))
     # `list_messages` returns plain dicts already shaped for the REST
     # endpoint — no schema call needed.
     return {'messages': list(messages)}
@@ -546,7 +551,7 @@ def _resource_war_room_timelines(params: dict) -> dict:
     _require_war_room_access(war_room_id)
     return {
         'timelines': list(list_timelines(war_room_id)),
-        'events': list(list_timeline_events(war_room_id)),
+        'events': WarRoomEventVisibility().filter(list_timeline_events(war_room_id)),
     }
 
 

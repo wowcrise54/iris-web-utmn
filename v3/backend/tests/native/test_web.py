@@ -41,6 +41,8 @@ def test_blueprint_nested_routes_converters_and_endpoint_urls(web, app):
 
     @child.route("/<int:case_id>/<uuid:identifier>")
     def detail(case_id, identifier):
+        assert web.request.url_rule.rule == "/api/v2/cases/<int:case_id>/<uuid:identifier>"
+        assert web.request.view_args["case_id"] == case_id
         assert isinstance(case_id, int)
         assert isinstance(identifier, uuid.UUID)
         return {"case": case_id, "url": web.url_for(".detail", case_id=case_id, identifier=identifier, q="a b")}

@@ -1,4 +1,7 @@
 <script lang="ts">
+	import { translate as irisT, useLocale } from '$lib/i18n/context';
+	const irisLocale = useLocale();
+
 	import {
 		ArrowDownIcon,
 		ArrowUpIcon,
@@ -6,14 +9,23 @@
 		ListTreeIcon,
 		PlusCircleIcon,
 		RefreshCwIcon,
-		Trash2Icon
+		SplineIcon,
+		Trash2Icon,
+		ZapIcon
 	} from 'lucide-svelte';
 	import { Button } from '$lib/components/ui/button';
+	import BulkHooksMenu from '$lib/components/common/BulkHooksMenu.svelte';
+	import type { HookOption } from '$lib/services/hooks.service';
+	import { graphUrl } from '$lib/utils/graph-links';
 
 	type Props = {
 		selecting: boolean;
 		onToggleSelecting: () => void;
 		onDelete: () => void;
+		caseId: number;
+		selectedIds: number[];
+		hookOptions: HookOption[];
+		onHookDone: () => void;
 		onAddEvent: () => void;
 		onToggleFoldAll: () => void;
 		onRefresh: () => void;
@@ -26,6 +38,10 @@
 		selecting,
 		onToggleSelecting,
 		onDelete,
+		caseId,
+		selectedIds,
+		hookOptions,
+		onHookDone,
 		onAddEvent,
 		onToggleFoldAll,
 		onRefresh,
@@ -53,6 +69,37 @@
 					size="icon"
 					class="size-8 text-red-500 hover:text-red-700"
 					onclick={onDelete}><Trash2Icon class="size-4" /></Button
+				>
+
+				<BulkHooksMenu
+					hookType="event"
+					{caseId}
+					targets={selectedIds}
+					options={hookOptions}
+					onDone={onHookDone}
+					side="left"
+				>
+					{#snippet trigger({ props, disabled })}
+						<Button
+							{...props}
+							variant="ghost"
+							size="icon"
+							class="size-8"
+							title={irisT("Run on the selected events", $irisLocale)}
+							{disabled}><ZapIcon class="size-4" /></Button
+						>
+					{/snippet}
+				</BulkHooksMenu>
+
+				<Button
+					variant="ghost"
+					size="icon"
+					class="size-8"
+					href={selectedIds.length ? graphUrl(caseId, { events: selectedIds }) : undefined}
+					disabled={!selectedIds.length}
+					title={irisT("Show the selected events in the investigation graph", $irisLocale)}
+					aria-label={irisT("Show the selected events in the investigation graph", $irisLocale)}
+					><SplineIcon class="size-4" /></Button
 				>
 			{/if}
 

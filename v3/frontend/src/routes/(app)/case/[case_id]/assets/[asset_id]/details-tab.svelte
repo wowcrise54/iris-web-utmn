@@ -14,7 +14,9 @@
 	import MarkDownPreview from '$lib/components/common/MarkDown/MarkDownPreview.svelte';
 	import { CompromiseStatus } from '$lib/components/common/compromise-status';
 	import { Fact, FactBar, FactRecord, FactTags } from '$lib/components/common/fact-bar';
+	import EnrichmentPanel from '$lib/components/common/enrichment/EnrichmentPanel.svelte';
 	import AssetEditForm, { type AssetEditData } from '../components/asset-edit-form.svelte';
+	import AssetFlagsStrip from './asset-flags-strip.svelte';
 
 	type Props = {
 		asset: Asset;
@@ -79,12 +81,13 @@
 		<Fact>
 			<CompromiseStatus status={asset.asset_compromise_status_id || 3} />
 		</Fact>
-
 		<Fact label={irisT("Type", $irisLocale)} value={asset.asset_type?.asset_name} />
 		<Fact label={irisT("Analysis", $irisLocale)} value={asset.analysis_status?.name} />
 		<Fact label={irisT("IP", $irisLocale)} value={asset.asset_ip} mono copyable />
 		<Fact label={irisT("Domain", $irisLocale)} value={asset.asset_domain} mono copyable />
 	</FactBar>
+
+	<AssetFlagsStrip {asset} />
 
 	<FactTags tags={asset.asset_tags} />
 
@@ -94,6 +97,8 @@
 		{:else}
 			<p class="text-sm italic text-muted-foreground">{irisT("No description provided", $irisLocale)}</p>
 		{/if}
+
+		<EnrichmentPanel enrichment={asset.asset_enrichment} subject={asset.asset_name} />
 
 		<FactRecord
 			items={[

@@ -2,9 +2,9 @@ from datetime import UTC, datetime
 
 from sqlalchemy import select
 
-from app.business.war_room_decisions import validate_decision_transition
+from app.business.legacy_war_room_decisions import validate_decision_transition
 from app.db import db
-from app.models.war_room_decisions import WarRoomDecision
+from app.models.war_room_decisions import LegacyWarRoomDecision
 
 
 def _serialize(row):
@@ -22,10 +22,10 @@ def _history_entry(status, actor_id, actor_name, comment=''):
 
 
 def list_decisions(war_room_id, before):
-    query = select(WarRoomDecision).where(WarRoomDecision.war_room_id == war_room_id)
+    query = select(LegacyWarRoomDecision).where(LegacyWarRoomDecision.war_room_id == war_room_id)
     if before is not None:
-        query = query.where(WarRoomDecision.id < before)
-    rows = db.session.scalars(query.order_by(WarRoomDecision.id.desc()).limit(51)).all()
+        query = query.where(LegacyWarRoomDecision.id < before)
+    rows = db.session.scalars(query.order_by(LegacyWarRoomDecision.id.desc()).limit(51)).all()
     return {
         'items': [_serialize(row) for row in rows[:50]],
         'next_before': rows[49].id if len(rows) > 50 else None,
@@ -33,7 +33,7 @@ def list_decisions(war_room_id, before):
 
 
 def create_decision(war_room_id, title, rationale, actor_id, actor_name):
-    row = WarRoomDecision(
+    row = LegacyWarRoomDecision(
         war_room_id=war_room_id, title=title, rationale=rationale, status='proposed',
         history=[_history_entry('proposed', actor_id, actor_name)],
     )
@@ -45,8 +45,8 @@ def create_decision(war_room_id, title, rationale, actor_id, actor_name):
 
 
 def transition_decision(war_room_id, decision_id, status, actor_id, actor_name, comment):
-    row = db.session.scalar(select(WarRoomDecision).where(
-        WarRoomDecision.war_room_id == war_room_id, WarRoomDecision.id == decision_id,
+    row = db.session.scalar(select(LegacyWarRoomDecision).where(
+        LegacyWarRoomDecision.war_room_id == war_room_id, LegacyWarRoomDecision.id == decision_id,
     ).with_for_update())
     if row is None:
         return None

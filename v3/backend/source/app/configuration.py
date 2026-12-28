@@ -17,6 +17,7 @@
 #  Inc., 51 Franklin Street, Fifth Floor, Boston, MA  02110-1301, USA.
 
 import configparser
+import json
 from app.cors import parse_allowed_origins
 from app.cors import primary_public_url
 from app.logger import logger
@@ -223,11 +224,47 @@ if authentication_type == 'oidc_proxy':
         logger.info("OIDC configuration properly parsed")
 
 
+def _parse_oidc_roles_mapping(raw):
+    """Parse OIDC_MAPPING_ROLES, a JSON object of claim value -> IRIS group id.
+
+    Parsed at startup so a typo stops the app with a clear message instead of
+    turning every OIDC login into a 500.
+    """
+    try:
+        mapping = json.loads(raw)
+    except ValueError as e:
+        raise IrisConfigException(f'OIDC_MAPPING_ROLES is not valid JSON: {e}')
+
+    if not isinstance(mapping, dict):
+        raise IrisConfigException('OIDC_MAPPING_ROLES must be a JSON object mapping claim values to IRIS group ids')
+
+    parsed = {}
+    for name, group_id in mapping.items():
+        if isinstance(group_id, bool) or not str(group_id).strip().isdigit():
+            raise IrisConfigException(f"OIDC_MAPPING_ROLES maps '{name}' to '{group_id}', which is not a group id")
+        parsed[name] = int(group_id)
+
+    return parsed
+
+
 class CeleryConfig:
     result_backend = "db+" + SQLALCHEMY_BASE_URI + "iris_tasks"  # use database as storage
     broker_url = CELERY_BROKER_
     result_extended = True
+    # Applies to the database backend's `result` column too since Celery 5.7 (it
+    # used to be pickled whatever this said). IIStatus results get through via
+    # the json codec registered in app/iris_engine/tasker/celery.py.
     result_serializer = "json"
+    # post_init creates the iris_tasks tables. Celery 5.5+ otherwise connects at
+    # backend setup to create them, so a worker started while Postgres is
+    # unreachable dies at boot instead of retrying on first use.
+    database_create_tables_at_setup = False
+    # RabbitMQ 4.3+ rejects non-durable queues that are not exclusive, which is
+    # what the remote control and event queues were before Celery 5.7 made
+    # these the defaults: the worker could not consume. Kept explicit so a
+    # Celery downgrade cannot silently undo it.
+    control_queue_exclusive = True
+    event_queue_exclusive = True
     worker_pool_restarts = True
     broker_connection_retry_on_startup = True
     include = [
@@ -238,12 +275,13 @@ class CeleryConfig:
         'app.iris_engine.wazuh.tasks',
         'app.iris_engine.llm.alert_tasks',
         'app.iris_engine.evidence.tasks',
+        'app.iris_engine.ai_workflows.tasks',
     ]
 
 
 class Config:
     # Handled by bumpversion
-    IRIS_VERSION = "v3.0.0-beta.6" # DO NOT EDIT THIS LINE MANUALLY
+    IRIS_VERSION = "v3.0.0" # DO NOT EDIT THIS LINE MANUALLY
 
     if os.environ.get('IRIS_DEMO_VERSION') is not None and os.environ.get('IRIS_DEMO_VERSION') != 'None':
         IRIS_VERSION = os.environ.get('IRIS_DEMO_VERSION')
@@ -380,6 +418,27 @@ class Config:
     WEBHOOKS_ALLOW_PRIVATE_EGRESS = config.load('IRIS', 'WEBHOOKS_ALLOW_PRIVATE_EGRESS', fallback="True") == "True"
     WEBHOOKS_DELIVERY_RETENTION_DAYS = int(config.load('IRIS', 'WEBHOOKS_DELIVERY_RETENTION_DAYS', fallback=30))
 
+    """ AI workflows
+    Node-graph workflows that run an AI agent on events, on a schedule, on demand or
+    on an inbound webhook. Runs act as the workflow owner (or the user who started
+    them) and never exceed that user's permissions. Unlike webhooks, any holder of
+    `ai_workflows_write` can configure HTTP nodes, so private destinations are refused
+    unless explicitly allowed. A workflow-originated change can trigger other
+    workflows up to MAX_CHAIN_DEPTH levels. Runs, their trace and the inbound
+    request log older than the retention are pruned daily.
+    """
+    AI_WORKFLOWS_ENABLED = config.load('IRIS', 'AI_WORKFLOWS_ENABLED', fallback="True") == "True"
+    AI_WORKFLOWS_ALLOW_PRIVATE_EGRESS = config.load('IRIS', 'AI_WORKFLOWS_ALLOW_PRIVATE_EGRESS',
+                                                    fallback="False") == "True"
+    AI_WORKFLOWS_MAX_CHAIN_DEPTH = int(config.load('IRIS', 'AI_WORKFLOWS_MAX_CHAIN_DEPTH', fallback=2))
+    AI_WORKFLOWS_MAX_STEPS_PER_RUN = int(config.load('IRIS', 'AI_WORKFLOWS_MAX_STEPS_PER_RUN', fallback=1000))
+    AI_WORKFLOWS_PYTHON_ENABLED = config.load('IRIS', 'AI_WORKFLOWS_PYTHON_ENABLED', fallback="True") == "True"
+    AI_WORKFLOWS_RETENTION_DAYS = int(config.load('IRIS', 'AI_WORKFLOWS_RETENTION_DAYS', fallback=90))
+    AI_WORKFLOWS_MAX_INBOUND_BYTES = int(config.load('IRIS', 'AI_WORKFLOWS_MAX_INBOUND_BYTES',
+                                                     fallback=1024 * 1024))
+    # Base URL external systems use to call IRIS back; defaults to the public URL
+    AI_WORKFLOWS_CALLBACK_BASE_URL = config.load('IRIS', 'AI_WORKFLOWS_CALLBACK_BASE_URL', fallback='') or ''
+
     """ Case transfer (export / import between instances)
     Uploaded bundles are staged under UPLOADED_PATH before being applied. The size cap
     applies to both the compressed upload and the cumulative decompressed size, so a zip
@@ -389,6 +448,12 @@ class Config:
                                                       fallback=5 * 1024 * 1024 * 1024))
     CASE_TRANSFER_STAGING_TTL_MINUTES = int(config.load('IRIS', 'CASE_TRANSFER_STAGING_TTL_MINUTES',
                                                         fallback=120))
+
+    """ Investigation graph
+    GET /cases/<id>/graph is never truncated; above this node count the response
+    carries `meta.warning` so the UI can advise filtering.
+    """
+    CASE_GRAPH_MAX_NODES = int(config.load('IRIS', 'CASE_GRAPH_MAX_NODES', fallback=5000))
 
     """ Asset manager (Manage > Assets) import / export
     Only flat text formats are accepted (CSV, JSON), so there is no decompression
@@ -405,6 +470,17 @@ class Config:
                                                          fallback=30))
     MANAGED_ASSETS_MAX_PER_PAGE = int(config.load('IRIS', 'MANAGED_ASSETS_MAX_PER_PAGE',
                                                   fallback=100))
+
+    """ Vulnerability catalogue: CVE synchronisation
+    Public CVE entries are filled from the CVE Services API of the CVE Program
+    (cve.org) on request, and automatically when a finding quick-adds an unknown CVE.
+    Only the CVE identifier is sent; private (IRIS-VULN) entries are never synchronised.
+    Disable it on instances without outbound internet access. The server-settings
+    HTTP(S) proxies apply.
+    """
+    CVE_SYNC_ENABLED = config.load('IRIS', 'CVE_SYNC_ENABLED', fallback="True") == "True"
+    CVE_API_URL = config.load('IRIS', 'CVE_API_URL', fallback='https://cveawg.mitre.org/api/cve/')
+    CVE_API_TIMEOUT_SECONDS = float(config.load('IRIS', 'CVE_API_TIMEOUT_SECONDS', fallback=10))
 
     """ Password login throttle
     Consecutive failed logins are counted per account and per client address; crossing
@@ -566,8 +642,14 @@ class Config:
         OIDC_SCOPES = config.load('OIDC', 'SCOPES', fallback="openid email profile")
         OIDC_MAPPING_USERNAME = config.load('OIDC', 'MAPPING_USERNAME', fallback='preferred_username')
         OIDC_MAPPING_EMAIL = config.load('OIDC', 'MAPPING_EMAIL', fallback='email')
-        OIDC_MAPPING_USERGROUP = config.load('OIDC', 'MAPPING_USERGROUP', fallback=None)
-        OIDC_MAPPING_ROLES = config.load('OIDC', 'MAPPING_ROLES', fallback=None)
+        # Empty values count as unset: the Helm chart renders unset values as "".
+        OIDC_MAPPING_USERGROUP = config.load('OIDC', 'MAPPING_USERGROUP', fallback=None) or None
+        OIDC_MAPPING_ROLES = config.load('OIDC', 'MAPPING_ROLES', fallback=None) or None
+        if OIDC_MAPPING_ROLES:
+            if not OIDC_MAPPING_USERGROUP:
+                raise IrisConfigException('OIDC_MAPPING_ROLES is set but OIDC_MAPPING_USERGROUP is not: '
+                                          'IRIS would not know which claim to read the roles from')
+            OIDC_MAPPING_ROLES = _parse_oidc_roles_mapping(OIDC_MAPPING_ROLES)
         # Whether an absent `email_verified` claim is enough to let a token
         # take over an existing local account. Off by default so existing
         # deployments keep working; an explicit `email_verified: false` never

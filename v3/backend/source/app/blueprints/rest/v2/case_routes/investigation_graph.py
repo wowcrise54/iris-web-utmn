@@ -36,8 +36,8 @@ from app.models.errors import BusinessProcessingError, ObjectNotFoundError
 from app.web import Blueprint, current_app, request
 
 
-case_graph_blueprint = Blueprint(
-    'case_graph_rest_v2', __name__, url_prefix='/<int:case_identifier>/graph',
+legacy_case_graph_blueprint = Blueprint(
+    'legacy_case_graph_rest_v2', __name__, url_prefix='/<int:case_identifier>/legacy-graph',
 )
 
 
@@ -125,7 +125,7 @@ def _case_access_error(case_id, levels):
     return None
 
 
-@case_graph_blueprint.get('')
+@legacy_case_graph_blueprint.get('')
 @ac_api_requires()
 @api_doc(tags=['Case graph'], summary='Read the investigation graph')
 def get_case_graph(case_identifier):
@@ -141,7 +141,7 @@ def _read_requested_graph(case_id):
                                     viewer_id=iris_current_user.id)
 
 
-@case_graph_blueprint.get('/gaps')
+@legacy_case_graph_blueprint.get('/gaps')
 @ac_api_requires()
 @api_doc(tags=['Case graph'], summary='List gaps in the investigation graph')
 def get_graph_gaps(case_identifier):
@@ -151,7 +151,7 @@ def get_graph_gaps(case_identifier):
     return response_api_success(case_graph_gaps_compute(_read_requested_graph(case_identifier)))
 
 
-@case_graph_blueprint.get('/export')
+@legacy_case_graph_blueprint.get('/export')
 @ac_api_requires()
 @api_doc(tags=['Case graph'], summary='Export the investigation graph as JSON, STIX 2.1 or GraphML')
 def export_case_graph(case_identifier):
@@ -183,7 +183,7 @@ def export_case_graph(case_identifier):
     })
 
 
-@case_graph_blueprint.post('/import')
+@legacy_case_graph_blueprint.post('/import')
 @ac_api_requires()
 @api_doc(tags=['Case graph'], summary='Import JSON or STIX into the investigation graph')
 def import_graph(case_identifier):
@@ -239,14 +239,14 @@ def _explore_graph(case_id, schema, explore):
         return response_api_error(exc.get_message())
 
 
-@case_graph_blueprint.get('/neighbours')
+@legacy_case_graph_blueprint.get('/neighbours')
 @ac_api_requires()
 @api_doc(tags=['Case graph'], summary='Explore neighbours of a graph node')
 def get_graph_neighbours(case_identifier):
     return _explore_graph(case_identifier, GraphNeighboursSchema(), case_graph_explore_neighbours)
 
 
-@case_graph_blueprint.get('/paths')
+@legacy_case_graph_blueprint.get('/paths')
 @ac_api_requires()
 @api_doc(tags=['Case graph'], summary='Find paths between investigation graph nodes')
 def get_graph_paths(case_identifier):
@@ -297,21 +297,21 @@ def _write_item(case_id, resource, identifier=None, *, delete=False):
     return response_api_created(item) if identifier is None else response_api_success(item)
 
 
-@case_graph_blueprint.post('/<resource>')
+@legacy_case_graph_blueprint.post('/<resource>')
 @ac_api_requires()
 @api_doc(tags=['Case graph'], summary='Create an investigation graph node, edge or view')
 def create_item(case_identifier, resource):
     return _write_item(case_identifier, resource)
 
 
-@case_graph_blueprint.put('/<resource>/<int:identifier>')
+@legacy_case_graph_blueprint.put('/<resource>/<int:identifier>')
 @ac_api_requires()
 @api_doc(tags=['Case graph'], summary='Update an investigation graph node, edge or view')
 def update_item(case_identifier, resource, identifier):
     return _write_item(case_identifier, resource, identifier)
 
 
-@case_graph_blueprint.delete('/<resource>/<int:identifier>')
+@legacy_case_graph_blueprint.delete('/<resource>/<int:identifier>')
 @ac_api_requires()
 @api_doc(tags=['Case graph'], summary='Delete an investigation graph node, edge or view')
 def delete_item(case_identifier, resource, identifier):
@@ -324,7 +324,7 @@ class GraphEdgeEventSchema(Schema):
     description = fields.String(load_default='', validate=Length(max=10000))
 
 
-@case_graph_blueprint.post('/edges/<int:edge_id>/events')
+@legacy_case_graph_blueprint.post('/edges/<int:edge_id>/events')
 @ac_api_requires()
 @api_doc(tags=['Case graph'], summary='Record a supporting timeline event for a graph connection')
 def create_edge_event(case_identifier, edge_id):
@@ -355,7 +355,7 @@ class GraphRelationBatchSchema(Schema):
     changes = fields.List(fields.Nested(GraphRelationChangeSchema), required=True, validate=Length(min=1, max=100))
 
 
-@case_graph_blueprint.post('/edges/relations')
+@legacy_case_graph_blueprint.post('/edges/relations')
 @ac_api_requires()
 @api_doc(tags=['Case graph'], summary='Update types of selected graph connections atomically')
 def update_edge_relations(case_identifier):
@@ -380,7 +380,7 @@ def _history_serializer():
     return URLSafeTimedSerializer(current_app.secret_key, salt='case-graph-lifecycle')
 
 
-@case_graph_blueprint.post('/history/apply')
+@legacy_case_graph_blueprint.post('/history/apply')
 @ac_api_requires()
 @api_doc(tags=['Case graph'], summary='Undo or redo graph node and connection creation and deletion')
 def apply_lifecycle_history(case_identifier):
@@ -413,7 +413,7 @@ def apply_lifecycle_history(case_identifier):
     return response_api_success({'history_token': _history_serializer().dumps(data)})
 
 
-@case_graph_blueprint.get('/views/<int:view_id>/snapshot')
+@legacy_case_graph_blueprint.get('/views/<int:view_id>/snapshot')
 @ac_api_requires()
 @api_doc(tags=['Case graph'], summary='Read a saved graph PNG snapshot')
 def get_view_snapshot(case_identifier, view_id):

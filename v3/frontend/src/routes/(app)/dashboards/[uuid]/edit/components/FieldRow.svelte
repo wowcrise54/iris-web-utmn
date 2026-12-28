@@ -59,7 +59,7 @@
 				patch({ table: v, column: '', aggregation: v === 'computed' ? null : field.aggregation })}
 			type="single"
 		>
-			<SelectTrigger>{field.table || 'Table'}</SelectTrigger>
+			<SelectTrigger>{field.table || irisT("Table", $irisLocale)}</SelectTrigger>
 			<SelectContent>
 				{#each tableOptions as t (t)}
 					<SelectItem value={t}>{t}</SelectItem>
@@ -68,7 +68,7 @@
 		</Select>
 
 		<Select value={field.column ?? ''} onValueChange={(v) => patch({ column: v })} type="single">
-			<SelectTrigger>{columnLabel(field.column) || 'Column'}</SelectTrigger>
+			<SelectTrigger>{columnLabel(field.column) || irisT("Column", $irisLocale)}</SelectTrigger>
 			<SelectContent>
 				{#each columnOptions as c (c)}
 					<SelectItem value={c}>{columnLabel(c)}</SelectItem>
@@ -82,7 +82,7 @@
 				onValueChange={(v) => patch({ aggregation: v || null })}
 				type="single"
 			>
-				<SelectTrigger>{field.aggregation || 'No aggregation'}</SelectTrigger>
+				<SelectTrigger>{field.aggregation || irisT("No aggregation", $irisLocale)}</SelectTrigger>
 				<SelectContent>
 					<SelectItem value="">{irisT("(none)", $irisLocale)}</SelectItem>
 					{#each schema?.aggregations ?? [] as a (a)}

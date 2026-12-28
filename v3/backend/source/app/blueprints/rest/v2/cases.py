@@ -47,12 +47,20 @@ from app.blueprints.rest.v2.case_routes.notes_directories import case_notes_dire
 from app.blueprints.rest.v2.case_routes.tasks import case_tasks_blueprint
 from app.blueprints.rest.v2.case_routes.evidences import case_evidences_blueprint
 from app.blueprints.rest.v2.case_routes.events import case_events_blueprint
-from app.blueprints.rest.v2.case_routes.case_trackers import case_trackers_blueprint
-from app.blueprints.rest.v2.case_routes.investigation_graph import case_graph_blueprint
+from app.blueprints.rest.v2.case_routes.case_trackers import legacy_case_trackers_blueprint
 from app.blueprints.rest.v2.case_routes.timelines import case_timelines_blueprint
+from app.blueprints.rest.v2.case_routes.graph import case_graph_blueprint
+from app.blueprints.rest.v2.case_routes.investigation_graph import legacy_case_graph_blueprint
+from app.blueprints.rest.v2.case_routes.trackers import case_tracker_steps_blueprint
+from app.blueprints.rest.v2.case_routes.trackers import case_trackers_blueprint
 from app.blueprints.rest.v2.case_routes.datastore import case_datastore_blueprint
+from app.blueprints.rest.v2.case_routes.reports import case_reports_blueprint
 from app.blueprints.rest.v2.case_routes.dim_hooks import case_dim_hooks_blueprint
+from app.blueprints.rest.v2.case_routes.vulnerabilities import case_vulnerabilities_blueprint
 from app.blueprints.rest.v2.case_transfer import case_transfer_blueprint
+from app.blueprints.rest.v2.cases_access_guards import cases_access_guards_can_manage
+from app.blueprints.rest.v2.cases_access_guards import cases_access_guards_check_group
+from app.blueprints.rest.v2.cases_access_guards import cases_access_guards_check_user
 from app.blueprints.iris_user import iris_current_user
 from app.business.cases import case_unlink_alert
 from app.business.cases import case_unlink_alert_cluster
@@ -68,17 +76,16 @@ from app.business.cases_access import cases_access_get_user
 from app.business.cases_access import cases_access_list_groups
 from app.business.cases_access import cases_access_set_group
 from app.business.cases_access import cases_access_set_user
-from app.business.cases_access import cases_access_user_sees_customer
 from app.business.users import get_users_list_restricted_from_case
 from app.business.access_controls import ac_fast_check_user_has_case_access
 from app.models.errors import BusinessProcessingError, ObjectNotFoundError
 from app.business.cases import cases_filter
+from app.business.cases import cases_filter_parse_advanced
 from app.schema.marshables import CaseSchemaForAPIV2
 from app.schema.marshables import CaseDetailsSchema
 from app.schema.marshables import TaskLogSchema
 from app.blueprints.access_controls import ac_api_requires
 from app.blueprints.access_controls import ac_current_user_has_customer_access
-from app.blueprints.access_controls import ac_current_user_has_permission
 from app.blueprints.access_controls import ac_fast_check_current_user_has_case_access
 from app.blueprints.access_controls import ac_api_return_access_denied
 from app.blueprints.rest.api_doc import api_doc
@@ -163,80 +170,11 @@ class CasesOperations:
             except Exception:
                 return response_api_error('Invalid filters JSON')
 
-            # Accept either:
-            #   * Legacy flat list of conditions combined by the
-            #     top-level `logic` query param (`?logic=and`).
-            #   * Nested group object: `{ logic, items: [<cond>|<group>] }`
-            #     where groups can recurse arbitrarily deep.
-            # The validator below normalises both into the nested form
-            # so the SQL builder downstream only has to handle one
-            # shape.
-            ALLOWED_OPS = {
-                'equals', 'not',
-                'starts_with', 'not_starts_with',
-                'contains', 'not_contains',
-                'ends_with', 'not_ends_with',
-                'empty', 'not_empty'
-            }
-            MAX_DEPTH = 8  # safety cap on recursion depth
-
-            def _validate_condition(f: Any, path: str) -> dict[str, Any]:
-                if not isinstance(f, dict):
-                    raise ValueError(f'Invalid condition at {path} (expected object)')
-                field_id = f.get('fieldId')
-                operation = f.get('operation')
-                value = f.get('value', '')
-
-                if not isinstance(field_id, str) or not field_id:
-                    raise ValueError(f'Invalid fieldId at {path}')
-                if not isinstance(operation, str) or not operation:
-                    raise ValueError(f'Invalid operation at {path}')
-                if not isinstance(value, str):
-                    raise ValueError(f'Invalid value at {path}')
-
-                op = operation.lower()
-                if op not in ALLOWED_OPS:
-                    raise ValueError(f'Invalid operation at {path}')
-                if op in ('empty', 'not_empty'):
-                    value = ''
-
-                return {'fieldId': field_id, 'operation': op, 'value': value}
-
-            def _validate_group(node: Any, depth: int, path: str) -> dict[str, Any]:
-                if depth > MAX_DEPTH:
-                    raise ValueError(f'Filter group too deeply nested at {path}')
-                if not isinstance(node, dict):
-                    raise ValueError(f'Invalid group at {path} (expected object)')
-                group_logic = str(node.get('logic', 'and')).lower()
-                if group_logic not in ('and', 'or'):
-                    raise ValueError(f"Invalid logic at {path} (expected 'and' or 'or')")
-                items = node.get('items')
-                if not isinstance(items, list):
-                    raise ValueError(f'Invalid items at {path} (expected list)')
-
-                normalised: list[dict[str, Any]] = []
-                for i, item in enumerate(items):
-                    sub_path = f'{path}.items[{i}]'
-                    if isinstance(item, dict) and (
-                        'items' in item or 'logic' in item and 'fieldId' not in item
-                    ):
-                        normalised.append(_validate_group(item, depth + 1, sub_path))
-                    else:
-                        normalised.append(_validate_condition(item, sub_path))
-
-                return {'logic': group_logic, 'items': normalised}
-
+            # A flat list of conditions combined by the page-level
+            # `logic`, or a nested group; normalised to the nested form
+            # so the SQL builder only handles one shape
             try:
-                if isinstance(parsed, list):
-                    # Legacy shape: wrap in a single root group whose
-                    # logic is the page-level `logic` query param.
-                    advanced_filters = _validate_group(
-                        {'logic': logic, 'items': parsed}, 0, 'filters'
-                    )
-                elif isinstance(parsed, dict):
-                    advanced_filters = _validate_group(parsed, 0, 'filters')
-                else:
-                    return response_api_error('Invalid filters (expected array or object)')
+                advanced_filters = cases_filter_parse_advanced(parsed, logic)
             except ValueError as e:
                 return response_api_error(str(e))
 
@@ -312,6 +250,8 @@ class CasesOperations:
         try:
             request_data = call_deprecated_on_preload_modules_hook('case_create', request.get_json())
             case = schema.load(request_data, session=db.session)
+            if not ac_current_user_has_customer_access(case.client_id):
+                return ac_api_return_access_denied()
             case_template_id = request_data.pop('case_template_id', None)
             case = cases_create(iris_current_user, case, case_template_id)
             result = schema.dump(case)
@@ -335,6 +275,8 @@ class CasesOperations:
             return response_api_not_found()
 
     def update(self, identifier):
+        if not cases_exists(identifier):
+            return response_api_not_found()
         if not ac_fast_check_current_user_has_case_access(identifier, [CaseAccessLevel.full_access]):
             return ac_api_return_access_denied(caseid=identifier)
 
@@ -383,10 +325,12 @@ class CasesOperations:
             # The v2 CaseSchema uses `load_instance=True`, so schema.load
             # mutates `case` in place: after the call, `case.state_id` is
             # already the new value. Snapshot the pre-mutation state/
-            # reviewer here so cases_update can detect a real transition
-            # and run the close_date + alert-cascade side effects.
+            # reviewer/owner here so cases_update can detect a real
+            # transition and run the close_date + alert-cascade side
+            # effects and the notifications.
             previous_case_state = case.state_id
             previous_reviewer_id = case.reviewer_id
+            previous_owner_id = case.owner_id
 
             updated_case = schema.load(
                 request_data,
@@ -404,6 +348,7 @@ class CasesOperations:
                 tags,
                 previous_case_state=previous_case_state,
                 previous_reviewer_id=previous_reviewer_id,
+                previous_owner_id=previous_owner_id,
             )
             result = schema.dump(case)
             return response_api_success(result)
@@ -462,12 +407,17 @@ cases_blueprint.register_blueprint(case_notes_blueprint)
 cases_blueprint.register_blueprint(case_tasks_blueprint)
 cases_blueprint.register_blueprint(case_evidences_blueprint)
 cases_blueprint.register_blueprint(case_events_blueprint)
-cases_blueprint.register_blueprint(case_graph_blueprint)
-cases_blueprint.register_blueprint(case_trackers_blueprint)
+cases_blueprint.register_blueprint(legacy_case_trackers_blueprint)
 cases_blueprint.register_blueprint(case_timelines_blueprint)
 cases_blueprint.register_blueprint(case_datastore_blueprint)
+cases_blueprint.register_blueprint(case_reports_blueprint)
 cases_blueprint.register_blueprint(case_dim_hooks_blueprint)
 cases_blueprint.register_blueprint(case_transfer_blueprint)
+cases_blueprint.register_blueprint(case_vulnerabilities_blueprint)
+cases_blueprint.register_blueprint(case_tracker_steps_blueprint)
+cases_blueprint.register_blueprint(case_trackers_blueprint)
+cases_blueprint.register_blueprint(case_graph_blueprint)
+cases_blueprint.register_blueprint(legacy_case_graph_blueprint)
 
 cases_operations = CasesOperations()
 
@@ -618,22 +568,8 @@ def get_case_access_me(identifier):
         level = CaseAccessLevel.deny_all.value
     return response_api_success({
         'access_level': int(level),
-        'can_manage_access': _current_user_can_manage_case_access(identifier)
+        'can_manage_access': cases_access_guards_can_manage(identifier)
     })
-
-
-def _current_user_can_manage_case_access(identifier) -> bool:
-    """Whether the caller may change who can access this case.
-
-    Server administrators always may. Anyone else needs `case_access_manage`
-    *and* full access to this very case: the permission lets them share
-    cases they work on, never reach into ones they don't.
-    """
-    if ac_current_user_has_permission(Permissions.server_administrator):
-        return True
-    if not ac_current_user_has_permission(Permissions.case_access_manage):
-        return False
-    return ac_fast_check_current_user_has_case_access(identifier, [CaseAccessLevel.full_access]) is not None
 
 
 def _read_identifier(body: dict, key: str):
@@ -657,7 +593,7 @@ def list_case_access_groups(identifier):
         case = cases_get_by_identifier(identifier)
     except ObjectNotFoundError:
         return response_api_not_found()
-    if not _current_user_can_manage_case_access(identifier):
+    if not cases_access_guards_can_manage(identifier):
         return ac_api_return_access_denied(caseid=identifier)
 
     return response_api_success(cases_access_list_groups(case))
@@ -679,19 +615,13 @@ def set_case_access_user(identifier):
         case = cases_get_by_identifier(identifier)
     except ObjectNotFoundError:
         return response_api_not_found()
-    if not _current_user_can_manage_case_access(identifier):
+    if not cases_access_guards_can_manage(identifier):
         return ac_api_return_access_denied(caseid=identifier)
 
     body = request.get_json(silent=True) or {}
     try:
-        user_identifier = _read_identifier(body, 'user_id')
-        if user_identifier == iris_current_user.id:
-            raise BusinessProcessingError('You cannot change your own access to a case')
-
-        user = cases_access_get_user(user_identifier)
-        if not ac_current_user_has_permission(Permissions.server_administrator) \
-                and not cases_access_user_sees_customer(user.id, case.client_id):
-            raise BusinessProcessingError('This user has no access to the customer of the case')
+        user = cases_access_get_user(_read_identifier(body, 'user_id'))
+        cases_access_guards_check_user(case, user)
 
         level = cases_access_set_user(case, user, body.get('access_level'))
         return response_api_success({'user_id': user.id, 'access_level': level.value})
@@ -717,21 +647,13 @@ def set_case_access_group(identifier):
         case = cases_get_by_identifier(identifier)
     except ObjectNotFoundError:
         return response_api_not_found()
-    if not _current_user_can_manage_case_access(identifier):
+    if not cases_access_guards_can_manage(identifier):
         return ac_api_return_access_denied(caseid=identifier)
 
     body = request.get_json(silent=True) or {}
     try:
         group = cases_access_get_group(_read_identifier(body, 'group_id'))
-
-        if not ac_current_user_has_permission(Permissions.server_administrator):
-            member_identifiers = [member['id'] for member in group.group_members]
-            if iris_current_user.id in member_identifiers \
-                    and body.get('access_level') != CaseAccessLevel.full_access.value:
-                raise BusinessProcessingError('You cannot lower the access of a group you belong to')
-            if any(not cases_access_user_sees_customer(member_identifier, case.client_id)
-                   for member_identifier in member_identifiers):
-                raise BusinessProcessingError('Some members of this group have no access to the customer of the case')
+        cases_access_guards_check_group(case, group, body.get('access_level'))
 
         level = cases_access_set_group(case, group, body.get('access_level'))
         return response_api_success({'group_id': group.group_id, 'access_level': level.value})
@@ -874,14 +796,17 @@ def rest_v2_case_unlink_alert_cluster(identifier):
 
 @cases_blueprint.get('/<int:identifier>/war-rooms')
 @ac_api_requires()
-@api_doc(tags=['Cases'], summary='List war rooms attached to a case')
+@api_doc(tags=['Cases'], summary='List the war rooms attached to a case that the caller can read')
 def list_case_war_rooms(identifier):
-    """Return war rooms this case is attached to.
+    """Return the war rooms this case is attached to that the caller can read.
 
     Used by the case detail topbar to render the "in war room" badge +
-    quick-jump menu. Read-only — gated by case read access.
+    quick-jump menu. Read-only — gated by case read access. Case read
+    access says nothing about the war rooms, so the rooms the caller
+    cannot read are left out.
     """
     from app.business.war_rooms import war_rooms_for_case
+    from app.blueprints.rest.v2.war_rooms.access import war_room_readable_ids
     from app.blueprints.rest.v2.war_rooms.serializers import serialize_case_war_room_summary
 
     if not cases_exists(identifier):
@@ -892,7 +817,8 @@ def list_case_war_rooms(identifier):
         return ac_api_return_access_denied(caseid=identifier)
 
     rows = war_rooms_for_case(identifier)
-    return response_api_success(data=[serialize_case_war_room_summary(r) for r in rows])
+    readable = set(war_room_readable_ids([r.war_room_id for r in rows]))
+    return response_api_success(data=[serialize_case_war_room_summary(r) for r in rows if r.war_room_id in readable])
 
 
 @cases_blueprint.get('/<int:identifier>/activities')

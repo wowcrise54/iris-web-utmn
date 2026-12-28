@@ -405,7 +405,7 @@
 											<button
 												type="button"
 												class="flex items-center gap-1.5 text-left"
-												title={last.error ?? 'Open the delivery log'}
+												title={last.error ?? irisT("Open the delivery log", $irisLocale)}
 												onclick={() => openEdit(webhook.id, 'deliveries')}
 											>
 												<span class={`rounded px-1.5 py-0.5 text-2xs ${STATUS_TONES[last.status]}`}>
@@ -476,7 +476,7 @@
 	message={pendingDelete
 		? irisT("\"{name}\" and its delivery log will be permanently deleted.", $irisLocale, { name: pendingDelete.name })
 		: ''}
-	confirmText="Delete"
+	confirmText={irisT("Delete", $irisLocale)}
 	confirmButtonVariant="destructive"
 	onConfirm={confirmDelete}
 />
@@ -485,7 +485,7 @@
 	bind:open={confirmImportOpen}
 	title={irisT("Import the IrisWebHooks module configuration?", $irisLocale)}
 	message={irisT("Each hook of the module becomes a disabled native webhook. The module itself is left untouched. Hooks with the same name as an existing webhook are skipped.", $irisLocale)}
-	confirmText="Import"
+	confirmText={irisT("Import", $irisLocale)}
 	confirmButtonVariant="default"
 	onConfirm={runImport}
 />

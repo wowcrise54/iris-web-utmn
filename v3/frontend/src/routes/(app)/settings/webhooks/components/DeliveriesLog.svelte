@@ -140,7 +140,7 @@
 						<tr
 							class="cursor-pointer border-t hover:bg-muted/20"
 							onclick={() => openDetail(row)}
-							title={row.error ?? 'Show details'}
+							title={row.error ?? irisT("Show details", $irisLocale)}
 						>
 							<td class="px-3 py-2">
 								<span class={`rounded px-1.5 py-0.5 text-2xs ${STATUS_TONES[row.status]}`}>

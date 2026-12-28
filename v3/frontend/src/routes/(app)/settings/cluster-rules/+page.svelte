@@ -452,11 +452,11 @@
 
 				<div class="mt-4 flex flex-col gap-1">
 					<label for="rule-title" class="text-2xs uppercase tracking-wide text-muted-foreground">
-						{irisT("AlertCluster title template (", $irisLocale)}{'{alert_title}'} {irisT("is substituted from the first alert)", $irisLocale)}
+						{irisT("AlertCluster title template (", $irisLocale)}{irisT("{alert_title}", $irisLocale)} {irisT("is substituted from the first alert)", $irisLocale)}
 					</label>
 					<Input
 						id="rule-title"
-						placeholder="Brute-force cluster: {'{alert_title}'}"
+						placeholder="Brute-force cluster: {irisT("{alert_title}", $irisLocale)}"
 						bind:value={titleTemplate}
 					/>
 				</div>
@@ -517,7 +517,7 @@
 	message={ruleToDelete
 		? irisT("Delete rule \"{name}\"? This cannot be undone.", $irisLocale, { name: ruleToDelete.rule_name })
 		: irisT("Delete this rule?", $irisLocale)}
-	confirmText="Delete"
+	confirmText={irisT("Delete", $irisLocale)}
 	confirmButtonVariant="destructive"
 	onConfirm={confirmDelete}
 />
@@ -526,7 +526,7 @@
 	bind:open={backfillOpen}
 	title={irisT("Back-fill previous alerts?", $irisLocale)}
 	message={irisT("Apply this rule to matching alerts from the last {days} days. Alerts already grouped into an alert cluster are skipped. The stacking window and grouping keys prevent duplicates on repeated runs.", $irisLocale, { days: sampleDays })}
-	confirmText="Back-fill"
+	confirmText={irisT("Back-fill", $irisLocale)}
 	confirmButtonVariant="default"
 	onConfirm={runBackfill}
 />

@@ -21,14 +21,23 @@ runs one loop iteration by:
 
 Zero in-memory pause primitives. Tab-close is a no-op; the conversation
 resumes tomorrow with the same pending rows.
+
+A run can be steered while it goes (see "Live-run control" in
+`app.business.case_chat`): a stop request ends it at the next check —
+mid-stream included — and user turns sent meanwhile are queued, then
+handed to the model at the next turn boundary instead of waiting for
+the run to end.
 """
 from __future__ import annotations
 
 import json
 import logging
-from itertools import count
+import time
 from dataclasses import dataclass
-from typing import Any, Callable
+from typing import Any, Callable, Iterable, Iterator
+
+import queue
+import threading
 
 from app.blueprints.access_controls import (
     ac_fast_check_current_user_has_case_access,
@@ -46,7 +55,6 @@ from app.blueprints.rest.v2.mcp.dispatch import (
 )
 from app.blueprints.rest.v2.mcp.registry import TOOL_REGISTRY
 from app.business import case_chat as case_chat_biz
-from app.db import db
 from app.iris_engine.llm.client import (
     ChatbotConfig,
     ChatbotDisabledError,
@@ -64,16 +72,25 @@ from app.iris_engine.llm.providers.base import (
     ToolSpec,
     ToolUseEnd,
 )
+from app.iris_engine.llm.attachments import attachments_expand
+from app.iris_engine.llm.attachments import attachments_reference_block
+from app.iris_engine.llm.prompt_cache import PromptPrefix
+from app.iris_engine.llm.prompt_cache import prompt_cache_note_request
+from app.iris_engine.llm.prompt_cache import prompt_cache_note_run_end
+from app.iris_engine.llm.prompt_cache import prompt_cache_note_usage
 from app.iris_engine.llm.redaction import redact_content_blocks
-from app.iris_engine.llm.diagnostics import provider_events
 from app.iris_engine.llm.system_prompt import system_prompt
 from app.iris_engine.utils.tracker import track_activity
 from app.models.authorization import CaseAccessLevel, WarRoomAccessLevel, User
+from app.db import db
+from app.iris_engine.llm.diagnostics import provider_events
 from app.models.case_chat import (
     ROLE_ASSISTANT,
     ROLE_TOOL,
+    ROLE_USER,
     CaseChatConversation,
 )
+from app.models.errors import BusinessProcessingError, ObjectNotFoundError
 
 
 logger = logging.getLogger('iris.chatbot.loop')
@@ -99,18 +116,145 @@ def run_one_iteration(
     *,
     conversation: CaseChatConversation,
     emit: Emitter,
+    run_token: str | None = None,
 ) -> None:
     """Run one LLM turn. May persist several messages (assistant text,
     zero-or-more auto-executed tool_results). Stops the moment a write
     tool_use is emitted — the client resolves it and re-invokes this
     function via `approve_tool` / `deny_tool`.
 
-    The loop is a straight-line generator consumer under gevent —
-    `for event in provider.stream_completion(...)` yields cooperatively
-    between tokens, so a long stream never blocks the worker.
+    `run_token` is the run the caller claimed for the conversation;
+    without one, the run is claimed here. Either way it is released on
+    the way out.
     """
-    # Zero disables Yuki's iteration cap. Each request still rechecks live access and budgets.
-    for turn in count():
+    if run_token is None:
+        run_token = case_chat_biz.start_run(conversation.id)
+    try:
+        _run(conversation=conversation, emit=emit,
+             run=_RunControl(conversation.id, run_token))
+    finally:
+        try:
+            case_chat_biz.release_run(conversation.id, run_token)
+        except Exception:
+            logger.exception('chatbot: failed to release run of conversation %s',
+                             conversation.id)
+        prompt_cache_note_run_end(_session_id(conversation))
+
+
+def _session_id(conversation: CaseChatConversation) -> str:
+    """Names the conversation to the provider (`x-session-id`) and keys
+    the prompt-cache watch: every request of a conversation shares it."""
+    return f'iris-chat-{conversation.id}'
+
+
+def absorb_user_texts(
+    *,
+    conversation: CaseChatConversation,
+    texts: list[str],
+    emit: Emitter,
+) -> None:
+    """Hand user turns to the model as one user message.
+
+    A user writing while writes wait for approval has moved on: those
+    writes are denied first, so every tool_use keeps its tool_result and
+    the model reads the new turn knowing nothing was changed.
+    """
+    user = iris_current_user._get_current_object()  # type: ignore[attr-defined]
+    for pending_id in case_chat_biz.list_pending_tool_call_ids(conversation.id):
+        try:
+            row, transitioned = case_chat_biz.resolve_pending_tool_call(
+                pending_id=pending_id, user=user, approve=False,
+            )
+        except (ObjectNotFoundError, BusinessProcessingError):
+            continue
+        if not transitioned:
+            continue
+        case_chat_biz.append_message(
+            conversation=conversation,
+            role=ROLE_TOOL,
+            content=[{
+                'type': 'tool_result',
+                'tool_use_id': row.tool_use_id,
+                'content': _SUPERSEDED_BY_USER,
+            }],
+            tool_use_id=row.tool_use_id,
+        )
+        emit(ChatEvent('assistant_tool_result', {
+            'tool_use_id': row.tool_use_id,
+            'tool_name': row.tool_name,
+            'result': {'denied': True, 'message': _SUPERSEDED_BY_USER},
+        }))
+    # Files sent with these turns ride along with them.
+    attachments = case_chat_biz.take_staged_attachments(conversation.id)
+    text = '\n\n'.join(t for t in texts if t)
+    content: list[dict[str, Any]] = []
+    if text or not attachments:
+        content.append({'type': 'text', 'text': text})
+    content.extend(attachments_reference_block(a) for a in attachments)
+    message = case_chat_biz.append_message(
+        conversation=conversation,
+        role=ROLE_USER,
+        content=content,
+    )
+    case_chat_biz.link_attachments(attachments, message)
+    emit(ChatEvent('user_message_persisted', {'message_id': message.id}))
+
+
+_SUPERSEDED_BY_USER = ('Not run: the user did not approve this action and '
+                       'sent a new message instead.')
+_NOT_RUN_STOPPED = 'Not run: the user stopped the assistant before this tool ran.'
+
+# How often a run looks for a stop request or queued user turns, at most.
+_POLL_INTERVAL_SECONDS = 1.0
+
+
+class _RunControl:
+    """The loop's handle on its live run (see `app.business.case_chat`).
+
+    `check` doubles as the heartbeat, rate-limited so the token stream
+    doesn't turn into a query stream. Once it reports a stop, it sticks
+    until `resume`.
+    """
+
+    def __init__(self, conversation_id: int, run_token: str):
+        self.conversation_id = conversation_id
+        self.run_token = run_token
+        self.interrupted = False
+        self._last_check: float | None = None
+
+    def check(self, force: bool = False) -> bool:
+        """True when the run should stop where it is."""
+        if self.interrupted:
+            return True
+        now = time.monotonic()
+        if (not force and self._last_check is not None
+                and now - self._last_check < _POLL_INTERVAL_SECONDS):
+            return False
+        self._last_check = now
+        self.interrupted = case_chat_biz.beat_run(
+            self.conversation_id, self.run_token)
+        return self.interrupted
+
+    def take_queued_texts(self) -> list[str]:
+        return case_chat_biz.take_queued_texts(
+            self.conversation_id, self.run_token)
+
+    def finish(self) -> list[str]:
+        """End the run; returns user turns queued meanwhile, which keep it going."""
+        texts = case_chat_biz.finish_run(self.conversation_id, self.run_token)
+        if texts:
+            self.interrupted = False
+        return texts
+
+
+def _run(
+    *,
+    conversation: CaseChatConversation,
+    emit: Emitter,
+    run: _RunControl,
+) -> None:
+    turns = 0
+    while True:
         db.session.expire_all()
         if conversation.archived_at is not None:
             emit(ChatEvent('error', {'message': 'Conversation is archived.'}))
@@ -203,53 +347,98 @@ def run_one_iteration(
                 conversation.war_room_id, [WarRoomAccessLevel.read_only, WarRoomAccessLevel.full_access]):
             emit(ChatEvent('error', {'message': 'War-room access is no longer available.'}))
             return
-        if cfg.max_tool_calls_per_turn != 0 and turn >= max(1, cfg.max_tool_calls_per_turn):
-            emit(ChatEvent('error', {'message': 'Tool iteration limit reached. Send a new message to continue.'}))
+        if run.check(force=True):
+            outcome = _TurnResult(interrupted=True)
+        else:
+            queued = run.take_queued_texts()
+            if queued:
+                absorb_user_texts(conversation=conversation, texts=queued, emit=emit)
+                turns = 0
+            if cfg.max_tool_calls_per_turn != 0 and turns >= max(1, cfg.max_tool_calls_per_turn):
+                _emit_end(conversation, emit, stop_reason='max_tool_calls')
+                outcome = _TurnResult(terminated=True)
+            else:
+                turns += 1
+                outcome = _run_turn(conversation=conversation, cfg=cfg,
+                                    provider=provider, user=user, run=run, emit=emit)
+        if outcome.errored:
             return
-        history = _load_history(conversation, cfg)
-        read_only_scope = _scope_is_read_only(conversation)
-        tools = _prepare_tools(conversation, read_only_scope=read_only_scope)
-        system = system_prompt(
-            case_id=conversation.case_id,
-            war_room_id=conversation.war_room_id,
-            read_only_scope=read_only_scope,
-        )
-
-        request_bytes = _estimate_request_bytes(system, history, tools)
-        # Redaction toggles are checked inside `_load_history`, so the
-        # `redacted` bit here reflects what was actually scrubbed.
-        redacted = _history_was_redacted(history, cfg)
-
-        audit_row = case_chat_biz.record_egress(
-            conversation=conversation,
-            user=user,
-            provider=provider.name,
-            model=cfg.model,
-            request_bytes=request_bytes,
-            redacted=redacted,
-            request_snapshot=_build_request_snapshot(system, history, tools),
-        )
-
-        turn_result = _consume_stream(
-            provider=provider,
-            model=cfg.model,
-            system=system,
-            history=history,
-            tools=tools,
-            conversation=conversation,
-            audit_row=audit_row,
-            emit=emit,
-            max_tokens=cfg.max_output_tokens,
-        )
-
-        if turn_result.terminated:
+        if not (outcome.terminated or outcome.paused_on_write or outcome.interrupted):
+            # All-reads turn → loop back and let the model see the results.
+            continue
+        if outcome.interrupted:
+            _emit_end(conversation, emit, stop_reason='interrupted')
+        queued = run.finish()
+        if not queued:
             return
-        if turn_result.paused_on_write:
-            return
-        # All-reads turn → loop back and let the model see the results.
+        absorb_user_texts(conversation=conversation, texts=queued, emit=emit)
+        turns = 0
+
+
+def _emit_end(
+    conversation: CaseChatConversation, emit: Emitter, *,
+    stop_reason: str, message_id: int | None = None,
+) -> None:
+    # Attach live usage so the panel's footer refreshes on every turn
+    # without a REST round-trip. `get_conversation_usage` is one SUM
+    # query over egress rows scoped to this conversation — cheap.
+    emit(ChatEvent('assistant_end', {
+        'message_id': message_id,
+        'stop_reason': stop_reason,
+        'usage': case_chat_biz.get_conversation_usage(
+            conversation.id, user_id=conversation.user_id),
+    }))
+
+
+def _run_turn(
+    *,
+    conversation: CaseChatConversation,
+    cfg: ChatbotConfig,
+    provider,
+    user,
+    run: _RunControl,
+    emit: Emitter,
+) -> _TurnResult:
+    """One provider call, and the tool calls it asks for."""
+    history = _load_history(conversation, cfg)
+    read_only_scope = _scope_is_read_only(conversation)
+    tools = _prepare_tools(conversation, read_only_scope=read_only_scope)
+    system = system_prompt(
+        case_id=conversation.case_id,
+        war_room_id=conversation.war_room_id,
+        read_only_scope=read_only_scope,
+    )
+
+    request_bytes = _estimate_request_bytes(system, history, tools)
+    # Redaction toggles are checked inside `_load_history`, so the
+    # `redacted` bit here reflects what was actually scrubbed.
+    redacted = _history_was_redacted(history, cfg)
+
+    audit_row = case_chat_biz.record_egress(
+        conversation=conversation,
+        user=user,
+        provider=provider.name,
+        model=cfg.model,
+        request_bytes=request_bytes,
+        redacted=redacted,
+        request_snapshot=_build_request_snapshot(system, history, tools),
+    )
+
+    return _consume_stream(
+        provider=provider,
+        max_tokens=cfg.max_output_tokens,
+        model=cfg.model,
+        system=system,
+        history=history,
+        tools=tools,
+        conversation=conversation,
+        audit_row=audit_row,
+        run=run,
+        emit=emit,
+    )
+
 
 # ---- Internals -----------------------------------------------------
-
 
 def _tool_result_content(result: Any) -> Any:
     """Coerce a `dispatch_tool_call` return into a shape Anthropic
@@ -270,18 +459,37 @@ def _tool_result_content(result: Any) -> Any:
         return str(result)
 
 
+def _append_not_run(
+    conversation: CaseChatConversation, tool_use: dict[str, Any],
+) -> None:
+    """Answer a tool_use the user stopped before it ran — every tool_use
+    needs its tool_result."""
+    case_chat_biz.append_message(
+        conversation=conversation,
+        role=ROLE_TOOL,
+        content=[{
+            'type': 'tool_result',
+            'tool_use_id': tool_use['id'],
+            'content': _NOT_RUN_STOPPED,
+        }],
+        tool_use_id=tool_use['id'],
+    )
+
+
 @dataclass
 class _TurnResult:
-    terminated: bool = False       # end_turn / stop / error — done for now
+    terminated: bool = False       # end_turn / stop — done for now
     paused_on_write: bool = False  # write tool_use written to DB; wait for approve/deny
+    interrupted: bool = False      # the user stopped the run
+    errored: bool = False          # error emitted; the run ends as is
 
 
 def _load_history(
     conversation: CaseChatConversation, cfg: ChatbotConfig,
 ) -> list[ChatMessage]:
-    """Load messages + apply the max-turns trim + apply redaction to
-    role='tool' blocks. Returns fully-materialised `ChatMessage`
-    dataclasses ready to hand to a provider adapter.
+    """Load messages + apply the max-turns window (`_history_start`) +
+    apply redaction to role='tool' blocks. Returns fully-materialised
+    `ChatMessage` dataclasses ready to hand to a provider adapter.
 
     Self-heals orphan `tool_use` blocks. If dispatch crashed mid-turn
     in a prior session and the `tool_result` was never persisted, the
@@ -291,15 +499,22 @@ def _load_history(
     so the model can move on.
     """
     rows = case_chat_biz.list_messages(conversation.id)
-    # Trim from the tail — keep the most recent N user turns plus their
-    # associated assistant / tool exchanges. Rough heuristic: keep
-    # `2 * max_turns` messages (user + assistant pair per turn) plus
-    # any interleaved tool messages.
-    keep = max(2, cfg.max_turns_per_conversation) * 4
-    trimmed = rows if cfg.max_turns_per_conversation == 0 else rows[-keep:]
+    # About `2 * max_turns` user + assistant pairs plus the interleaved
+    # tool messages.
+    limit = max(2, cfg.max_turns_per_conversation) * 4
+    trimmed = rows if not cfg.max_turns_per_conversation else rows[_history_start([row.role for row in rows], limit):]
+    attachments = case_chat_biz.get_attachments_by_id({
+        b['attachment_id']
+        for row in trimmed if row.role == ROLE_USER
+        for b in (row.content or [])
+        if isinstance(b, dict) and b.get('type') == 'attachment'
+        and isinstance(b.get('attachment_id'), int)
+    })
     out: list[ChatMessage] = []
     for row in trimmed:
         content: list[dict[str, Any]] = row.content or []
+        if row.role == ROLE_USER:
+            content = attachments_expand(content, attachments)
         if row.role == ROLE_TOOL:
             content, _ = redact_content_blocks(
                 content,
@@ -309,6 +524,42 @@ def _load_history(
             )
         out.append(ChatMessage(role=row.role, content=content))
     return _stitch_orphan_tool_uses(out)
+
+
+def _history_start(roles: list[str], limit: int) -> int:
+    """Index of the first message sent to the model.
+
+    The history goes whole until it outgrows `limit` messages. Then the
+    oldest exchanges are dropped in one go — whole user turns, so a
+    tool_result never loses the tool_use it answers — down to about
+    half the limit, and the start stays put until the history outgrows
+    the limit again.
+
+    A window sliding by one message per request (`rows[-limit:]`)
+    changes the start of the prompt every time, so the provider reads
+    the whole history again instead of serving it from its prompt cache.
+    The start is found by replaying the history's growth: every request
+    lands on the same one until the next drop, with nothing stored.
+    """
+    start = 0
+    turns: list[int] = []  # user turns after `start`
+    for index, role in enumerate(roles):
+        if role == ROLE_USER and index > start:
+            turns.append(index)
+        if index + 1 - start <= limit:
+            continue
+        keep_from = index + 1 - limit // 2
+        later = [turn for turn in turns if turn >= keep_from]
+        if later:
+            start = later[0]
+        elif turns:
+            # The current turn is longer than half the window: keep it whole.
+            start = turns[-1]
+        else:
+            # The current turn alone is longer than the window.
+            continue
+        turns = [turn for turn in turns if turn > start]
+    return start
 
 
 def _stitch_orphan_tool_uses(
@@ -492,6 +743,7 @@ def _estimate_request_bytes(
 
 def _consume_stream(
     *,
+    max_tokens: int = 2048,
     provider,
     model: str,
     system: str,
@@ -499,25 +751,60 @@ def _consume_stream(
     tools: list[ToolSpec],
     conversation: CaseChatConversation,
     audit_row,
+    run: _RunControl,
     emit: Emitter,
-    max_tokens: int = 2048,
 ) -> _TurnResult:
     """Iterate one provider stream. On write tool_use, persist pending
     row(s) and return early with paused_on_write=True. On end_turn,
-    persist the final assistant message and return terminated=True."""
+    persist the final assistant message and return terminated=True.
+    On a stop request, keep the text streamed so far and drop the
+    tool calls the model hadn't finished asking for."""
+
+    text_buffer: list[str] = []
+    tool_uses: list[dict[str, Any]] = []
 
     emit(ChatEvent('assistant_progress', {
         'stage': 'processing_result' if history and history[-1].role == ROLE_TOOL else 'waiting_model',
     }))
-    text_buffer: list[str] = []
-    tool_uses: list[dict[str, Any]] = []
-    response_bytes = 0
+    session_id = _session_id(conversation)
+    prefix = prompt_cache_note_request(
+        session_id,
+        {'model': model, 'system': system, 'tools': tools},
+        [{'role': m.role, 'content': m.content} for m in history],
+    )
+    events = _interruptible_events(
+        provider_events(
+            provider, correlation_id=f'chat-{conversation.id}-{getattr(audit_row, "id", 0)}',
+            max_tokens=max_tokens or None,
+            max_response_bytes=max(48000, max_tokens * 16) if max_tokens else None,
+            model=model, system=system, messages=history, tools=tools,
+            session_id=session_id,
+        ),
+        run,
+    )
+    try:
+        return _drain_stream(
+            events=events, text_buffer=text_buffer, tool_uses=tool_uses,
+            conversation=conversation, audit_row=audit_row, run=run, emit=emit,
+            prefix=prefix,
+        )
+    finally:
+        events.close()
 
-    request_id = f'chat-{conversation.id}-{getattr(audit_row, "id", 0)}'
-    for event in provider_events(provider, correlation_id=request_id,
-        model=model, system=system, messages=history, tools=tools, max_tokens=max_tokens or None,
-        max_response_bytes=max(48000, max_tokens * 16) if max_tokens else None,
-    ):
+
+def _drain_stream(
+    *,
+    events: Iterator[LLMEvent],
+    text_buffer: list[str],
+    tool_uses: list[dict[str, Any]],
+    conversation: CaseChatConversation,
+    audit_row,
+    run: _RunControl,
+    emit: Emitter,
+    prefix: PromptPrefix | None = None,
+) -> _TurnResult:
+    response_bytes = 0
+    for event in events:
         response_bytes += _event_bytes(event)
         if isinstance(event, TextDelta):
             if not text_buffer:
@@ -542,11 +829,17 @@ def _consume_stream(
                 cache_read_tokens=event.cache_read_tokens,
                 cache_creation_tokens=event.cache_creation_tokens,
             )
+            prompt_cache_note_usage(
+                _session_id(conversation), prefix,
+                prompt_tokens=event.prompt_tokens,
+                cache_read_tokens=event.cache_read_tokens,
+            )
             return _finalise_turn(
                 text=''.join(text_buffer),
                 tool_uses=tool_uses,
                 stop_reason=event.stop_reason,
                 conversation=conversation,
+                run=run,
                 emit=emit,
             )
         if isinstance(event, Error):
@@ -557,27 +850,95 @@ def _consume_stream(
             )
             if text_buffer:
                 _finalise_turn(text=''.join(text_buffer), tool_uses=[], stop_reason='error',
-                               conversation=conversation, emit=emit)
-            message = ('The AI provider returned HTTP 502. Partial output was saved. You can continue.'
-                       if event.http_status == 502 and text_buffer else
-                       'The AI provider returned HTTP 502. You can retry with a bounded analysis.'
-                       if event.http_status == 502 else event.message)
-            emit(ChatEvent('error', {'message': message, 'code': event.provider_code,
-                                    'http_status': event.http_status, 'request_id': request_id}))
-            return _TurnResult(terminated=True)
+                               conversation=conversation, emit=emit, run=run)
+            emit(ChatEvent('error', {
+                'message': event.message, 'code': event.provider_code, 'http_status': event.http_status,
+                'request_id': f'chat-{conversation.id}-{getattr(audit_row, "id", 0)}',
+            }))
+            return _TurnResult(errored=True)
         # ToolUseStart / ToolUseDelta — no-ops in the loop; the SPA
         # doesn't need them for reads because the final result renders
         # atomically once dispatched, and for writes the pending-row
         # notification carries the args anyway. Could surface later.
 
-    # An abrupt stream is a failure; keep usable text without inventing a successful finish.
-    case_chat_biz.finalise_egress(audit_row=audit_row, response_bytes=response_bytes,
-                                prompt_tokens=None, completion_tokens=None)
+    case_chat_biz.finalise_egress(
+        audit_row=audit_row,
+        response_bytes=response_bytes,
+        prompt_tokens=None, completion_tokens=None,
+    )
+    if run.interrupted:
+        # Tool calls that were streamed but never ran would each need a
+        # tool_result; the model loses nothing by not seeing them.
+        text = ''.join(text_buffer)
+        if text.strip():
+            case_chat_biz.append_message(
+                conversation=conversation,
+                role=ROLE_ASSISTANT,
+                content=[{'type': 'text', 'text': text}],
+            )
+        return _TurnResult(interrupted=True)
+
     if text_buffer:
-        _finalise_turn(text=''.join(text_buffer), tool_uses=[], stop_reason='error', conversation=conversation, emit=emit)
-    emit(ChatEvent('error', {'message': 'Provider stream interrupted. Partial output was saved. You can continue.' if text_buffer else 'Provider stream interrupted. You can retry.',
-                            'code': 'incomplete_stream', 'request_id': request_id}))
-    return _TurnResult(terminated=True)
+        _finalise_turn(text=''.join(text_buffer), tool_uses=[], stop_reason='error',
+                       conversation=conversation, emit=emit, run=run)
+    emit(ChatEvent('error', {'message': 'Provider stream interrupted.', 'code': 'incomplete_stream',
+                             'request_id': f'chat-{conversation.id}-{getattr(audit_row, "id", 0)}'}))
+    return _TurnResult(errored=True)
+
+
+_STREAM_DONE = object()
+
+
+def _interruptible_events(
+    events: Iterable[LLMEvent], run: _RunControl,
+) -> Iterator[LLMEvent]:
+    """Relay a provider stream, ending it early on a stop request.
+
+    The request worker keeps checking the run while a provider is silent.
+    Signal the reader to close its iterator when the request stops.
+    """
+    relay: queue.Queue = queue.Queue(maxsize=32)
+    stopped = threading.Event()
+
+    def send(item):
+        while not stopped.is_set():
+            try:
+                relay.put(item, timeout=_POLL_INTERVAL_SECONDS)
+                return
+            except queue.Full:
+                continue
+
+    def _pump() -> None:
+        try:
+            for event in events:
+                if stopped.is_set():
+                    break
+                send((event, None))
+        except Exception as exc:
+            send((_STREAM_DONE, exc))
+        else:
+            send((_STREAM_DONE, None))
+
+        finally:
+            close = getattr(events, 'close', None)
+            if close:
+                close()
+
+    pump = threading.Thread(target=_pump, daemon=True)
+    pump.start()
+    try:
+        while not run.check():
+            try:
+                event, exc = relay.get(timeout=_POLL_INTERVAL_SECONDS)
+            except queue.Empty:
+                continue
+            if event is _STREAM_DONE:
+                if exc is not None:
+                    raise exc
+                return
+            yield event
+    finally:
+        stopped.set()
 
 
 def _finalise_turn(
@@ -586,14 +947,17 @@ def _finalise_turn(
     tool_uses: list[dict[str, Any]],
     stop_reason: str,
     conversation: CaseChatConversation,
+    run: _RunControl,
     emit: Emitter,
 ) -> _TurnResult:
-    """Persist the assistant message + process any tool_use blocks."""
+    """Persist the assistant message + process any tool_use blocks.
+
+    A stop request is honoured between tool calls: the ones not run by
+    then get a tool_result saying so, and nothing new waits for approval.
+    """
     content: list[dict[str, Any]] = []
     if text:
         content.append({'type': 'text', 'text': text})
-    if stop_reason == 'error':
-        content.append({'type': 'text', 'text': '\n\nЧастичный ответ: поток генерации прерван. Можно продолжить анализ.'})
     for tu in tool_uses:
         content.append({
             'type': 'tool_use',
@@ -606,27 +970,19 @@ def _finalise_turn(
         # so the message history stays a valid Anthropic-shaped sequence.
         content.append({'type': 'text', 'text': ''})
 
+    if stop_reason == 'error':
+        content.append({'type': 'text', 'text': '\n\nPartial response. Generation was interrupted.'})
+    if stop_reason == 'max_tokens' and not tool_uses:
+        content.append({'type': 'text', 'text': '\n\nResponse limit reached. Ask Yuki to continue.'})
     assistant_msg = case_chat_biz.append_message(
         conversation=conversation,
         role=ROLE_ASSISTANT,
         content=content,
     )
 
-    if stop_reason == 'max_tokens' and not tool_uses:
-        assistant_msg.content = [*content, {'type': 'text', 'text': '\n\nResponse limit reached. Ask Yuki to continue.'}]
-        from app.db import db
-        db.session.commit()
-
     if not tool_uses:
-        # Attach live usage so the panel's footer refreshes on every turn
-        # without a REST round-trip. `get_conversation_usage` is one SUM
-        # query over egress rows scoped to this conversation — cheap.
-        emit(ChatEvent('assistant_end', {
-            'message_id': assistant_msg.id,
-            'stop_reason': stop_reason,
-            'usage': case_chat_biz.get_conversation_usage(
-                conversation.id, user_id=conversation.user_id),
-        }))
+        _emit_end(conversation, emit, stop_reason=stop_reason,
+                  message_id=assistant_msg.id)
         return _TurnResult(terminated=True)
 
     # Classify each tool_use.
@@ -647,11 +1003,11 @@ def _finalise_turn(
                     'gap that must be resolved before the tool can run.'
                 ),
             }))
-            return _TurnResult(terminated=True)
+            return _TurnResult(errored=True)
 
     # Auto-execute reads if allowed. Loads config through the
     # conversation's stamped policy so per-customer overrides for
-    # `auto_execute_read_tools` / `auto_approve_write_tools` bind here
+    # `auto_execute_read_tools` / `allow_auto_approve_write_tools` bind here
     # too — otherwise a strict-local customer would silently fall back
     # to the global auto-approve toggle.
     from app.iris_engine.llm.client import load_config
@@ -668,6 +1024,9 @@ def _finalise_turn(
         if not cfg.auto_execute_read_tools:
             # Admin opted for confirm-all — treat reads as writes.
             writes_to_pend.append(tu)
+            continue
+        if run.check(force=True):
+            _append_not_run(conversation, tu)
             continue
         result = _dispatch_and_track(
             conversation=conversation,
@@ -690,13 +1049,22 @@ def _finalise_turn(
             tool_use_id=tu['id'],
         )
 
-    # Full-throttle mode: admin opted to skip the Approve/Deny card
-    # for writes. Dispatch each write immediately through the same path
-    # reads use (scope override, emit start/result, audit-log). The
-    # `pending` flag on the event stays False so the SPA renders the
-    # write as a live tool card, not an Approve card.
-    if writes_to_pend and cfg.auto_approve_write_tools:
+    # Full-throttle mode: the analyst switched off the Approve/Deny card
+    # for this conversation, and the admin allows it. Dispatch each
+    # write immediately through the same path reads use (scope override,
+    # emit start/result, audit-log). The `pending` flag on the event
+    # stays False so the SPA renders the write as a live tool card, not
+    # an Approve card.
+    if run.check(force=True):
         for tu in writes_to_pend:
+            _append_not_run(conversation, tu)
+        return _TurnResult(interrupted=True)
+
+    if writes_to_pend and _writes_auto_approved(conversation, cfg):
+        for tu in writes_to_pend:
+            if run.check(force=True):
+                _append_not_run(conversation, tu)
+                continue
             result = _dispatch_and_track(
                 conversation=conversation,
                 tool_use=tu,
@@ -714,7 +1082,7 @@ def _finalise_turn(
             )
         # Fall through — treat this like an all-reads turn so the caller
         # re-enters the loop with the fresh tool_result messages.
-        return _TurnResult()
+        return _TurnResult(interrupted=run.interrupted)
 
     # Pending writes: persist rows, emit assistant_tool_start events.
     # Apply the scope override at persist time so a tab-close-and-
@@ -750,6 +1118,16 @@ def _finalise_turn(
     # All-reads turn — the caller re-enters the loop with the
     # freshly-appended tool_result messages in history.
     return _TurnResult()
+
+
+def _writes_auto_approved(
+    conversation: CaseChatConversation,
+    cfg: ChatbotConfig,
+) -> bool:
+    """Writes skip the Approve/Deny card only when both the analyst
+    opted in on this conversation and the effective config allows it."""
+    return bool(cfg.allow_auto_approve_write_tools
+                and conversation.auto_approve_write_tools)
 
 
 def _dispatch_and_track(
@@ -873,8 +1251,22 @@ def _build_request_snapshot(
             }
             for t in tools
         ],
-        'user_message': last_user,
+        'user_message': _without_file_bytes(last_user),
     }
+
+
+def _without_file_bytes(content: list[dict[str, Any]] | None) -> list[dict[str, Any]] | None:
+    """The user message as audited: an attached file is named, its bytes
+    are not copied into the audit row."""
+    if content is None:
+        return None
+    out: list[dict[str, Any]] = []
+    for block in content:
+        source = block.get('source') if isinstance(block, dict) else None
+        if isinstance(source, dict) and 'data' in source:
+            block = {**block, 'source': {**source, 'data': f'<{len(source["data"])} base64 characters>'}}
+        out.append(block)
+    return out
 
 
 def _event_bytes(event: LLMEvent) -> int:
@@ -890,7 +1282,7 @@ def _event_bytes(event: LLMEvent) -> int:
 
 # Re-export so approve_tool.py can call the loop from its handler
 # without a circular import through the namespace module.
-__all__ = ['run_one_iteration', 'ChatEvent', 'Emitter']
+__all__ = ['run_one_iteration', 'absorb_user_texts', 'ChatEvent', 'Emitter']
 
 # Silence "imported but unused" — kept in case an unclassified tool
 # escapes classification at runtime and we need to re-raise.

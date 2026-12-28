@@ -141,7 +141,7 @@
 </script>
 
 <Dialog.Root bind:open>
-	<Dialog.Content class="sm:max-w-lg">
+	<Dialog.Content class="grid-cols-[minmax(0,1fr)] sm:max-w-lg">
 		<Dialog.Header>
 			<Dialog.Title>{isEdit ? irisT("Edit user", $irisLocale) : irisT("Add user", $irisLocale)}</Dialog.Title>
 			<Dialog.Description>

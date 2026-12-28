@@ -106,7 +106,7 @@
 					value={filters.category}
 					options={eventCategoryOptions}
 					placeholder={irisT("Any", $irisLocale)}
-					searchPlaceholder="Search category..."
+					searchPlaceholder={irisT("Search category...", $irisLocale)}
 					onChange={(value) => updateField('category', value)}
 				/>
 			</label>
@@ -120,7 +120,7 @@
 					value={filters.flag}
 					options={flagOptions}
 					placeholder={irisT("Any", $irisLocale)}
-					searchPlaceholder="Search flag state..."
+					searchPlaceholder={irisT("Search flag state...", $irisLocale)}
 					onChange={(value) => updateField('flag', value)}
 				/>
 			</label>

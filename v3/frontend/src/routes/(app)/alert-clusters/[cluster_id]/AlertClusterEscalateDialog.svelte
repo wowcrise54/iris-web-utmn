@@ -2,7 +2,7 @@
 	import { translate as irisT, useLocale } from '$lib/i18n/context';
 	const irisLocale = useLocale();
 
-	import { onMount, untrack } from 'svelte';
+	import { getContext, onMount, untrack } from 'svelte';
 	import * as Dialog from '$lib/components/ui/dialog';
 	import Button from '$lib/components/ui/button/button.svelte';
 	import Input from '$lib/components/ui/input/input.svelte';
@@ -13,21 +13,35 @@
 	} from '$lib/components/common/selects/SearchSelect.svelte';
 	import { SegmentedSelect, type SegmentedSelectOption } from '$lib/components/ui/segmented-select';
 	import TagInput from '$lib/components/common/tag/TagInput.svelte';
+	import {
+		CASE_TEMPLATES_CTX,
+		type CaseTemplatesContext
+	} from '$lib/contexts/case-templates.context.svelte';
+	import { AlertClustersService } from '$lib/services/alert-clusters.service';
+	import { AlertService } from '$lib/services/alerts.service';
 	import { CaseService } from '$lib/services/case.service';
+	import type { Alert } from '$lib/types/resources/alert';
+	import type { AlertCluster } from '$lib/types/resources/alert-cluster';
 	import type { Case } from '$lib/types/resources/case';
+	import { BULK_REQUEST_CONCURRENCY, mapWithConcurrency } from '$lib/utils/concurrency';
+	import { groupImportableObservables, type ImportGroup } from '../../alerts/helpers/alerts-merge';
 
 	// The dialog collects everything the caller needs to hit either
 	// `POST /api/v2/alert-clusters/{id}/escalate` (new case) or
 	// `POST /api/v2/alert-clusters/{id}/merge` (existing case). Bodies are
 	// shaped for those two endpoints — the parent handler picks which
-	// service call to fire based on `mode`.
+	// service call to fire based on `mode`. An absent import list means
+	// every IOC/asset of the cluster's alerts.
 	export type AlertClusterEscalatePayload =
 		| {
 				mode: 'new';
 				case_title: string;
+				template_id: number | null;
 				note: string;
 				case_tags: string;
 				import_as_event: boolean;
+				iocs_import_list?: string[];
+				assets_import_list?: string[];
 		  }
 		| {
 				mode: 'existing';
@@ -35,10 +49,13 @@
 				note: string;
 				case_tags: string;
 				import_as_event: boolean;
+				iocs_import_list?: string[];
+				assets_import_list?: string[];
 		  };
 
 	type Props = {
 		open: boolean;
+		alertClusterId: number;
 		alertClusterTitle: string;
 		alertClusterDescription: string;
 		alertClusterCustomerId: number | null;
@@ -48,6 +65,7 @@
 
 	let {
 		open = $bindable(),
+		alertClusterId,
 		alertClusterTitle,
 		alertClusterDescription,
 		alertClusterCustomerId,
@@ -55,10 +73,13 @@
 		onConfirm
 	}: Props = $props();
 
+	const caseTemplates = getContext<CaseTemplatesContext>(CASE_TEMPLATES_CTX);
+
 	type Mode = 'new' | 'existing';
 	let mode = $state<Mode>('new');
 	let targetCaseId = $state('');
 	let caseTitle = $state('');
+	let caseTemplateId = $state('');
 	let note = $state('');
 	let tags = $state('');
 	let importAsEvent = $state(true);
@@ -79,6 +100,82 @@
 		cases.map((c) => ({ value: String(c.case_id), label: c.case_name }))
 	);
 
+	const caseTemplateOptions = $derived.by<SelectOption[]>(() =>
+		caseTemplates.caseTemplates.map((t) => ({
+			value: String(t.id),
+			label: t.display_name || t.name
+		}))
+	);
+
+	// --- IOCs / assets to import ---
+	type ImportKind = 'iocs' | 'assets';
+
+	let importGroups = $state<Record<ImportKind, ImportGroup[]>>({ iocs: [], assets: [] });
+	let selectedImportKeys = $state<Record<ImportKind, string[]>>({ iocs: [], assets: [] });
+	let importLoading = $state(false);
+	let importError = $state<string | null>(null);
+	let importSeq = 0;
+
+	// Read on open rather than taken from the page, which may have loaded
+	// before more alerts joined the cluster.
+	const loadImportables = async () => {
+		const seq = ++importSeq;
+		importLoading = true;
+		importError = null;
+		importGroups = { iocs: [], assets: [] };
+		selectedImportKeys = { iocs: [], assets: [] };
+		try {
+			const clusterRes = await AlertClustersService.get(alertClusterId);
+			if (!clusterRes.ok || !clusterRes.data || typeof clusterRes.data !== 'object') {
+				throw new Error(clusterRes.error?.message ?? 'Failed to load the alert cluster');
+			}
+			const alertIds = (clusterRes.data as AlertCluster).alert_ids ?? [];
+			const responses = await mapWithConcurrency(alertIds, BULK_REQUEST_CONCURRENCY, (id) =>
+				AlertService.get(id)
+			);
+			if (seq !== importSeq) return;
+			const loaded = responses
+				.map((res) => (res.ok ? res.data : null))
+				.filter((data): data is Alert => typeof data === 'object' && data !== null);
+			if (loaded.length !== responses.length) {
+				const failed = responses.find((res) => !res.ok);
+				throw new Error(failed?.error?.message ?? 'Failed to load alerts');
+			}
+			const groups = groupImportableObservables(loaded);
+			importGroups = groups;
+			selectedImportKeys = {
+				iocs: groups.iocs.map((g) => g.key),
+				assets: groups.assets.map((g) => g.key)
+			};
+		} catch (e) {
+			if (seq !== importSeq) return;
+			importError = e instanceof Error ? e.message : String(e);
+		} finally {
+			if (seq === importSeq) importLoading = false;
+		}
+	};
+
+	const toggleImport = (kind: ImportKind, key: string, checked: boolean) => {
+		const current = selectedImportKeys[kind];
+		selectedImportKeys[kind] = checked ? [...current, key] : current.filter((k) => k !== key);
+	};
+
+	const setAllImports = (kind: ImportKind, checked: boolean) => {
+		selectedImportKeys[kind] = checked ? importGroups[kind].map((g) => g.key) : [];
+	};
+
+	// `undefined` leaves it to the server to import everything: when the
+	// alerts could not be loaded, and when nothing was left out, so alerts
+	// joining the cluster while the dialog is open are imported too.
+	const getImportList = (kind: ImportKind): string[] | undefined => {
+		if (importError) return undefined;
+		const selected = new Set(selectedImportKeys[kind]);
+		if (importGroups[kind].every((g) => selected.has(g.key))) return undefined;
+		return importGroups[kind].filter((g) => selected.has(g.key)).flatMap((g) => g.uuids);
+	};
+
+	// ---
+
 	const getTitle = () =>
 		mode === 'existing'
 			? 'Merge alert cluster into an existing case'
@@ -88,6 +185,7 @@
 		mode = 'new';
 		targetCaseId = '';
 		caseTitle = alertClusterTitle;
+		caseTemplateId = '';
 		note = alertClusterDescription ?? '';
 		tags = '';
 		importAsEvent = true;
@@ -126,6 +224,10 @@
 			untrack(() => {
 				resetForm();
 				void loadCases();
+				// The app layout loads the templates once; pick up any
+				// added from Settings since.
+				void caseTemplates.refresh();
+				void loadImportables();
 			});
 		} else if (!open) {
 			lastOpen = false;
@@ -134,6 +236,54 @@
 
 	onMount(async () => {});
 </script>
+
+{#snippet importList(kind: ImportKind, title: string)}
+	{@const groups = importGroups[kind]}
+	{@const selected = selectedImportKeys[kind]}
+	<div class="flex flex-col gap-1.5">
+		<div class="flex items-center justify-between gap-2">
+			<span class="text-sm text-muted-foreground">
+				{title} ({selected.length}/{groups.length})
+			</span>
+			{#if groups.length > 0}
+				<div class="flex gap-1">
+					<Button variant="ghost" size="xs" onclick={() => setAllImports(kind, true)}>{irisT("All", $irisLocale)}</Button>
+					<Button variant="ghost" size="xs" onclick={() => setAllImports(kind, false)}>{irisT("None", $irisLocale)}</Button>
+				</div>
+			{/if}
+		</div>
+
+		<div class="max-h-48 overflow-auto rounded-md border bg-background">
+			{#if groups.length === 0}
+				<div class="p-3 text-sm text-muted-foreground">
+					{irisT("No", $irisLocale)} {title} {irisT("on the alerts of this cluster.", $irisLocale)}
+				</div>
+			{:else}
+				<ul class="py-1">
+					{#each groups as group, index (group.key)}
+						{@const id = `cluster-import-${kind}-${index}`}
+						<li class="flex items-center gap-2 px-3 py-1.5">
+							<Checkbox
+								{id}
+								checked={selected.includes(group.key)}
+								onCheckedChange={(checked) => toggleImport(kind, group.key, checked === true)}
+							/>
+							<Label for={id} class="flex min-w-0 flex-1 flex-col text-sm font-normal">
+								<span class="truncate font-mono" title={group.label}>{group.label}</span>
+								{#if group.detail || group.uuids.length > 1}
+									<span class="truncate text-xs text-muted-foreground">
+										{group.detail}{#if group.uuids.length > 1}{group.detail ? ' · ' : ''}{irisT("on", $irisLocale)} {group
+												.uuids.length} {irisT("alerts", $irisLocale)}{/if}
+									</span>
+								{/if}
+							</Label>
+						</li>
+					{/each}
+				</ul>
+			{/if}
+		</div>
+	</div>
+{/snippet}
 
 <Dialog.Root
 	bind:open
@@ -160,7 +310,7 @@
 				{#if mode === 'new'}
 					<div class="space-y-2">
 						<p class="text-sm text-muted-foreground">
-							{irisT("A new case will be created from this cluster. Every alert on the alert cluster is\n\t\t\t\t\t\t\tlinked to the new case along with its IOCs and assets.", $irisLocale)}
+							{irisT("A new case will be created from this cluster. Every alert on the alert cluster is\r\n\t\t\t\t\t\t\tlinked to the new case along with the IOCs and assets selected below.", $irisLocale)}
 						</p>
 					</div>
 					<div class="space-y-2">
@@ -169,10 +319,20 @@
 						</Label>
 						<Input id="cluster-escalate-case-title" bind:value={caseTitle} />
 					</div>
+					<div class="space-y-2">
+						<Label class="block text-sm font-medium">{irisT("Select case template", $irisLocale)}</Label>
+						<SearchSelect
+							value={caseTemplateId}
+							options={caseTemplateOptions}
+							placeholder={irisT("Select a template", $irisLocale)}
+							searchPlaceholder={irisT("Search template...", $irisLocale)}
+							onChange={(value) => (caseTemplateId = value as string)}
+						/>
+					</div>
 				{:else}
 					<div class="space-y-2">
 						<p class="text-sm text-muted-foreground">
-							{irisT("Merge every alert on this alert cluster into the selected case. IOCs and assets are\n\t\t\t\t\t\t\tdeduped against what the case already holds.", $irisLocale)}
+							{irisT("Merge every alert on this alert cluster into the selected case, along with the IOCs\r\n\t\t\t\t\t\t\tand assets selected below. IOCs and assets are deduped against what the case already\r\n\t\t\t\t\t\t\tholds.", $irisLocale)}
 						</p>
 					</div>
 					<div class="space-y-2">
@@ -181,11 +341,28 @@
 							value={targetCaseId}
 							options={caseOptions}
 							placeholder={loadingCases ? irisT("Loading cases…", $irisLocale) : irisT("Select a case", $irisLocale)}
-							searchPlaceholder="Search case..."
+							searchPlaceholder={irisT("Search case...", $irisLocale)}
 							onChange={(value) => (targetCaseId = value as string)}
 						/>
 					</div>
 				{/if}
+
+				<div class="space-y-2">
+					<Label class="block text-sm font-medium">{irisT("IOCs and assets to import", $irisLocale)}</Label>
+
+					{#if importLoading}
+						<p class="text-sm text-muted-foreground">{irisT("Loading IOCs and assets…", $irisLocale)}</p>
+					{:else if importError}
+						<p class="text-sm text-destructive">
+							{importError} {irisT("— every IOC and asset of the alerts will be imported.", $irisLocale)}
+						</p>
+					{:else}
+						<div class="grid gap-4 md:grid-cols-2">
+							{@render importList('iocs', 'IOCs')}
+							{@render importList('assets', 'Assets')}
+						</div>
+					{/if}
+				</div>
 
 				<div class="space-y-2">
 					<Label for="cluster-escalate-note" class="block text-sm font-medium">
@@ -233,9 +410,12 @@
 						onConfirm({
 							mode: 'new',
 							case_title: caseTitle.trim(),
+							template_id: caseTemplateId ? Number(caseTemplateId) : null,
 							note,
 							case_tags: tags,
-							import_as_event: importAsEvent
+							import_as_event: importAsEvent,
+							iocs_import_list: getImportList('iocs'),
+							assets_import_list: getImportList('assets')
 						});
 					} else {
 						onConfirm({
@@ -243,11 +423,14 @@
 							target_case_id: Number(targetCaseId),
 							note,
 							case_tags: tags,
-							import_as_event: importAsEvent
+							import_as_event: importAsEvent,
+							iocs_import_list: getImportList('iocs'),
+							assets_import_list: getImportList('assets')
 						});
 					}
 				}}
-				disabled={(mode === 'new' && caseTitle.trim().length === 0) ||
+				disabled={importLoading ||
+					(mode === 'new' && caseTitle.trim().length === 0) ||
 					(mode === 'existing' && targetCaseId === '')}
 			>
 				{mode === 'existing' ? irisT("Merge", $irisLocale) : irisT("Escalate", $irisLocale)}

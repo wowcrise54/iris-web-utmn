@@ -80,7 +80,7 @@
 								value={editData.asset_type_id ? String(editData.asset_type_id) : ''}
 								options={assetTypeOptions}
 								placeholder={irisT("Select asset type", $irisLocale)}
-								searchPlaceholder="Search asset type..."
+								searchPlaceholder={irisT("Search asset type...", $irisLocale)}
 								onChange={(value) => updateField('asset_type_id', Number(value))}
 							/>
 						</div>
@@ -102,7 +102,7 @@
 								value={editData.analysis_status_id ? String(editData.analysis_status_id) : ''}
 								options={analysisStatusOptions}
 								placeholder={irisT("Select analysis status", $irisLocale)}
-								searchPlaceholder="Search analysis status..."
+								searchPlaceholder={irisT("Search analysis status...", $irisLocale)}
 								onChange={(value) => updateField('analysis_status_id', Number(value))}
 							/>
 						</div>

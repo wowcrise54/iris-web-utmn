@@ -33,6 +33,9 @@ from app.business.notes import notes_get_revision
 from app.business.notes import notes_delete_revision
 from app.business.notes import notes_update
 from app.business.notes import notes_delete
+from app.business.notes import notes_check_writable
+from app.business.notes_directories import notes_directories_check_can_receive
+from app.business.notes_directories import notes_directories_check_writable
 from app.datamgmt.case.case_db import get_case
 from app.datamgmt.case.case_notes_db import add_comment_to_note
 from app.datamgmt.case.case_notes_db import get_directories_with_note_count
@@ -124,6 +127,8 @@ def case_note_delete(cur_id, caseid):
         notes_delete(note)
         return response_success(f'Note deleted {cur_id}')
 
+    except BusinessProcessingError as e:
+        return response_error(e.get_message(), data=e.get_data())
     except Exception as e:
         return response_error('Unable to remove note', data=e.__traceback__)
 
@@ -135,19 +140,17 @@ def case_note_delete(cur_id, caseid):
 def case_note_save(cur_id, caseid):
     addnote_schema = CaseNoteSchema()
 
-    try:
-        note = get_note(cur_id)
-        if not note or note.note_case_id != caseid:
-            return response_error('Invalid note ID for this case')
+    note = get_note(cur_id)
+    if not note or note.note_case_id != caseid:
+        return response_error('Invalid note ID for this case')
 
+    try:
+        notes_check_writable(note)
         request_data = call_modules_hook('on_preload_note_update', request.get_json(), caseid=note.note_case_id)
 
         request_data['note_id'] = note.note_id
-        request_data['note_case_id'] = caseid
-        if request_data.get('directory_id') is not None:
-            addnote_schema.verify_directory_id(request_data, caseid=caseid)
-        request_data.pop('directory', None)
-        request_data.pop('comments', None)
+        if 'directory_id' in request_data:
+            addnote_schema.verify_directory_id(request_data, caseid=note.note_case_id)
         addnote_schema.load(request_data, partial=True, instance=note)
         note = notes_update(iris_current_user, note)
 
@@ -165,12 +168,12 @@ def case_note_save(cur_id, caseid):
 @ac_api_requires()
 def case_note_list_history(cur_id, caseid):
     note_version_sc = CaseNoteRevisionSchema(many=True)
-
     note = get_note(cur_id)
     if not note or note.note_case_id != caseid:
         return response_error('Invalid note ID for this case')
 
     try:
+
         note_version = notes_list_revisions(cur_id)
 
         return response_success("ok", data=note_version_sc.dump(note_version))
@@ -185,12 +188,12 @@ def case_note_list_history(cur_id, caseid):
 @ac_api_requires()
 def case_note_revision(cur_id, revision_id, caseid):
     note_version_sc = CaseNoteRevisionSchema()
-
     note = get_note(cur_id)
     if not note or note.note_case_id != caseid:
         return response_error('Invalid note ID for this case')
 
     try:
+
         note_version = notes_get_revision(cur_id, revision_id)
 
         return response_success("ok", data=note_version_sc.dump(note_version))
@@ -209,6 +212,7 @@ def case_note_revision_delete(cur_id, revision_id, caseid):
         return response_error('Invalid note ID for this case')
 
     try:
+
         notes_delete_revision(cur_id, revision_id)
 
         return response_success(f"Revision {revision_id} of note {cur_id} deleted")
@@ -230,9 +234,6 @@ def case_note_add(caseid):
         note_schema = CaseNoteSchema()
         note_schema.verify_directory_id(request_data, caseid=caseid)
 
-        request_data.pop('note_id', None)
-        request_data.pop('directory', None)
-        request_data.pop('comments', None)
         note = note_schema.load(request_data)
         note = notes_create(note, caseid)
 
@@ -262,6 +263,7 @@ def case_directory_add(caseid):
         request_data.pop('id', None)
         request_data['case_id'] = caseid
         new_directory = directory_schema.load(request_data)
+        notes_directories_check_can_receive(new_directory.parent_id)
 
         db.session.add(new_directory)
         db.session.commit()
@@ -271,6 +273,8 @@ def case_directory_add(caseid):
 
     except ValidationError as e:
         return response_error(msg="Data error", data=e.messages)
+    except BusinessProcessingError as e:
+        return response_error(e.get_message(), data=e.get_data())
 
 
 @case_notes_rest_blueprint.route('/case/notes/directories/update/<dir_id>', methods=['POST'])
@@ -284,6 +288,8 @@ def case_directory_update(dir_id, caseid):
         if not directory or directory.case_id != caseid:
             return response_error(msg="Invalid directory ID")
 
+        notes_directories_check_writable(directory)
+
         directory_schema = CaseNoteDirectorySchema()
         request_data = request.get_json()
 
@@ -294,6 +300,7 @@ def case_directory_update(dir_id, caseid):
                                               current_id=dir_id)
 
         new_directory = directory_schema.load(request_data, instance=directory, partial=True)
+        notes_directories_check_can_receive(new_directory.parent_id)
 
         db.session.commit()
 
@@ -302,6 +309,9 @@ def case_directory_update(dir_id, caseid):
 
     except ValidationError as e:
         return response_error(msg="Data error", data=e.messages)
+
+    except BusinessProcessingError as e:
+        return response_error(e.get_message(), data=e.get_data())
 
     except Exception as e:
         app.logger.exception(f"Failed to update directory: {e}")
@@ -319,6 +329,8 @@ def case_directory_delete(dir_id, caseid):
         if not directory or directory.case_id != caseid:
             return response_error(msg="Invalid directory ID")
 
+        notes_directories_check_writable(directory)
+
         # Proceed to delete directory, but remove all associated notes and subdirectories recursively
         has_succeed = delete_directory(directory)
         if has_succeed:
@@ -329,6 +341,8 @@ def case_directory_delete(dir_id, caseid):
 
     except ValidationError as e:
         return response_error(msg="Data error", data=e.messages)
+    except BusinessProcessingError as e:
+        return response_error(e.get_message(), data=e.get_data())
 
 
 @case_notes_rest_blueprint.route('/case/notes/groups/list', methods=['GET'])
@@ -499,10 +513,6 @@ def case_comment_note_edit(cur_id, com_id, caseid):
 def case_comment_note_delete(cur_id, com_id, caseid):
     note = get_note(cur_id)
     if not note or note.note_case_id != caseid:
-        return response_error("Invalid comment ID")
-
-    comment = get_case_note_comment(cur_id, com_id)
-    if not comment or comment.comment_case_id != caseid:
         return response_error("Invalid comment ID")
 
     success, msg = delete_note_comment(iris_current_user.id, cur_id, com_id)

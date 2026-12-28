@@ -37,6 +37,7 @@ def test_socketio_room_delivery_uses_signed_session(protocol):
     @sio.on("join")
     def join(data):
         transport.join_room(data["room"])
+        assert data["room"] in transport.rooms()
         transport.emit("joined", {"user": web.session["user"], "room": data["room"]}, room=data["room"])
         return {"ok": True}
 

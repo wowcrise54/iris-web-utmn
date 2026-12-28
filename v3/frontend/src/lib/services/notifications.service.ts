@@ -16,10 +16,14 @@ export type NotificationEventType =
 	| 'alert_escalated'
 	| 'war_room_message'
 	| 'war_room_thread_reply'
+	| 'ai_suggestion'
 	| 'module_custom'
 	| string; // custom modules can register their own — see backend service.py
 
 export type NotificationChannel = 'in_app' | 'email';
+
+/** Picks the icon of a notification and the colour of a toast. */
+export type NotificationSeverity = 'info' | 'success' | 'warning' | 'critical';
 
 export interface Notification {
 	id: number;
@@ -27,6 +31,8 @@ export interface Notification {
 	title: string;
 	body: string | null;
 	link: string | null;
+	/** Absent from servers that predate it. */
+	severity?: NotificationSeverity | null;
 	source_type: string | null;
 	source_id: number | null;
 	read_at: string | null;

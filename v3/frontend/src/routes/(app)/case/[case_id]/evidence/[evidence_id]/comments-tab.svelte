@@ -11,7 +11,11 @@
 	import type { RequestResponse } from '$lib/services/api.service';
 	import { CommentsService, type Comment } from '$lib/services/comments.service';
 
-	let { evidence, onRefresh }: { evidence: Evidence; onRefresh: () => void } = $props();
+	let {
+		evidence,
+		caseId,
+		onRefresh
+	}: { evidence: Evidence; caseId: number; onRefresh: () => void } = $props();
 
 	let comments = $state<Comment[]>([]);
 	let comment_text = $state('');
@@ -52,7 +56,12 @@
 	};
 
 	const refresh = async () => {
-		const res = await CommentsService.list('evidences', evidence.id);
+		const evidenceId = evidence?.id;
+		if (evidenceId === undefined) return;
+
+		const res = await CommentsService.list('evidences', evidenceId);
+		// The evidence may have been switched or deleted while this was in flight.
+		if (evidence?.id !== evidenceId) return;
 		if (!res.ok) {
 			showError('Failed to load comments', res.error?.message);
 			return;
@@ -61,11 +70,11 @@
 		const data = res.data;
 		comments = data && typeof data === 'object' && Array.isArray(data.data) ? data.data : [];
 
-		lastLoadedEvidenceId = evidence.id;
+		lastLoadedEvidenceId = evidenceId;
 
 		await scrollToBottom();
 
-		onRefresh();
+		if (evidence?.id === evidenceId) onRefresh();
 	};
 
 	const saveComment = async () => {
@@ -131,6 +140,9 @@
 			onChange={(value) => (comment_text = value)}
 			onSave={saveComment}
 			initialMode="edit"
+			maxHeight="40vh"
+			{caseId}
+			collabMode="none"
 		/>
 	</div>
 

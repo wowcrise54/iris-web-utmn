@@ -7,7 +7,7 @@
   Usage:
     Wrap any subtree that contains .mention-chip elements with this host.
     Each chip must carry data-kind / data-id / data-label, matching the
-    format emitted by mention-node.ts.
+    format emitted by buildMentionSpan (mention-markup.ts).
 -->
 <script lang="ts">
 	import { getContext, mount, unmount, type Snippet } from 'svelte';
@@ -301,12 +301,11 @@
 	};
 </script>
 
-<!-- svelte-ignore a11y_mouse_events_have_key_events -->
 <div
 	role="group"
 	class={className}
-	onmouseover={handleBodyMouseOver}
-	onmouseout={handleBodyMouseOut}
+	onpointerover={handleBodyMouseOver}
+	onpointerout={handleBodyMouseOut}
 	onfocusin={handleBodyFocusIn}
 	onfocusout={handleBodyFocusOut}
 >

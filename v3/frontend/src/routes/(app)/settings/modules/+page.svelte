@@ -816,7 +816,7 @@
 		<Dialog.Header class="space-y-1">
 			<Dialog.Title class="flex items-center gap-2 text-base">
 				<SettingsIcon size={16} class="text-muted-foreground" />
-				{configModule?.module_human_name ?? 'Module'}
+				{configModule?.module_human_name ?? irisT("Module", $irisLocale)}
 			</Dialog.Title>
 			{#if configModule?.module_description}
 				<Dialog.Description class="text-xs">
@@ -931,7 +931,7 @@
 													(paramDrafts = { ...paramDrafts, [param.param_name]: v })}
 											/>
 											<span class="text-2xs text-muted-foreground">
-												{paramDrafts[param.param_name] ? 'true' : 'false'}
+												{paramDrafts[param.param_name] ? irisT("true", $irisLocale) : irisT("false", $irisLocale)}
 											</span>
 											<Button
 												size="sm"
@@ -1053,6 +1053,6 @@
 	bind:open={confirmOpen}
 	title={confirmTitle}
 	message={confirmMessage}
-	confirmText="Remove"
+	confirmText={irisT("Remove", $irisLocale)}
 	onConfirm={runConfirm}
 />

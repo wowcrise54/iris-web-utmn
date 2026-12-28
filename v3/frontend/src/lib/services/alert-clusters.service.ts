@@ -29,12 +29,16 @@ export interface UpdateAlertClusterBody {
 	cluster_owner_id?: number | null;
 }
 
+// The import lists hold `ioc_uuid` / `asset_uuid` values from the
+// cluster's alerts; absent means every IOC/asset is imported.
 export interface EscalateAlertClusterBody {
 	template_id?: number;
 	case_title?: string;
 	note?: string;
 	import_as_event?: boolean;
 	case_tags?: string;
+	iocs_import_list?: string[];
+	assets_import_list?: string[];
 }
 
 export interface MergeAlertClusterBody {
@@ -42,11 +46,19 @@ export interface MergeAlertClusterBody {
 	note?: string;
 	import_as_event?: boolean;
 	case_tags?: string;
+	iocs_import_list?: string[];
+	assets_import_list?: string[];
 }
 
 export interface EscalateAlertClusterResponse {
 	cluster_id: number;
 	case_id: number;
+}
+
+export interface BatchCloseAlertClustersResponse {
+	closed: number[];
+	skipped: number[];
+	not_found: number[];
 }
 
 export interface CaseSourceAlertCluster {
@@ -113,6 +125,17 @@ export class AlertClustersService {
 
 	static async remove(id: number, options: ApiOptions = {}) {
 		return ApiService.delete<null>(`/api/v2/alert-clusters/${id}`, options);
+	}
+
+	// Close (Dismiss) several clusters and their alerts. Clusters already
+	// dismissed or escalated come back in `skipped`, unreachable ones in
+	// `not_found`.
+	static async batchClose(clusterIds: number[], options: ApiOptions = {}) {
+		return ApiService.post<BatchCloseAlertClustersResponse, { cluster_ids: number[] }>(
+			'/api/v2/alert-clusters/batch/close',
+			{ cluster_ids: clusterIds },
+			options
+		);
 	}
 
 	static async addAlerts(id: number, alertIds: number[], options: ApiOptions = {}) {

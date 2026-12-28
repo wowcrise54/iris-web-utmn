@@ -14,6 +14,7 @@
 	import MarkDownPreview from '$lib/components/common/MarkDown/MarkDownPreview.svelte';
 	import { MarkDownEditor } from '$lib/components/common/MarkDown';
 	import { Fact, FactBar, FactRecord, FactTags } from '$lib/components/common/fact-bar';
+	import EnrichmentPanel from '$lib/components/common/enrichment/EnrichmentPanel.svelte';
 	import SearchSelect, {
 		type SelectOption
 	} from '$lib/components/common/selects/SearchSelect.svelte';
@@ -94,7 +95,7 @@
 					value={editData.ioc_type_id ? String(editData.ioc_type_id) : ''}
 					options={iocTypeOptions}
 					placeholder={irisT("Select type", $irisLocale)}
-					searchPlaceholder="Search type..."
+					searchPlaceholder={irisT("Search type...", $irisLocale)}
 					onChange={(value) => updateField('ioc_type_id', Number(value))}
 				/>
 			</label>
@@ -108,7 +109,7 @@
 					value={editData.ioc_tlp_id ? String(editData.ioc_tlp_id) : ''}
 					options={tlpOptions}
 					placeholder={irisT("Select TLP", $irisLocale)}
-					searchPlaceholder="Search TLP..."
+					searchPlaceholder={irisT("Search TLP...", $irisLocale)}
 					onChange={(value) => updateField('ioc_tlp_id', Number(value))}
 				/>
 			</label>
@@ -185,6 +186,8 @@
 		{:else}
 			<p class="text-sm italic text-muted-foreground">{irisT("No description provided", $irisLocale)}</p>
 		{/if}
+
+		<EnrichmentPanel enrichment={ioc.ioc_enrichment} subject={ioc.ioc_value} />
 
 		<FactRecord
 			items={[

@@ -5,7 +5,7 @@ import pytest
 from pydantic import ValidationError
 
 
-MODULE = Path(__file__).resolve().parents[2] / 'source/app/business/war_room_decisions.py'
+MODULE = Path(__file__).resolve().parents[2] / 'source/app/business/legacy_war_room_decisions.py'
 
 
 def test_decision_requires_title_and_rationale_and_rejects_supplied_status():

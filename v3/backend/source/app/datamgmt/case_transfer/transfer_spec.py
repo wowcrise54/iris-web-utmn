@@ -32,7 +32,9 @@ one exception and are patched in a second pass once the whole entity is in.
 
 from app.models.alerts import Severity
 from app.models.assets import AnalysisStatus
+from app.models.assets import AssetFlag
 from app.models.assets import AssetsType
+from app.models.assets import CaseAssetFlag
 from app.models.assets import CaseAssets
 from app.models.cases import CaseClassification
 from app.models.cases import CaseEventTimeline
@@ -80,9 +82,14 @@ from app.models.models import ReviewStatus
 from app.models.models import Tags
 from app.models.models import TaskAssignee
 from app.models.models import TaskStatus
+from app.models.vulnerabilities import CaseAssetVulnerability
+from app.models.vulnerabilities import CaseAssetVulnerabilityEvent
+from app.models.vulnerabilities import CaseAssetVulnerabilityIoc
+from app.models.vulnerabilities import Vulnerability
 
 USER_REF_PREFIX = 'user'
 
+# Graph node kind -> the entity a graph edge endpoint of that kind refers to.
 GRAPH_ENDPOINT_ENTITIES = {
     'asset': 'asset',
     'ioc': 'ioc',
@@ -100,15 +107,21 @@ class LookupSpec:
     `creatable` is False for tables whose rows carry behaviour rather than just
     a label — inventing a `case_state` or a `task_status` on the fly would
     produce a case the target's own workflows cannot reason about.
+
+    `optional` lookups are dropped (the referencing column is left null)
+    when the target has no row of that name, instead of blocking the
+    import on an operator decision. Used for the asset flags: the target's
+    flag taxonomy is its own and is never extended by an import.
     """
 
-    def __init__(self, key, model, pk, name_column, extra_columns=(), creatable=True):
+    def __init__(self, key, model, pk, name_column, extra_columns=(), creatable=True, optional=False):
         self.key = key
         self.model = model
         self.pk = pk
         self.name_column = name_column
         self.extra_columns = tuple(extra_columns)
         self.creatable = creatable
+        self.optional = optional
 
 
 class EntitySpec:
@@ -123,11 +136,20 @@ class EntitySpec:
     blob_column   column naming this row's blob inside the archive, exported as
                   `_blob` — the row's own id is worthless to the target, so the
                   bundle needs a stable name to look the bytes up by
+    required_refs ref columns that must resolve on import; a row whose required
+                  ref resolves to nothing (an optional lookup the target lacks)
+                  is skipped
+    poly_refs     `(kind_column, id_column, {kind: entity key})` for a
+                  polymorphic reference (a graph edge endpoint): the id is
+                  exported as a ref to the entity its kind names. On import
+                  the ref must belong to that entity and resolve, else the
+                  row is skipped (a kind with no entity, like `alert`,
+                  never resolves)
     """
 
     def __init__(self, key, model, pk, case_column=None, fields=(), user_refs=(),
-                 entity_refs=None, lookup_refs=None, self_refs=(), blob_column=None,
-                 required_refs=(), poly_refs=()):
+                 entity_refs=None, lookup_refs=None, self_refs=(), blob_column=None, required_refs=(),
+                 poly_refs=()):
         self.key = key
         self.model = model
         self.pk = pk
@@ -162,9 +184,18 @@ _LOOKUP_SPECS = (
     LookupSpec('task_status', TaskStatus, 'id', 'status_name',
                extra_columns=('status_description', 'status_bscolor'), creatable=False),
     LookupSpec('evidence_type', EvidenceTypes, 'id', 'name', extra_columns=('description',)),
+    LookupSpec('asset_flag', AssetFlag, 'id', 'name', creatable=False, optional=True),
     LookupSpec('event_category', EventCategory, 'id', 'name'),
     LookupSpec('graph_relation_type', CaseGraphRelationType, 'id', 'name',
                extra_columns=('label', 'description', 'directed', 'color', 'line_style', 'stix_relationship')),
+    # Public catalogue entries travel by identifier. Matching and creation
+    # on the target go through `business.vulnerabilities` (alias-aware,
+    # validated); private entries never leave the instance — the findings
+    # pointing at them are not exported (see `transfer_db._entity_query`).
+    LookupSpec('vulnerability', Vulnerability, 'vulnerability_id', 'identifier',
+               extra_columns=('title', 'description', 'kind', 'cvss_vector', 'cvss_version', 'cvss_score',
+                              'severity', 'cwes', 'affected_products', 'reference_urls', 'published_at',
+                              'modified_at', 'kev', 'exploit_maturity', 'patch_availability')),
 )
 
 LOOKUPS = {spec.key: spec for spec in _LOOKUP_SPECS}
@@ -199,6 +230,10 @@ ENTITIES = [
                fields=('name', 'description', 'color', 'is_default', 'created_at'),
                user_refs=('created_by_id',)),
 
+    # Notes mirrored from a war room travel as plain notes: the
+    # `mirror_source_note_id` / `mirror_war_room_id` columns (and the
+    # directory's `mirror_war_room_id`) are never listed, so they are
+    # neither exported nor written on import.
     EntitySpec('note_directory', NoteDirectory, 'id', case_column='case_id',
                fields=('name',),
                self_refs=('parent_id',)),
@@ -245,6 +280,17 @@ ENTITIES = [
                user_refs=('user_id',),
                self_refs=('parent_event_id',)),
 
+    # Flags travel by name, with their reason and their "Asset status"
+    # event. A flag the target does not know is dropped. `decision_id`
+    # points at a war room of the source instance and is left out, as is
+    # the flag history.
+    EntitySpec('asset_flag', CaseAssetFlag, None, case_column='case_id',
+               fields=('reason', 'set_at'),
+               user_refs=('set_by_id',),
+               entity_refs={'asset_id': 'asset', 'event_id': 'event'},
+               lookup_refs={'flag_id': 'asset_flag'},
+               required_refs=('flag_id',)),
+
     EntitySpec('event_timeline', CaseEventTimeline, None,
                entity_refs={'event_id': 'event', 'timeline_id': 'timeline'}),
 
@@ -252,11 +298,31 @@ ENTITIES = [
                entity_refs={'event_id': 'event'},
                lookup_refs={'category_id': 'event_category'}),
 
-    EntitySpec('event_asset', CaseEventsAssets, 'id', case_column='case_id', fields=('role',),
+    EntitySpec('event_asset', CaseEventsAssets, 'id', case_column='case_id',
+               fields=('role',),
                entity_refs={'event_id': 'event', 'asset_id': 'asset'}),
 
-    EntitySpec('event_ioc', CaseEventsIoc, 'id', case_column='case_id', fields=('role',),
+    EntitySpec('event_ioc', CaseEventsIoc, 'id', case_column='case_id',
+               fields=('role',),
                entity_refs={'event_id': 'event', 'ioc_id': 'ioc'}),
+
+    # Findings on public entries only. `decision_id` points at a war room
+    # of the source instance and the change history stays behind, like
+    # the asset flag history.
+    EntitySpec('asset_vulnerability', CaseAssetVulnerability, 'finding_id',
+               fields=('remediation_status', 'not_affected_justification', 'status_reason',
+                       'exploitation_status', 'exploited_at', 'detection_source', 'detected_at', 'component',
+                       'installed_version', 'fixed_version', 'notes', 'due_date', 'verified_at',
+                       'verification_method', 'created_at', 'updated_at'),
+               user_refs=('owner_id', 'verified_by_id', 'created_by_id', 'updated_by_id'),
+               entity_refs={'asset_id': 'asset'},
+               lookup_refs={'vulnerability_id': 'vulnerability'}),
+
+    EntitySpec('asset_vulnerability_event', CaseAssetVulnerabilityEvent, None,
+               entity_refs={'finding_id': 'asset_vulnerability', 'event_id': 'event'}),
+
+    EntitySpec('asset_vulnerability_ioc', CaseAssetVulnerabilityIoc, None,
+               entity_refs={'finding_id': 'asset_vulnerability', 'ioc_id': 'ioc'}),
 
     EntitySpec('task', CaseTasks, 'id', case_column='task_case_id',
                fields=('task_title', 'task_description', 'task_tags', 'task_open_date',
@@ -323,6 +389,11 @@ ENTITIES = [
                        'created_at', 'updated_at', 'missing_sources'),
                user_refs=('author_id',)),
 
+    # Investigation graph. Edge endpoints are polymorphic (`<kind>`,
+    # `<id>`); an edge to an object that does not travel (an alert) is
+    # dropped on import. Dismissed suggestions stay behind: their keys
+    # are made of source-instance ids. The node keys inside a view
+    # state (`asset:12`, ...) are rewritten to the new ids on import.
     EntitySpec('graph_node', CaseGraphNode, 'node_id', case_column='case_id',
                fields=('label', 'node_type', 'description', 'icon', 'color', 'custom_attributes',
                        'created_at', 'updated_at'),

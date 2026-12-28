@@ -235,7 +235,7 @@
 				value={caseClassificationId}
 				options={classificationOptions}
 				placeholder={irisT("Classification", $irisLocale)}
-				searchPlaceholder="Search classification..."
+				searchPlaceholder={irisT("Search classification...", $irisLocale)}
 				onChange={(value) => (caseClassificationId = value as string)}
 			/>
 		</label>
@@ -247,7 +247,7 @@
 				value={ownerId}
 				options={userOptions}
 				placeholder={irisT("Owner", $irisLocale)}
-				searchPlaceholder="Search owner..."
+				searchPlaceholder={irisT("Search owner...", $irisLocale)}
 				onChange={(value) => (ownerId = value as string)}
 			/>
 		</label>
@@ -259,7 +259,7 @@
 				value={caseStateId}
 				options={stateOptions}
 				placeholder={irisT("State", $irisLocale)}
-				searchPlaceholder="Search state..."
+				searchPlaceholder={irisT("Search state...", $irisLocale)}
 				onChange={(value) => (caseStateId = value as string)}
 			/>
 		</label>
@@ -272,7 +272,7 @@
 				value={statusId}
 				options={outcomeOptions}
 				placeholder={irisT("Outcome", $irisLocale)}
-				searchPlaceholder="Search outcome..."
+				searchPlaceholder={irisT("Search outcome...", $irisLocale)}
 				onChange={(value) => (statusId = value as string)}
 			/>
 		</label>
@@ -286,7 +286,7 @@
 				value={customerId}
 				options={customerOptions}
 				placeholder={irisT("Customer", $irisLocale)}
-				searchPlaceholder="Search customer..."
+				searchPlaceholder={irisT("Search customer...", $irisLocale)}
 				onChange={(value) => (customerId = value as string)}
 			/>
 		</label>
@@ -300,7 +300,7 @@
 				value={reviewerId}
 				options={userOptions}
 				placeholder={irisT("Reviewer", $irisLocale)}
-				searchPlaceholder="Search reviewer..."
+				searchPlaceholder={irisT("Search reviewer...", $irisLocale)}
 				onChange={(value) => (reviewerId = value as string)}
 			/>
 		</label>
@@ -314,7 +314,7 @@
 				value={severityId}
 				options={severityOptions}
 				placeholder={irisT("Severity", $irisLocale)}
-				searchPlaceholder="Search severity..."
+				searchPlaceholder={irisT("Search severity...", $irisLocale)}
 				onChange={(value) => (severityId = value as string)}
 			/>
 		</label>

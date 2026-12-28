@@ -121,5 +121,6 @@ class LLMProvider(Protocol):
         messages: list[ChatMessage],
         tools: list[ToolSpec],
         max_tokens: int | None = 4096,
+        session_id: str | None = None,
     ) -> Iterator[LLMEvent]:
         ...

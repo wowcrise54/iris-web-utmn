@@ -827,7 +827,7 @@
 						<div class="flex flex-col gap-3 p-4">
 							<p class="text-2xs text-muted-foreground">
 								{irisT("Pick a case you have access to and download the rendered", $irisLocale)}
-								{selected.report_type_name ?? 'report'}{irisT(". Nothing is stored — the file streams\n\t\t\t\t\t\t\t\tstraight to your browser.", $irisLocale)}
+								{selected.report_type_name ?? irisT("report", $irisLocale)}{irisT(". Nothing is stored — the file streams\n\t\t\t\t\t\t\t\tstraight to your browser.", $irisLocale)}
 							</p>
 
 							<div class="flex flex-col gap-1.5">
@@ -915,7 +915,7 @@
 				{irisT("Add report template", $irisLocale)}
 			</Dialog.Title>
 			<Dialog.Description>
-				{irisT("Upload a", $irisLocale)} {schema?.allowed_extensions.join(' / ') ?? 'docx / html / md'} {irisT("file plus the metadata\n\t\t\t\tused by the renderer.", $irisLocale)}
+				{irisT("Upload a", $irisLocale)} {schema?.allowed_extensions.join(' / ') ?? irisT("docx / html / md", $irisLocale)} {irisT("file plus the metadata\n\t\t\t\tused by the renderer.", $irisLocale)}
 			</Dialog.Description>
 		</Dialog.Header>
 
@@ -939,7 +939,7 @@
 						{irisT("Pick file", $irisLocale)}
 					</Button>
 					<span class="truncate text-2xs text-muted-foreground" title={addFile?.name ?? ''}>
-						{addFile?.name ?? 'No file selected'}
+						{addFile?.name ?? irisT("No file selected", $irisLocale)}
 					</span>
 				</div>
 				<input
@@ -1042,7 +1042,7 @@
 				<p class="text-2xs text-muted-foreground">
 					{irisT("Tags:", $irisLocale)} <span class="font-mono">
 						{schema?.naming_format_tags.join(', ') ??
-							'%date%, %customer%, %case_name%, %code_name%'}
+							irisT("%date%, %customer%, %case_name%, %code_name%", $irisLocale)}
 					</span>
 				</p>
 			</div>

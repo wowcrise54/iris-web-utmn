@@ -17,7 +17,7 @@ assertion is about whether it is reached at all.
 from unittest import TestCase
 from unittest.mock import patch
 
-from flask import request
+from app.web import request
 
 from app import app
 from app.blueprints.access_controls import _oidc_proxy_authentication_process

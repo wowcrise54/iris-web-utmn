@@ -1,15 +1,17 @@
 <!--
   War-room teams. Teams are @-mention targets scoped to the war room —
   every war-room member can see and @ any team, but only users added to
-  a team receive notifications when it is mentioned.
+  a team receive notifications when it is mentioned. A team can be
+  imported from an IRIS group: a copy, edited afterwards for this room.
 -->
 <script lang="ts">
 	import { translate as irisT, useLocale } from '$lib/i18n/context';
 	const irisLocale = useLocale();
 
 	import { onMount } from 'svelte';
+	import { useWarRoomLive } from '$lib/contexts/war-room.context.svelte';
 	import { page } from '$app/state';
-	import { Plus, Trash2, Search, Users } from 'lucide-svelte';
+	import { Import, Pencil, Plus, Trash2, Search, Users } from 'lucide-svelte';
 	import { Button } from '$lib/components/ui/button';
 	import { Input } from '$lib/components/ui/input';
 	import { Textarea } from '$lib/components/ui/textarea';
@@ -23,7 +25,11 @@
 	} from '$lib/components/ui/dialog';
 	import { Skeleton } from '$lib/components/ui/skeleton';
 	import { toast } from '$lib/components/ui/toast';
-	import { WarRoomTeamsService, type WarRoomTeam } from '$lib/services/war-room-teams.service';
+	import {
+		WarRoomTeamsService,
+		type ImportableGroup,
+		type WarRoomTeam
+	} from '$lib/services/war-room-teams.service';
 	import { WarRoomsService, type WarRoomMember } from '$lib/services/war-rooms.service';
 	import { UsersService, type MentionableUser } from '$lib/services/users.service';
 
@@ -41,6 +47,24 @@
 	let newDescription = $state('');
 	let newColor = $state<string>('#3b82f6');
 
+	// Import-from-group dialog
+	let importOpen = $state(false);
+	let importing = $state(false);
+	let groups = $state<ImportableGroup[]>([]);
+	let groupsLoading = $state(false);
+	let groupSearch = $state('');
+	let selectedGroupId = $state<number | null>(null);
+	let importName = $state('');
+	let importColor = $state<string>('#3b82f6');
+
+	// Edit-team dialog
+	let editOpen = $state(false);
+	let saving = $state(false);
+	let editTarget = $state<WarRoomTeam | null>(null);
+	let editName = $state('');
+	let editDescription = $state('');
+	let editColor = $state<string>('#3b82f6');
+
 	// Add-member dialog
 	let addMemberOpen = $state(false);
 	let addingMember = $state(false);
@@ -51,8 +75,8 @@
 	// Expansion — which team's members are open.
 	let expanded = $state<Set<number>>(new Set());
 
-	const load = async () => {
-		loading = true;
+	const load = async (silent = false) => {
+		if (!silent) loading = true;
 		const [teamsRes, membersRes, usersRes] = await Promise.all([
 			WarRoomTeamsService.list(warRoomId),
 			WarRoomsService.listMembers(warRoomId),
@@ -77,6 +101,9 @@
 	onMount(() => {
 		load();
 	});
+
+	// Teams and their members are both drawn from the room's members
+	useWarRoomLive(['teams', 'members'], () => load(true));
 
 	const memberById = $derived(new Map(members.map((m) => [m.user_id, m])));
 
@@ -109,6 +136,89 @@
 			load();
 		} else {
 			toast({ title: irisT("Could not create team", $irisLocale), variant: 'destructive' });
+		}
+	};
+
+	const openImport = async () => {
+		groupSearch = '';
+		selectedGroupId = null;
+		importName = '';
+		importColor = '#3b82f6';
+		importOpen = true;
+		groupsLoading = true;
+		const res = await WarRoomTeamsService.listImportableGroups(warRoomId);
+		groupsLoading = false;
+		groups = res.ok && Array.isArray(res.data) ? res.data : [];
+	};
+
+	const groupCandidates = $derived.by(() => {
+		const needle = groupSearch.trim().toLowerCase();
+		if (!needle) return groups;
+		return groups.filter(
+			(g) =>
+				g.group_name.toLowerCase().includes(needle) ||
+				(g.group_description ?? '').toLowerCase().includes(needle)
+		);
+	});
+
+	const selectedGroup = $derived(groups.find((g) => g.group_id === selectedGroupId) ?? null);
+
+	const selectGroup = (g: ImportableGroup) => {
+		selectedGroupId = g.group_id;
+		importName = g.group_name.slice(0, 80);
+	};
+
+	const outsideRoomCount = (g: ImportableGroup) =>
+		g.member_ids.filter((uid) => !roomMemberIds.has(uid)).length;
+
+	const submitImport = async () => {
+		if (!selectedGroup || !importName.trim()) return;
+		importing = true;
+		const res = await WarRoomTeamsService.importGroup(warRoomId, {
+			group_id: selectedGroup.group_id,
+			name: importName.trim(),
+			color: importColor || null
+		});
+		importing = false;
+		if (res.ok && res.data && typeof res.data !== 'string') {
+			const joined = res.data.auto_added_room_member_ids?.length ?? 0;
+			toast({
+				title: irisT("Team imported", $irisLocale),
+				description: joined
+					? `${joined} user${joined === 1 ? '' : 's'} also joined the war room as responder.`
+					: undefined
+			});
+			importOpen = false;
+			load();
+		} else {
+			toast({ title: irisT("Could not import the group", $irisLocale), variant: 'destructive' });
+		}
+	};
+
+	const openEdit = (t: WarRoomTeam) => {
+		editTarget = t;
+		editName = t.name;
+		editDescription = t.description ?? '';
+		editColor = t.color ?? '#3b82f6';
+		editOpen = true;
+	};
+
+	const submitEdit = async () => {
+		if (!editTarget || !editName.trim()) return;
+		saving = true;
+		const res = await WarRoomTeamsService.update(warRoomId, editTarget.team_id, {
+			name: editName.trim(),
+			// '' clears the description, null would leave it unchanged
+			description: editDescription.trim(),
+			color: editColor || null
+		});
+		saving = false;
+		if (res.ok) {
+			toast({ title: irisT("Team updated", $irisLocale) });
+			editOpen = false;
+			load();
+		} else {
+			toast({ title: irisT("Could not update team", $irisLocale), variant: 'destructive' });
 		}
 	};
 
@@ -214,9 +324,14 @@
 				{irisT("Group members together and @-mention the group in chat, notes, and tasks. Every member of a\n\t\t\t\tmentioned team gets notified.", $irisLocale)}
 			</p>
 		</div>
-		<Button onclick={openCreate}>
-			<Plus class="mr-1 h-4 w-4" /> {irisT("New team", $irisLocale)}
-		</Button>
+		<div class="flex items-center gap-2">
+			<Button variant="outline" onclick={openImport}>
+				<Import class="mr-1 h-4 w-4" /> {irisT("Import from group", $irisLocale)}
+			</Button>
+			<Button onclick={openCreate}>
+				<Plus class="mr-1 h-4 w-4" /> {irisT("New team", $irisLocale)}
+			</Button>
+		</div>
 	</div>
 
 	{#if loading}
@@ -227,7 +342,7 @@
 		</div>
 	{:else if teams.length === 0}
 		<p class="text-sm text-muted-foreground">
-			{irisT("No teams yet. Create one to start grouping people for @-mentions.", $irisLocale)}
+			{irisT("No teams yet. Create one, or import an IRIS group, to start grouping people for @-mentions.", $irisLocale)}
 		</p>
 	{:else}
 		<ul class="flex flex-col gap-2">
@@ -260,6 +375,15 @@
 						</Button>
 						<Button variant="ghost" size="sm" onclick={() => openAddMember(t)}>
 							<Plus class="mr-1 h-3.5 w-3.5" /> {irisT("Add", $irisLocale)}
+						</Button>
+						<Button
+							variant="ghost"
+							size="icon"
+							class="h-7 w-7"
+							onclick={() => openEdit(t)}
+							aria-label={irisT("Edit team", $irisLocale)}
+						>
+							<Pencil class="h-3.5 w-3.5" />
 						</Button>
 						<Button
 							variant="ghost"
@@ -430,6 +554,157 @@
 			</Button>
 			<Button onclick={submitAddMember} disabled={addingMember || selectedUserId == null}>
 				{addingMember ? irisT("Adding…", $irisLocale) : irisT("Add", $irisLocale)}
+			</Button>
+		</DialogFooter>
+	</DialogContent>
+</Dialog>
+
+<Dialog bind:open={importOpen}>
+	<DialogContent class="sm:max-w-lg">
+		<DialogHeader>
+			<DialogTitle>{irisT("Import from group", $irisLocale)}</DialogTitle>
+			<DialogDescription>
+				{irisT("Creates a team with the group's active members. The team is a copy: edit it for this war\n\t\t\t\troom as you like, the group itself is left untouched.", $irisLocale)}
+			</DialogDescription>
+		</DialogHeader>
+		<div class="flex flex-col gap-3 py-2">
+			<div class="relative">
+				<Search
+					class="pointer-events-none absolute left-2 top-1/2 h-3.5 w-3.5 -translate-y-1/2 text-muted-foreground"
+				/>
+				<Input
+					value={groupSearch}
+					oninput={(e) => (groupSearch = (e.target as HTMLInputElement).value)}
+					placeholder={irisT("Search groups", $irisLocale)}
+					class="pl-7"
+				/>
+			</div>
+			<div class="max-h-56 overflow-y-auto rounded-md border">
+				{#if groupsLoading}
+					<div class="flex flex-col gap-1 p-2">
+						{#each Array(3) as _}
+							<Skeleton class="h-8 w-full" />
+						{/each}
+					</div>
+				{:else if groupCandidates.length === 0}
+					<div class="p-3 text-center text-xs text-muted-foreground">{irisT("No matching groups.", $irisLocale)}</div>
+				{:else}
+					<ul>
+						{#each groupCandidates as g (g.group_id)}
+							{@const selected = selectedGroupId === g.group_id}
+							<li>
+								<button
+									type="button"
+									class={[
+										'flex w-full items-center gap-2 px-3 py-2 text-left text-sm transition-colors',
+										selected ? 'bg-primary/10' : 'hover:bg-muted/50'
+									]}
+									onclick={() => selectGroup(g)}
+								>
+									<span class="min-w-0 flex-1">
+										<span class="block truncate">{g.group_name}</span>
+										{#if g.group_description}
+											<span class="block truncate text-2xs text-muted-foreground">
+												{g.group_description}
+											</span>
+										{/if}
+									</span>
+									<span class="shrink-0 text-2xs text-muted-foreground">
+										{g.member_ids.length} {irisT("member", $irisLocale)}{g.member_ids.length === 1 ? '' : 's'}
+									</span>
+								</button>
+							</li>
+						{/each}
+					</ul>
+				{/if}
+			</div>
+			{#if selectedGroup}
+				<div>
+					<label class="text-xs font-medium text-muted-foreground" for="import-team-name">
+						{irisT("Team name", $irisLocale)}
+					</label>
+					<Input
+						id="import-team-name"
+						value={importName}
+						oninput={(e) => (importName = (e.target as HTMLInputElement).value)}
+						maxlength={80}
+					/>
+				</div>
+				<div>
+					<label class="text-xs font-medium text-muted-foreground" for="import-team-color">
+						{irisT("Color", $irisLocale)}
+					</label>
+					<input
+						id="import-team-color"
+						type="color"
+						bind:value={importColor}
+						class="h-9 w-16 rounded-md border bg-background"
+					/>
+				</div>
+				{@const outside = outsideRoomCount(selectedGroup)}
+				{#if outside > 0}
+					<p
+						class="rounded-md border border-amber-500/30 bg-amber-500/5 px-2.5 py-1.5 text-2xs text-amber-800 dark:text-amber-300"
+					>
+						{outside} {irisT("member", $irisLocale)}{outside === 1 ? irisT(" isn't", $irisLocale) : irisT("s aren't", $irisLocale)} {irisT("in this war room yet and will be\n\t\t\t\t\t\tadded to it as", $irisLocale)} <span class="font-medium">{irisT("responder", $irisLocale)}</span>.
+					</p>
+				{/if}
+			{/if}
+		</div>
+		<DialogFooter>
+			<Button variant="ghost" onclick={() => (importOpen = false)} disabled={importing}>
+				{irisT("Cancel", $irisLocale)}
+			</Button>
+			<Button onclick={submitImport} disabled={importing || !selectedGroup || !importName.trim()}>
+				{importing ? irisT("Importing…", $irisLocale) : irisT("Import", $irisLocale)}
+			</Button>
+		</DialogFooter>
+	</DialogContent>
+</Dialog>
+
+<Dialog bind:open={editOpen}>
+	<DialogContent class="sm:max-w-md">
+		<DialogHeader>
+			<DialogTitle>{irisT("Edit @", $irisLocale)}{editTarget?.name ?? ''}</DialogTitle>
+			<DialogDescription>{irisT("Changes apply to this war room only.", $irisLocale)}</DialogDescription>
+		</DialogHeader>
+		<div class="flex flex-col gap-3 py-2">
+			<div>
+				<label class="text-xs font-medium text-muted-foreground" for="edit-team-name"> {irisT("Name", $irisLocale)} </label>
+				<Input
+					id="edit-team-name"
+					value={editName}
+					oninput={(e) => (editName = (e.target as HTMLInputElement).value)}
+					maxlength={80}
+				/>
+			</div>
+			<div>
+				<label class="text-xs font-medium text-muted-foreground" for="edit-team-description">
+					{irisT("Description", $irisLocale)}
+				</label>
+				<Textarea
+					id="edit-team-description"
+					value={editDescription}
+					oninput={(e) => (editDescription = (e.target as HTMLTextAreaElement).value)}
+					rows={2}
+				/>
+			</div>
+			<div>
+				<label class="text-xs font-medium text-muted-foreground" for="edit-team-color">
+					{irisT("Color", $irisLocale)}
+				</label>
+				<input
+					id="edit-team-color"
+					type="color"
+					bind:value={editColor}
+					class="h-9 w-16 rounded-md border bg-background"
+				/>
+			</div>
+		</div>
+		<DialogFooter>
+			<Button variant="ghost" onclick={() => (editOpen = false)} disabled={saving}>{irisT("Cancel", $irisLocale)}</Button>
+			<Button onclick={submitEdit} disabled={saving || !editName.trim()}>
+				{saving ? irisT("Saving…", $irisLocale) : irisT("Save", $irisLocale)}
 			</Button>
 		</DialogFooter>
 	</DialogContent>

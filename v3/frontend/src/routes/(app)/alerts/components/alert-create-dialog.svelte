@@ -208,7 +208,7 @@
 							value={customerId}
 							options={customerOptions}
 							placeholder={irisT("Customer", $irisLocale)}
-							searchPlaceholder="Search customer..."
+							searchPlaceholder={irisT("Search customer...", $irisLocale)}
 							onChange={(value) => (customerId = value as string)}
 						/>
 					</div>
@@ -219,7 +219,7 @@
 							value={severityId}
 							options={severityOptions}
 							placeholder={irisT("Severity", $irisLocale)}
-							searchPlaceholder="Search severity..."
+							searchPlaceholder={irisT("Search severity...", $irisLocale)}
 							onChange={(value) => (severityId = value as string)}
 						/>
 					</div>
@@ -230,7 +230,7 @@
 							value={statusId}
 							options={statusOptions}
 							placeholder={irisT("Status", $irisLocale)}
-							searchPlaceholder="Search status..."
+							searchPlaceholder={irisT("Search status...", $irisLocale)}
 							onChange={(value) => (statusId = value as string)}
 						/>
 					</div>
@@ -241,7 +241,7 @@
 							value={classificationId}
 							options={classificationOptions}
 							placeholder={irisT("Classification", $irisLocale)}
-							searchPlaceholder="Search classification..."
+							searchPlaceholder={irisT("Search classification...", $irisLocale)}
 							onChange={(value) => (classificationId = value as string)}
 						/>
 					</div>

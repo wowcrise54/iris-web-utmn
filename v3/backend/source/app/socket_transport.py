@@ -134,3 +134,9 @@ def join_room(room, sid=None, namespace=None):
 
 def leave_room(room, sid=None, namespace=None):
     return current_app.extensions['socketio'].leave_room(sid or request.sid, room, namespace or request.namespace)
+
+
+def rooms(sid=None, namespace=None):
+    """Return memberships of this socket in the selected namespace."""
+    transport = current_app.extensions['socketio']
+    return transport.server.rooms(sid or request.sid, namespace=namespace or request.namespace)

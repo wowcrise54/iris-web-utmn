@@ -6,11 +6,12 @@ from types import SimpleNamespace
 def test_graph_transfer_uses_new_ids_and_rejects_references_outside_the_bundle():
     source = (Path(__file__).resolve().parents[2]
               / 'source/app/datamgmt/case_transfer/transfer_db.py')
-    names = {'make_ref', '_read_row', '_resolve_graph_references', '_remap_graph_positions'}
+    names = {'make_ref', '_read_row', '_resolve_graph_references', '_write_poly_refs', '_remap_graph_positions', '_remap_graph_key', '_remap_graph_keys'}
     functions = [node for node in parse(source.read_text(encoding='utf-8')).body
                  if getattr(node, 'name', '') in names]
+    import re
     kinds = {'asset': 'asset', 'node': 'graph_node', 'event': 'event'}
-    scope = {'GRAPH_ENDPOINT_ENTITIES': kinds}
+    scope = {'_GRAPH_KEY_RE': re.compile(r'^([a-z]+):([0-9]+)$'), 'GRAPH_ENDPOINT_ENTITIES': kinds}
     exec(compile(Module(body=functions, type_ignores=[]), str(source), 'exec'), scope)
 
     edge_spec = SimpleNamespace(
@@ -53,3 +54,13 @@ def test_graph_transfer_uses_new_ids_and_rejects_references_outside_the_bundle()
     assert scope['_remap_graph_positions'](state, graph_refs) == {
         'search': 'asset:12', 'positions': {'asset:112': [1, 2], 'node:108': [3, 4]},
     }
+
+    # The target id may also be an old id. A second remap would move the position.
+    graph_refs['asset']['asset:112'] = 250
+    state = {'positions': {'asset:12': [1, 2]}, 'groups': [{'nodes': ['asset:12', 'asset:999']}]}
+    assert scope['_remap_graph_positions'](state, graph_refs) == {
+        'positions': {'asset:112': [1, 2]}, 'groups': [{'nodes': ['asset:112']}]}
+    flag = SimpleNamespace(required_refs=('flag_id',), entity_refs={}, lookup_refs={'flag_id': 'asset_flag'}, poly_refs=())
+    row = SimpleNamespace()
+    assert scope['_resolve_graph_references'](row, flag, {'flag_id': 'asset_flag:1'}, {}, {'asset_flag:1': 8})
+    assert row.flag_id == 8

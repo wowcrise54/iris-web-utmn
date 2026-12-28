@@ -11,6 +11,7 @@
 	import StatusBadge from '$lib/components/ui/badge/status-badge.svelte';
 	import EntityRow from '$lib/components/common/EntityRow.svelte';
 	import SeenElsewhereBadge from '$lib/components/common/SeenElsewhereBadge.svelte';
+	import AssetFlagChips from './AssetFlagChips.svelte';
 	import { getAssetTypeIcon } from './asset-type-icon';
 	import { toPlainSnippet } from '$lib/utils/text';
 	import { CaseAssetsService } from '$lib/services/case-assets.service';
@@ -74,6 +75,10 @@
 			/>
 		{/if}
 
+		{#if asset.flags?.length}
+			<AssetFlagChips flags={asset.flags} max={2} emptyLabel={null} />
+		{/if}
+
 		{#if hasIocs}
 			<Badge
 				tooltip={irisT("Contains IOCs", $irisLocale)}
@@ -87,7 +92,7 @@
 	{/snippet}
 
 	{#snippet meta()}
-		<span class="truncate">{assetTypeName || asset.asset_type_id || 'Unknown type'}</span>
+		<span class="truncate">{assetTypeName || asset.asset_type_id || irisT("Unknown type", $irisLocale)}</span>
 
 		{#if assetIp}
 			<span class="group/ip inline-flex items-center gap-1">

@@ -17,6 +17,7 @@
 #  Inc., 51 Franklin Street, Fifth Floor, Boston, MA  02110-1301, USA.
 
 import hashlib
+import re
 import secrets
 from datetime import datetime
 from zoneinfo import ZoneInfo
@@ -44,6 +45,8 @@ from app.datamgmt.manage.manage_users_db import remove_cases_access_from_user as
 from app.datamgmt.manage.manage_users_db import update_user_customers as update_user_customers
 from app.datamgmt.manage.manage_users_db import update_user_groups as update_user_groups
 from app.datamgmt.comments import user_has_comments
+from app.datamgmt.manage.manage_user_auth_sessions_db import user_auth_sessions_revoke_all_of_user
+from app.datamgmt.ai_workflows.ai_workflows_business_db import ai_workflows_business_db_count_owned
 from app.iris_engine.utils.tracker import track_activity
 
 # Display timezone preference. `browser` defers to the timezone of
@@ -58,6 +61,14 @@ _USERS_TIMEZONE_PREFERENCE_KEY = 'timezone'
 USERS_TIME_FORMAT_DEFAULT = '24h'
 _USERS_TIME_FORMATS = ('24h', '12h', 'locale')
 _USERS_TIME_FORMAT_PREFERENCE_KEY = 'time_format'
+
+# War-room section tabs, in the order the user arranged them. The SPA owns
+# the set of tab keys (it drops unknown ones and appends missing ones), so
+# only the shape is checked here. An empty list means the default order.
+# Stored under this key in `User.preferences`.
+_USERS_WAR_ROOM_TAB_ORDER_PREFERENCE_KEY = 'war_room_tab_order'
+_USERS_WAR_ROOM_TAB_ORDER_MAX_TABS = 32
+_USERS_WAR_ROOM_TAB_KEY_PATTERN = re.compile(r'[a-z][a-z0-9_-]{0,31}')
 
 
 def users_reset_mfa(user_id: int = None):
@@ -116,7 +127,20 @@ def users_get_active(user_id) -> User:
 
 def users_update(user: User, user_password: str) -> User:
     user = update_user(user, password=user_password)
+    if not user.active:
+        user_auth_sessions_revoke_all_of_user(user.id)
     track_activity(f'updated user {user.user}', ctx_less=True)
+    return user
+
+
+def users_deactivate(user: User) -> User:
+    """Disable the account and close every session it holds, so tokens
+    issued before the deactivation stop working immediately and stay dead
+    if the account is reactivated later."""
+    user.active = False
+    db.session.commit()
+    user_auth_sessions_revoke_all_of_user(user.id)
+    track_activity(f'user {user.user} deactivated', ctx_less=True)
     return user
 
 
@@ -125,6 +149,9 @@ def users_delete(user: User):
         raise BusinessProcessingError('Cannot delete active user')
     if user_has_comments(user):
         raise BusinessProcessingError('Cannot delete user with associated comments')
+    owned_workflows = ai_workflows_business_db_count_owned(user.id)
+    if owned_workflows:
+        raise BusinessProcessingError(f'User owns {owned_workflows} AI workflows; transfer ownership first')
     delete_user(user.id)
     track_activity(message=f'deleted user ID {user.id}', ctx_less=True)
 
@@ -185,6 +212,35 @@ def users_set_time_format(user: User, value: str):
         preferences.pop(_USERS_TIME_FORMAT_PREFERENCE_KEY, None)
     else:
         preferences[_USERS_TIME_FORMAT_PREFERENCE_KEY] = value
+    user.preferences = preferences
+
+
+def users_is_valid_war_room_tab_order(value) -> bool:
+    if not isinstance(value, list) or len(value) > _USERS_WAR_ROOM_TAB_ORDER_MAX_TABS:
+        return False
+    if not all(isinstance(key, str) and _USERS_WAR_ROOM_TAB_KEY_PATTERN.fullmatch(key) for key in value):
+        return False
+    return len(set(value)) == len(value)
+
+
+def users_get_war_room_tab_order(user: User) -> list[str]:
+    """Return the user's war-room tab order, re-validated like the timezone."""
+    value = (user.preferences or {}).get(_USERS_WAR_ROOM_TAB_ORDER_PREFERENCE_KEY)
+    if value is not None and users_is_valid_war_room_tab_order(value):
+        return list(value)
+    return []
+
+
+def users_set_war_room_tab_order(user: User, value: list[str]):
+    if not users_is_valid_war_room_tab_order(value):
+        raise BusinessProcessingError(
+            f'war_room_tab_order must be a list of at most {_USERS_WAR_ROOM_TAB_ORDER_MAX_TABS} distinct tab keys')
+
+    preferences = dict(user.preferences or {})
+    if value:
+        preferences[_USERS_WAR_ROOM_TAB_ORDER_PREFERENCE_KEY] = list(value)
+    else:
+        preferences.pop(_USERS_WAR_ROOM_TAB_ORDER_PREFERENCE_KEY, None)
     user.preferences = preferences
 
 

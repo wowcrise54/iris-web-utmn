@@ -140,7 +140,9 @@
 			alert_end_date: toApiDate(filters.alert_end_date, true),
 			creation_start_date: toApiDate(filters.creation_start_date),
 			creation_end_date: toApiDate(filters.creation_end_date, true),
-			per_page: PER_PAGE
+			per_page: PER_PAGE,
+			// Cards never show assets or IOCs, and the board pulls every page.
+			observables: 'summary'
 		};
 
 		// Owner scope belongs to the board, not to the filter panel — see
@@ -297,8 +299,8 @@
 		}
 
 		toast({
-			title: group === 'severity' ? 'Could not change severity' : 'Could not change status',
-			description: response.error?.message ?? 'The change was not saved.',
+			title: group === 'severity' ? irisT("Could not change severity", $irisLocale) : irisT("Could not change status", $irisLocale),
+			description: response.error?.message ?? irisT("The change was not saved.", $irisLocale),
 			variant: 'destructive'
 		});
 	};
@@ -337,7 +339,7 @@
 
 		toast({
 			title: irisT("Could not assign alert", $irisLocale),
-			description: response.error?.message ?? 'The assignment was not saved.',
+			description: response.error?.message ?? irisT("The assignment was not saved.", $irisLocale),
 			variant: 'destructive'
 		});
 	};
@@ -424,10 +426,10 @@
 
 		<p class="shrink-0 text-xs text-muted-foreground">
 			{items.length}
-			{items.length === 1 ? 'alert' : 'alerts'}{truncated
+			{items.length === 1 ? irisT("alert", $irisLocale) : irisT("alerts", $irisLocale)}{truncated
 				? ` of ${total} (capped at ${MAX_ITEMS} — narrow the filters to see the rest)`
 				: ''}
-			{irisT("· Closed, merged and escalated alerts are never shown · Drag a card to another column to change\n\t\t\tits", $irisLocale)} {group === 'severity' ? 'severity' : 'status'}{irisT(", or focus one and press Ctrl/⌘ + ← →.", $irisLocale)}
+			{irisT("· Closed, merged and escalated alerts are never shown · Drag a card to another column to change\n\t\t\tits", $irisLocale)} {group === 'severity' ? irisT("severity", $irisLocale) : irisT("status", $irisLocale)}{irisT(", or focus one and press Ctrl/⌘ + ← →.", $irisLocale)}
 		</p>
 	{/if}
 </div>
@@ -466,8 +468,8 @@
 		-->
 		<span class="min-w-0 truncate rounded-full bg-muted px-2 py-0.5 text-xs text-foreground">
 			{group === 'severity'
-				? (alert.status?.status_name ?? 'Unspecified')
-				: (alert.severity?.severity_name ?? 'Unspecified')}
+				? (alert.status?.status_name ?? irisT("Unspecified", $irisLocale))
+				: (alert.severity?.severity_name ?? irisT("Unspecified", $irisLocale))}
 		</span>
 
 		{#if group === 'severity'}

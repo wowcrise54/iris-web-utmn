@@ -67,6 +67,11 @@
 	import AssetExportDialog from './components/AssetExportDialog.svelte';
 	import AssetAuditLogDialog from './components/AssetAuditLogDialog.svelte';
 	import RestrictedScopeBanner from './components/RestrictedScopeBanner.svelte';
+	import ManagedFindingDialog from '$lib/components/vulnerabilities/findings/ManagedFindingDialog.svelte';
+	import {
+		canReadVulnerabilities,
+		canWriteFindings
+	} from '$lib/components/vulnerabilities/permissions';
 
 	const DEFAULT_PER_PAGE = 50;
 
@@ -78,6 +83,8 @@
 	// conclude the registry is empty.
 	const canRead = $derived(userCtx.can('asset_manager_read'));
 	const canWrite = $derived(userCtx.can('asset_manager_write'));
+	const canReadVulns = $derived(canReadVulnerabilities(userCtx));
+	const canWriteVulns = $derived(canWriteFindings(userCtx, canWrite));
 
 	type SortDir = 'asc' | 'desc';
 
@@ -247,7 +254,7 @@
 				envelope = null;
 				toast({
 					title: irisT("Failed to load assets", $irisLocale),
-					description: res.error?.message ?? 'Unknown error',
+					description: res.error?.message ?? irisT("Unknown error", $irisLocale),
 					variant: 'destructive'
 				});
 			}
@@ -350,7 +357,7 @@
 				detailOpen = false;
 				toast({
 					title: irisT("Failed to load the asset", $irisLocale),
-					description: res.error?.message ?? 'Unknown error',
+					description: res.error?.message ?? irisT("Unknown error", $irisLocale),
 					variant: 'destructive'
 				});
 			}
@@ -359,12 +366,39 @@
 		}
 	};
 
-	const openDetail = (asset: ManagedAsset) => showDetail(asset.managed_asset_id);
+	// Tab the detail modal opens on; the Vulnerabilities cell opens it there.
+	let detailTab = $state('overview');
+
+	const openDetail = (asset: ManagedAsset) => {
+		detailTab = 'overview';
+		void showDetail(asset.managed_asset_id);
+	};
+
+	const openVulnerabilities = (asset: ManagedAsset) => {
+		detailTab = 'vulnerabilities';
+		void showDetail(asset.managed_asset_id);
+	};
 
 	const closeDetail = () => {
 		detailOpen = false;
 		detailAsset = null;
 		detailResumeId = null;
+	};
+
+	// Findings can be recorded or changed from the panel, and the table's
+	// Vulnerabilities column is a summary of them, so re-read on close.
+	const dismissDetail = () => {
+		closeDetail();
+		if (canReadVulns) void refreshInPlace();
+	};
+
+	// Recording a finding straight from a table row.
+	let findingOpen = $state(false);
+	let findingAsset = $state<ManagedAsset | null>(null);
+
+	const recordVulnerability = (asset: ManagedAsset) => {
+		findingAsset = asset;
+		findingOpen = true;
 	};
 
 	/**
@@ -435,7 +469,7 @@
 			} else {
 				toast({
 					title: irisT("Failed to create the asset", $irisLocale),
-					description: res.error?.message ?? 'Unknown error',
+					description: res.error?.message ?? irisT("Unknown error", $irisLocale),
 					variant: 'destructive'
 				});
 			}
@@ -456,7 +490,7 @@
 			} else {
 				toast({
 					title: irisT("Failed to update the asset", $irisLocale),
-					description: res.error?.message ?? 'Unknown error',
+					description: res.error?.message ?? irisT("Unknown error", $irisLocale),
 					variant: 'destructive'
 				});
 			}
@@ -513,7 +547,7 @@
 				} else {
 					toast({
 						title: irisT("Failed to delete the asset", $irisLocale),
-						description: res.error?.message ?? 'Unknown error',
+						description: res.error?.message ?? irisT("Unknown error", $irisLocale),
 						variant: 'destructive'
 					});
 				}
@@ -545,14 +579,14 @@
 				if (res.ok && res.data && typeof res.data !== 'string') {
 					const created = res.data.created;
 					toast({
-						title: created === 0 ? 'Registry already complete' : `Registered ${created} asset(s)`,
+						title: created === 0 ? irisT("Registry already complete", $irisLocale) : `Registered ${created} asset(s)`,
 						variant: 'success'
 					});
 					if (created > 0) await refreshInPlace();
 				} else {
 					toast({
 						title: irisT("Scan failed", $irisLocale),
-						description: res.error?.message ?? 'Unknown error',
+						description: res.error?.message ?? irisT("Unknown error", $irisLocale),
 						variant: 'destructive'
 					});
 				}
@@ -619,6 +653,13 @@
 
 		lastQuery = snapshot();
 		void runQuery(lastQuery, page);
+
+		// Deep link from elsewhere (e.g. a war room scope): open the asset.
+		const assetId = readId(params, 'asset');
+		if (assetId !== null) {
+			detailTab = params.get('tab') === 'vulnerabilities' ? 'vulnerabilities' : 'overview';
+			void showDetail(assetId);
+		}
 	});
 </script>
 
@@ -774,6 +815,9 @@
 							onOpen={openDetail}
 							onEdit={openEdit}
 							onDelete={deleteAsset}
+							showVulnerabilities={canReadVulns}
+							onOpenVulnerabilities={openVulnerabilities}
+							onRecordVulnerability={canWriteVulns ? recordVulnerability : undefined}
 						/>
 					{:else if envelope}
 						<p class="py-8 text-center text-sm text-muted-foreground">
@@ -793,7 +837,8 @@
 	asset={detailAsset}
 	loading={detailLoading}
 	{canWrite}
-	onClose={closeDetail}
+	initialTab={detailTab}
+	onClose={dismissDetail}
 	onEdit={editFromDetail}
 	onSaveAttributes={saveAttributes}
 />
@@ -807,6 +852,15 @@
 	onCreate={createAsset}
 	onUpdate={updateAsset}
 />
+
+{#if findingAsset}
+	<ManagedFindingDialog
+		bind:open={findingOpen}
+		managedAssetId={findingAsset.managed_asset_id}
+		assetName={findingAsset.name}
+		onSaved={refreshInPlace}
+	/>
+{/if}
 
 <AssetImportDialog bind:open={importOpen} {customers} onImported={submit} />
 

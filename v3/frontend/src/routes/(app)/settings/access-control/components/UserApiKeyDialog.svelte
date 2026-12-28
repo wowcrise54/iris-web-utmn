@@ -44,7 +44,7 @@
 		if (!o) onClose();
 	}}
 >
-	<Dialog.Content class="sm:max-w-lg">
+	<Dialog.Content class="grid-cols-[minmax(0,1fr)] sm:max-w-lg">
 		<Dialog.Header>
 			<Dialog.Title>{irisT("New API key", $irisLocale)}</Dialog.Title>
 			<Dialog.Description>

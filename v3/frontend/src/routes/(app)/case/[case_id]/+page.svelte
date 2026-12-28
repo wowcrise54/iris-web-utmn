@@ -2,6 +2,7 @@
 	import { translate as irisT, useLocale } from '$lib/i18n/context';
 	const irisLocale = useLocale();
 
+	import { AiSuggestionsChip, AiSuggestionsPanel } from '$lib/components/ai-suggestions';
 	import { formatDate, formatTime, parseServerDate } from '$lib/utils/time-formatter';
 	import { getContext, onMount, onDestroy } from 'svelte';
 	import { goto } from '$app/navigation';
@@ -48,6 +49,7 @@
 	import ChipHoverHost from '$lib/components/common/MarkDown/ChipHoverHost.svelte';
 	import CaseWorkspace from './components/CaseWorkspace.svelte';
 	import OpenCTICaseSummary from '$lib/components/common/OpenCTICaseSummary.svelte';
+	import { editorLeaveReason, guardLeave } from '$lib/hooks/leave-guard';
 
 	const cases = getContext<CasesContext>(CASES_CTX);
 	const caseAssets = getContext<CaseAssetsContext>(CASE_ASSETS_CTX);
@@ -69,8 +71,14 @@
 	const closingNote = $derived(currentCase?.closing_note?.trim() ?? '');
 	const isClosed = $derived(currentCase?.state?.state_name === 'Closed');
 
-	let caseDescription = $state('');
+	// The saved summary, as the server has it
 	let baseDescription = $state('');
+	// The editor's content once it has reported any. Kept apart from the
+	// baseline: the case is replaced on every case update (state, severity,
+	// a failed save's rollback...) and the collaborative editor ignores
+	// `value`, so overwriting this would report unsaved edits as saved.
+	let editorDescription = $state<string | null>(null);
+	const caseDescription = $derived(editorDescription ?? baseDescription);
 
 	let loadedTime = $state(new Date());
 	let now = $state(new Date());
@@ -81,6 +89,13 @@
 	let savedAt = $state(0);
 
 	let dirty = $derived(caseDescription !== baseDescription);
+	// `dirty` also flips on a peer's edits: only ours warrant a prompt
+	let editedHere = $state(false);
+	let unsynced = $state(false);
+
+	guardLeave(() =>
+		canEdit ? editorLeaveReason({ unsynced, unsaved: editedHere && dirty }) : null
+	);
 
 	const refresh = async () => {
 		loading = true;
@@ -100,19 +115,30 @@
 	const save = async () => {
 		if (!currentCase) return;
 
+		const content = caseDescription;
 		saving = true;
 		lastError = null;
 
-		await cases.patch(case_id, { case_description: caseDescription });
-
-		baseDescription = caseDescription;
-		loadedTime = new Date();
+		await cases.patch(case_id, { case_description: content });
 		saving = false;
+
+		if (cases.mutation.error !== null) {
+			lastError = `The summary was not saved: ${cases.mutation.error}. Your changes are still in the editor, try saving again.`;
+			return;
+		}
+
+		baseDescription = content;
+		// Edits made while saving are not part of this save
+		if (editorDescription === content) {
+			editorDescription = null;
+			editedHere = false;
+		}
+		loadedTime = new Date();
 		savedAt = Date.now();
 	};
 
 	const handleRemoteSave = (content: string) => {
-		caseDescription = content;
+		editorDescription = content;
 		baseDescription = content;
 		loadedTime = new Date();
 	};
@@ -328,8 +354,11 @@
 		countsLoaded = false;
 		myTasks = [];
 		contributors = [];
-		caseDescription = '';
+		editorDescription = null;
 		baseDescription = '';
+		editedHere = false;
+		unsynced = false;
+		lastError = null;
 
 		void Promise.all([loadCounts(), loadMyTasks(), loadContributors()]);
 	});
@@ -342,7 +371,6 @@
 		if (!currentCase) return;
 
 		baseDescription = currentCase.case_description ?? '';
-		caseDescription = baseDescription;
 
 		loadedTime = new Date();
 	});
@@ -418,7 +446,7 @@
 							<div class="flex min-w-0 items-center gap-2">
 								<span class="whitespace-nowrap font-medium">
 									{contributors.length}
-									{contributors.length === 1 ? 'person' : 'people'} {irisT("on case", $irisLocale)}
+									{contributors.length === 1 ? irisT("person", $irisLocale) : irisT("people", $irisLocale)} {irisT("on case", $irisLocale)}
 								</span>
 								{#if contributors.length > 0}
 									<div class="flex -space-x-1.5">
@@ -473,6 +501,8 @@
 					</div>
 
 					<div class="flex flex-wrap items-center gap-2">
+						<AiSuggestionsChip entityType="case" entityId={case_id} />
+
 						{#if lastError}
 							<span
 								class="inline-flex items-center gap-1 rounded-full bg-destructive/10 px-2 py-0.5 text-xs font-medium text-destructive"
@@ -556,6 +586,13 @@
 				  preserves the note, and an open case carrying one still needs to
 				  explain itself — the heading and palette shift to say so.
 				-->
+				<AiSuggestionsPanel
+					entityType="case"
+					entityId={case_id}
+					class="mx-5 mt-3 shrink-0"
+					hideWhenNoneOpen
+				/>
+
 				{#if closingNote || (isClosed && canEdit)}
 					<section
 						class="shrink-0 border-b px-5 py-4 {isClosed
@@ -591,7 +628,7 @@
 							-->
 							<div class="max-h-[40vh] overflow-y-auto">
 								<!--
-								  Type scale mirrors MarkDownEditor's ProseMirror class
+								  Type scale mirrors MarkDownEditor's preview classes
 								  (MarkDownEditor.svelte) so the note reads at the same
 								  size as the summary directly beneath it. Left to its
 								  own `prose prose-sm` defaults it renders noticeably
@@ -640,11 +677,13 @@
 					{#key case_id}
 						<MarkDownEditor
 							value={caseDescription}
-							onChange={(v) => (caseDescription = v)}
+							onChange={(v) => (editorDescription = v)}
 							onSave={() => save()}
 							caseId={case_id}
 							{savedAt}
 							onRemoteSave={handleRemoteSave}
+							onLocalEdit={() => (editedHere = true)}
+							onSyncStateChange={(v) => (unsynced = v)}
 							readOnly={!canEdit}
 						/>
 					{/key}

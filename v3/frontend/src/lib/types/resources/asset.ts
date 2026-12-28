@@ -1,4 +1,5 @@
 import type { Ioc } from './ioc';
+import type { CaseAssetFlag } from '$lib/services/asset-flags.service';
 
 export interface Asset {
 	asset_name: string;
@@ -33,4 +34,6 @@ export interface Asset {
 	modification_history: object | null;
 	iocs: number[] | Ioc[] | null;
 	link: object[];
+	/** Status flags set on the asset (dump-only: change them through the flag endpoints). */
+	flags?: CaseAssetFlag[];
 }

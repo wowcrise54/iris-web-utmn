@@ -33,11 +33,13 @@ from app.blueprints.rest.v2.case_chat.approve_tool import (
     approve_pending_tool_call,
     deny_pending_tool_call,
 )
-from app.blueprints.rest.v2.case_chat.loop import ChatEvent, run_one_iteration
+from app.blueprints.rest.v2.case_chat.loop import ChatEvent
+from app.blueprints.rest.v2.case_chat.loop import absorb_user_texts
+from app.blueprints.rest.v2.case_chat.loop import run_one_iteration
 from app.business import case_chat as case_chat_biz
 from app.business.auth import validate_auth_token
 from app.models.authorization import CaseAccessLevel, WarRoomAccessLevel
-from app.models.case_chat import ROLE_USER
+from app.models.errors import BusinessProcessingError
 from app.models.errors import ObjectNotFoundError
 
 
@@ -211,7 +213,14 @@ class ChatNamespace(Namespace):
             return
         conversation_id = _int(data, 'conversation_id')
         user_text = (data or {}).get('user_text') if isinstance(data, dict) else None
-        if conversation_id is None or not isinstance(user_text, str) or not user_text.strip():
+        attachment_ids = _int_list(data, 'attachment_ids')
+        if attachment_ids is None:
+            emit('error', {'message': 'attachment_ids must be a list of ids'})
+            return
+        if user_text is None and attachment_ids:
+            user_text = ''
+        if conversation_id is None or not isinstance(user_text, str) \
+                or not (user_text.strip() or attachment_ids):
             emit('error', {'message': 'conversation_id + user_text are required'})
             return
 
@@ -239,20 +248,56 @@ class ChatNamespace(Namespace):
 
         logger.info('chat_start nginx_request_id=%s conversation_id=%s', request.headers.get('X-Request-ID', '-'), conv.id)
         text = user_text.strip()
-        case_chat_biz.append_message(
-            conversation=conv,
-            role=ROLE_USER,
-            content=[{'type': 'text', 'text': text}],
-        )
-        # First user turn seeds the conversation title.
-        if not conv.title:
-            from app.db import db
-            conv.title = text[:80]
-            db.session.commit()
+        # The files go with the next user message the run hands over.
+        try:
+            attachments = case_chat_biz.stage_attachments(conv.id, user_id, attachment_ids)
+        except BusinessProcessingError as exc:
+            emit('error', {'message': exc.get_message()})
+            return
+        # While Yuki is running, the turn waits in the queue for the run
+        # to pick it up at its next step.
+        run_token, texts = case_chat_biz.claim_run_or_queue(conv.id, text)
+        if run_token is None:
+            _emit_for_conv(conv.id)(ChatEvent('user_message_queued', {
+                'queued_user_texts': list(conv.queued_user_texts or []),
+            }))
+            return
 
-        emit('user_message_persisted', {'conversation_id': conv.id})
+        try:
+            # First user turn seeds the conversation title.
+            if not conv.title:
+                from app.db import db
+                conv.title = (text or (attachments[0].filename if attachments else ''))[:80]
+                db.session.commit()
 
-        run_one_iteration(conversation=conv, emit=_emit_for_conv(conv.id))
+            emitter = _emit_for_conv(conv.id)
+            absorb_user_texts(conversation=conv, texts=texts, emit=emitter)
+            run_one_iteration(conversation=conv, emit=emitter, run_token=run_token)
+        finally:
+            case_chat_biz.release_run(conv.id, run_token)
+
+    def on_stop(self, data: Any) -> None:
+        """Client → server: stop the running turn where it is."""
+        if _install_auth_context() is None:
+            emit('error', {'message': 'Unauthenticated.'})
+            return
+        conversation_id = _int(data, 'conversation_id')
+        if conversation_id is None:
+            emit('error', {'message': 'conversation_id is required'})
+            return
+        try:
+            conv = case_chat_biz.get_conversation(conversation_id)
+        except ObjectNotFoundError:
+            emit('error', {'message': 'Conversation not found.'})
+            return
+        if conv.user_id != _current_user_id():
+            emit('error', {'message': 'This conversation belongs to another user.'})
+            return
+        if not case_chat_biz.request_interrupt(conv.id):
+            # Nothing running (it ended meanwhile, or its worker died):
+            # release the panel all the same.
+            emit('assistant_end', {'conversation_id': conv.id,
+                                   'stop_reason': 'interrupted'})
 
     # --- resolve pending tool calls --------------------------------
 
@@ -295,6 +340,21 @@ def _int(data: Any, key: str) -> int | None:
         return int(v) if v is not None else None
     except (TypeError, ValueError):
         return None
+
+
+def _int_list(data: Any, key: str) -> list[int] | None:
+    """The ids under `key` — empty when absent, None when malformed."""
+    if not isinstance(data, dict) or data.get(key) is None:
+        return []
+    values = data.get(key)
+    if not isinstance(values, list):
+        return None
+    out: list[int] = []
+    for value in values:
+        if isinstance(value, bool) or not isinstance(value, int):
+            return None
+        out.append(value)
+    return out
 
 
 def _json_safe(value: Any) -> Any:

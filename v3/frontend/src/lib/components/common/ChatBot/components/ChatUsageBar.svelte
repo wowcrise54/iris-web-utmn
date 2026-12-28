@@ -31,16 +31,13 @@
 		return Math.min(100, Math.round((used / budget) * 100));
 	}
 
-	// Cache hit rate — cached / (cached + fresh input). Only meaningful
-	// when the provider actually reports cache reads; else we render 0
-	// and hide the chip.
+	// Cache hit rate — the share of the prompt read from the cache.
+	// Prompt tokens count the whole prompt, cached part included, for
+	// every provider. Only meaningful when the provider actually reports
+	// cache reads; else we render 0 and hide the chip.
 	const cacheHitRate = $derived.by<number>(() => {
 		if (!usage) return 0;
-		const cached = usage.cache_read_tokens_total;
-		const fresh = usage.prompt_tokens_total;
-		const denom = cached + fresh;
-		if (denom <= 0) return 0;
-		return Math.round((cached / denom) * 100);
+		return pct(usage.cache_read_tokens_total, usage.prompt_tokens_total);
 	});
 
 	const dailyPctUser = $derived.by<number>(() => {
@@ -101,7 +98,7 @@
 		<span class="text-muted-foreground/60">·</span>
 		<span>
 			{usage.turn_count}
-			{usage.turn_count === 1 ? 'turn' : 'turns'}
+			{usage.turn_count === 1 ? irisT("turn", $irisLocale) : irisT("turns", $irisLocale)}
 		</span>
 
 		{#if cacheHitRate >= 10}

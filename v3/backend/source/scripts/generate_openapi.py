@@ -609,15 +609,18 @@ def _parse_schema_class(
         if field_name_call == 'Nested':
             nested_overlays.add(field_name)
 
+        # `data_key` renames the field on the wire (`go_to` → `goTo`).
+        wire_name = _extract_field_kwarg_constant(value, 'data_key') or field_name
+
         if _extract_field_kwarg_constant(value, 'required') is True:
-            required.append(field_name)
+            required.append(wire_name)
 
         if _extract_field_kwarg_constant(value, 'allow_none') is True:
             # OpenAPI 3.1: express nullability with a type union.
             if 'type' in schema and 'nullable' not in schema:
                 schema = {**schema, 'type': [schema['type'], 'null']}
 
-        properties[field_name] = schema or {}
+        properties[wire_name] = schema or {}
 
     # If the schema binds to a SQLAlchemy model via `Meta.model = X`,
     # merge in the model's columns so auto_field / SQLAlchemyAutoSchema
@@ -2311,7 +2314,7 @@ def generate() -> dict[str, Any]:
         'info': {
             'title': 'IRIS',
             'version': '2.1.0',
-            'description': 'IRIS REST API — automatically generated from the Flask backend.',
+            'description': 'IRIS REST API — automatically generated from IRIS v3 API routes.',
             'contact': {'name': 'DFIR-IRIS', 'email': 'contact@dfir-iris.org'},
             'license': {'name': 'LGPLv3', 'url': 'https://www.gnu.org/licenses/lgpl-3.0.txt'},
         },
@@ -2359,7 +2362,7 @@ def main() -> int:
             print(f'  {p}', file=sys.stderr)
         return 1
     args.output.parent.mkdir(parents=True, exist_ok=True)
-    args.output.write_text(yaml.safe_dump(spec, sort_keys=False, width=100))
+    args.output.write_text(yaml.safe_dump(spec, sort_keys=False, width=100), encoding='utf-8')
     print(f'openapi: wrote {args.output}', file=sys.stderr)
     return 0
 

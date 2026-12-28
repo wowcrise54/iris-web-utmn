@@ -159,7 +159,7 @@
 {#if manual.length > 0}
 	<FormSection
 		title={irisT("Manual triggers", $irisLocale)}
-		description={irisT("Adds an entry to the menu of the chosen objects. Picking it sends that object to this webhook right away; the condition still applies.", $irisLocale)}
+		description={irisT("Adds an entry to the menu of the chosen objects and to their selection bar. Picking it sends the object to this webhook right away — several selected objects go in a single delivery, with data as their list (loop over items to handle both). The condition still applies, once per delivery.", $irisLocale)}
 		testId="webhook-manual-triggers"
 	>
 		{#snippet actions()}
@@ -193,7 +193,7 @@
 						id="webhook-manual-label"
 						class="h-8 pl-7 text-xs"
 						maxlength={255}
-						placeholder={labelFallback || 'The webhook name'}
+						placeholder={labelFallback || irisT("The webhook name", $irisLocale)}
 						bind:value={manualLabel}
 					/>
 				</div>

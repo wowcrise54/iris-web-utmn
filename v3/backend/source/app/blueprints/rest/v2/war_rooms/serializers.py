@@ -25,6 +25,7 @@ def serialize_war_room(war_room):
         'state': war_room.state,
         'severity_id': war_room.severity_id,
         'color': war_room.color,
+        'category_id': getattr(war_room, 'category_id', None),
         'created_at': war_room.created_at.isoformat() if war_room.created_at else None,
         'created_by_id': war_room.created_by_id,
         'closed_at': war_room.closed_at.isoformat() if war_room.closed_at else None,
@@ -32,6 +33,8 @@ def serialize_war_room(war_room):
         'archived_at': war_room.archived_at.isoformat() if war_room.archived_at else None,
         'archived_by_id': war_room.archived_by_id,
         'custom_attributes': war_room.custom_attributes,
+        'sitrep_cadence_minutes': getattr(war_room, 'sitrep_cadence_minutes', None),
+        'sitrep_reminder_minutes': getattr(war_room, 'sitrep_reminder_minutes', None),
     }
 
 

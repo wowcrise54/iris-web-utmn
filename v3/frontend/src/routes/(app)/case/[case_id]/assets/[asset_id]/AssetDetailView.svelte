@@ -12,15 +12,18 @@
 	import { translate as irisT, useLocale } from '$lib/i18n/context';
 	const irisLocale = useLocale();
 
-	import { getContext } from 'svelte';
+	import { getContext, untrack } from 'svelte';
 	import { fade } from 'svelte/transition';
 	import {
+		ChevronDownIcon,
 		ClockIcon,
 		HistoryIcon,
 		InfoIcon,
 		MessagesSquareIcon,
+		MoreHorizontalIcon,
 		SearchIcon,
 		ShieldAlertIcon,
+		ShieldXIcon,
 		WaypointsIcon
 	} from 'lucide-svelte';
 	import CustomAttributesTabWrapper from '$lib/components/common/CustomAttributes/CustomAttributesTab.svelte';
@@ -44,6 +47,7 @@
 	import { cn } from '$lib/utils';
 	import { normalizeTags, stringToTags, tagsToString } from '$lib/utils/tags';
 	import { Tabs, TabsContent, TabsList, TabsTrigger } from '$lib/components/ui/tabs';
+	import * as DropdownMenu from '$lib/components/ui/dropdown-menu';
 	import { toast } from '$lib/components/ui/toast';
 	import { page } from '$app/state';
 	import { CaseTimelineService } from '$lib/services/case-timeline.service';
@@ -56,7 +60,15 @@
 	import HistoryTab from './history-tab.svelte';
 	import IOCTab from './ioc-tab.svelte';
 	import TimelineTab from './timeline-tab.svelte';
+	import VulnerabilitiesTab from './vulnerabilities-tab.svelte';
+	import { VulnerabilitiesService } from '$lib/services/vulnerabilities.service';
+	import {
+		canReadVulnerabilities,
+		vulnerabilityTabFallback
+	} from '$lib/components/vulnerabilities/permissions';
+	import { USER_CTX, type UserCtx } from '$lib/contexts/user-context.context.svelte';
 	import SeenElsewhereBadge from '$lib/components/common/SeenElsewhereBadge.svelte';
+	import { collapseTabLabels } from '$lib/actions/collapse-tab-labels';
 	import { CaseAssetsService } from '$lib/services/case-assets.service';
 
 	type EditData = {
@@ -81,6 +93,10 @@
 	const caseAssets = getContext<CaseAssetsContext>(CASE_ASSETS_CTX);
 	const caseAccess = getContext<CaseAccessContext>(CASE_ACCESS_CTX);
 	const canEdit = $derived(caseAccess?.canEdit() ?? false);
+	const userCtx = getContext<UserCtx>(USER_CTX);
+	// Without `vulnerabilities_read` the tab, its precount and its
+	// content are dropped (the API would 403 them).
+	const canReadVulns = $derived(canReadVulnerabilities(userCtx));
 
 	const asset = $derived(caseAssets.byId[assetId]);
 	const AssetTypeIcon = $derived(getAssetTypeIcon(asset?.asset_type?.asset_name));
@@ -91,7 +107,61 @@
 	// `case_id` prop available) and when rendered as a route.
 	const caseId = $derived(Number(page.params.case_id));
 
-	let activeTab = $state('details');
+	// `?tab=<value>` opens the view on that tab (e.g. links to an asset's
+	// vulnerabilities). Mounted as a dialog the URL never carries `tab`.
+	const URL_TABS = ['details', 'ioc', 'timeline', 'vulnerabilities', 'history', 'comments'];
+	const requestedTab = $derived(page.url.searchParams.get('tab'));
+    let activeTab = $state('details');
+    $effect(() => {
+        activeTab = requestedTab !== null && URL_TABS.includes(requestedTab) ? requestedTab : 'details';
+    });
+
+	type TabDef = {
+		value: string;
+		label: string;
+		icon: typeof InfoIcon;
+		/** Undefined: no counter; null: not loaded yet (hidden too). */
+		count?: number | null;
+		tour?: string;
+	};
+	const tabs = $derived.by<TabDef[]>(() => [
+		{ value: 'details', label: 'Details', icon: InfoIcon },
+		// Zero renders dimmed rather than hidden: "checked, none" and "not
+		// loaded yet" have to look different, and these counts are the only
+		// place the link totals appear.
+		{ value: 'ioc', label: 'IOCs', icon: ShieldAlertIcon, count: asset?.iocs?.length ?? 0 },
+		{ value: 'timeline', label: 'Timeline', icon: ClockIcon, count: timelineCount },
+		...(canReadVulns
+			? [
+					{
+						value: 'vulnerabilities',
+						label: 'Vulnerabilities',
+						icon: ShieldXIcon,
+						count: vulnerabilityCount,
+						tour: 'asset-tab-vulnerabilities'
+					}
+				]
+			: []),
+		{ value: 'history', label: 'History', icon: HistoryIcon },
+		{ value: 'comments', label: 'Comments', icon: MessagesSquareIcon, count: comments.length },
+		...(hasCustomAttributes.asset === true
+			? [{ value: 'custom_attributes', label: 'Custom attributes', icon: WaypointsIcon }]
+			: [])
+	]);
+
+	// Labels give way first, then the trailing tabs move into "More".
+	let tabList = $state<HTMLElement | null>(null);
+	let overflowCount = $state(0);
+	const overflowTabs = $derived(overflowCount > 0 ? tabs.slice(tabs.length - overflowCount) : []);
+	const activeInOverflow = $derived(overflowTabs.some((t) => t.value === activeTab));
+	$effect(() => {
+		if (!tabList) return;
+		return collapseTabLabels(tabList, { onOverflow: (n) => (overflowCount = n) }).destroy;
+	});
+	$effect(() => {
+		const next = vulnerabilityTabFallback(activeTab, canReadVulns, userCtx.ready);
+		if (next !== activeTab) activeTab = next;
+	});
 	let isEditing = $state(false);
 	let isSaving = $state(false);
 
@@ -115,6 +185,18 @@
 		);
 		if (!res.ok || res.error || res.data === null || typeof res.data === 'string') return;
 		timelineCount = res.data.pagination?.total ?? res.data.timeline?.length ?? 0;
+	};
+
+	// Same precount for the Vulnerabilities tab (findings on this asset).
+	let vulnerabilityCount = $state<number | null>(null);
+
+	const loadVulnerabilityCount = async () => {
+		if (!canReadVulns) return;
+		const caseId = Number(page.params.case_id);
+		if (!Number.isFinite(caseId)) return;
+		const res = await VulnerabilitiesService.listCase(caseId, { asset_id: assetId }, { fetch });
+		if (!res.ok || res.data === null || typeof res.data !== 'object') return;
+		vulnerabilityCount = res.data.findings.length;
 	};
 
 	let editData = $state<EditData>({
@@ -269,7 +351,7 @@
 		if (!(await caseAssets.removeAsset(assetId, { fetch }))) {
 			toast({
 				title: irisT("Failed to delete asset", $irisLocale),
-				description: caseAssets.mutation.error ?? 'The asset is still in this case.',
+				description: caseAssets.mutation.error ?? irisT("The asset is still in this case.", $irisLocale),
 				variant: 'destructive'
 			});
 
@@ -282,11 +364,24 @@
 
 	// Re-fetch whenever the assetId prop changes (covers route param changes
 	// and dialog reuse where the same component instance switches assets).
+	// Only on that: getAsset reads byId[assetId], so a tracked load re-ran
+	// when a delete dropped the asset from the store, fetched it again
+	// mid-DELETE and put it back, and every tab re-fetched a deleted asset.
 	$effect(() => {
 		void assetId;
-		loadAsset();
-		timelineCount = null;
-		void loadTimelineCount();
+		untrack(() => {
+			loadAsset();
+			timelineCount = null;
+			void loadTimelineCount();
+		});
+	});
+
+	// Separate from the effect above so permissions landing after mount
+	// fetch the precount without reloading the asset.
+	$effect(() => {
+		void assetId;
+		vulnerabilityCount = null;
+		if (canReadVulns) void loadVulnerabilityCount();
 	});
 
 	onMount(() => {
@@ -310,7 +405,6 @@
 				onCancelEditing={cancelEditing}
 				onSaveChanges={saveChanges}
 				onDelete={handleAssetDeleted}
-				deleteUrl={`/api/v2/cases/${caseId}/assets/${asset.asset_id}`}
 				deletePrompt={`Are you sure you want to delete the asset "${asset.asset_name}"? This action cannot be undone.`}
 				shareUrl={getAssetUrl(asset.case_id, String(asset.asset_id))}
 				hookType="asset"
@@ -331,93 +425,80 @@
 					  tab's underline needs a baseline to sit on — but drops the
 					  `bg-muted/20` tint, so this is a rule instead of a band.
 					-->
-					<div class="relative flex shrink-0 items-center border-b">
-						<TabsList class="h-auto w-full rounded-none border-0 bg-transparent p-0">
-							<TabsTrigger
-								value="details"
-								class="flex items-center gap-2 rounded-none px-4 py-3 transition-colors hover:bg-muted/40 data-[state=active]:border-b-2 data-[state=active]:border-primary data-[state=active]:bg-background/80"
-							>
-								<InfoIcon class="mr-1 h-4 w-4" />
-								<span>{irisT("Details", $irisLocale)}</span>
-							</TabsTrigger>
-
-							<TabsTrigger
-								value="ioc"
-								class="relative flex items-center gap-2 rounded-none px-4 py-3 transition-colors hover:bg-muted/40 data-[state=active]:border-b-2 data-[state=active]:border-primary data-[state=active]:bg-background/80"
-							>
-								<ShieldAlertIcon class="mr-1 h-4 w-4" />
-								<span>{irisT("IOCs", $irisLocale)}</span>
-
-								<!--
-								  Zero renders dimmed rather than hidden: "checked,
-								  none" and "not loaded yet" have to look different,
-								  and these counts are now the only place the link
-								  totals appear.
-								-->
-								<span
-									class={cn(
-										'ml-1.5 inline-flex h-5 min-w-5 items-center justify-center rounded-full bg-muted px-1.5 text-[10px] leading-none text-muted-foreground transition-colors',
-										!asset.iocs?.length && 'opacity-40'
-									)}
-								>
-									{asset.iocs?.length ?? 0}
-								</span>
-							</TabsTrigger>
-
-							<TabsTrigger
-								value="timeline"
-								class="relative flex items-center gap-2 rounded-none px-4 py-3 transition-colors hover:bg-muted/40 data-[state=active]:border-b-2 data-[state=active]:border-primary data-[state=active]:bg-background/80"
-							>
-								<ClockIcon class="mr-1 h-4 w-4" />
-								<span>{irisT("Timeline", $irisLocale)}</span>
-
-								{#if timelineCount !== null}
-									<span
-										class={cn(
-											'ml-1.5 inline-flex h-5 min-w-5 items-center justify-center rounded-full bg-muted px-1.5 text-[10px] leading-none text-muted-foreground transition-colors',
-											timelineCount === 0 && 'opacity-40'
-										)}
-									>
-										{timelineCount}
-									</span>
-								{/if}
-							</TabsTrigger>
-
-							<TabsTrigger
-								value="history"
-								class="flex items-center gap-2 rounded-none px-4 py-3 transition-colors hover:bg-muted/40 data-[state=active]:border-b-2 data-[state=active]:border-primary data-[state=active]:bg-background/80"
-							>
-								<HistoryIcon class="mr-1 h-4 w-4" />
-								<span>{irisT("History", $irisLocale)}</span>
-							</TabsTrigger>
-
-							<TabsTrigger
-								value="comments"
-								class="relative flex items-center gap-2 rounded-none px-4 py-3 transition-colors hover:bg-muted/40 data-[state=active]:border-b-2 data-[state=active]:border-primary data-[state=active]:bg-background/80"
-							>
-								<MessagesSquareIcon class="mr-1 h-4 w-4" />
-								<span>{irisT("Comments", $irisLocale)}</span>
-
-								<span
-									class={cn(
-										'ml-1.5 inline-flex h-5 min-w-5 items-center justify-center rounded-full bg-muted px-1.5 text-[10px] leading-none text-muted-foreground transition-colors',
-										!comments.length && 'opacity-40'
-									)}
-								>
-									{comments.length}
-								</span>
-							</TabsTrigger>
-
-							{#if hasCustomAttributes.asset === true}
+					<div class="flex shrink-0 items-center border-b">
+						<TabsList
+							bind:ref={tabList}
+							class="h-auto min-w-0 flex-1 justify-start overflow-hidden rounded-none border-0 bg-transparent p-0"
+						>
+							{#each tabs as t (t.value)}
+								{@const Icon = t.icon}
 								<TabsTrigger
-									value="custom_attributes"
-									class="flex items-center gap-2 rounded-none px-4 py-3 transition-colors hover:bg-muted/40 data-[state=active]:border-b-2 data-[state=active]:border-primary data-[state=active]:bg-background/80"
+									value={t.value}
+									title={t.label}
+									aria-label={t.label}
+									data-tour={t.tour}
+									class="relative flex shrink-0 items-center gap-2 rounded-none px-4 py-3 transition-colors hover:bg-muted/40 data-[state=active]:border-b-2 data-[state=active]:border-primary data-[state=active]:bg-background/80"
 								>
-									<WaypointsIcon class="mr-1 h-4 w-4" />
-									<span>{irisT("Custom attributes", $irisLocale)}</span>
+									<Icon class="h-4 w-4 shrink-0" />
+									<span data-tab-label>{t.label}</span>
+									{#if t.count !== undefined && t.count !== null}
+										<span
+											class={cn(
+												'inline-flex h-5 min-w-5 items-center justify-center rounded-full bg-muted px-1.5 text-[10px] leading-none text-muted-foreground transition-colors',
+												t.count === 0 && 'opacity-40'
+											)}
+										>
+											{t.count}
+										</span>
+									{/if}
 								</TabsTrigger>
-							{/if}
+							{/each}
 						</TabsList>
+
+						<!--
+						  Tabs that no longer fit even as icons. While the active
+						  tab sits in the menu, the trigger shows its icon and the
+						  active underline, so the current view stays visible.
+						-->
+						{#if overflowTabs.length}
+							<DropdownMenu.Root>
+								<DropdownMenu.Trigger
+									class={cn(
+										'flex shrink-0 items-center gap-1 self-stretch px-3 text-xs font-medium text-muted-foreground transition-colors hover:bg-muted/40 hover:text-foreground',
+										activeInOverflow && 'border-b-2 border-primary text-foreground'
+									)}
+									aria-label={irisT("More tabs", $irisLocale)}
+									title={irisT("More tabs", $irisLocale)}
+									data-testid="asset-tabs-more"
+								>
+									{#if activeInOverflow}
+										{@const current = overflowTabs.find((t) => t.value === activeTab)}
+										{#if current}
+											{@const CurrentIcon = current.icon}
+											<CurrentIcon class="h-4 w-4 shrink-0" />
+										{/if}
+									{:else}
+										<MoreHorizontalIcon class="h-4 w-4" />
+									{/if}
+									<ChevronDownIcon class="h-3 w-3" />
+								</DropdownMenu.Trigger>
+								<DropdownMenu.Content align="end" class="min-w-[180px]">
+									{#each overflowTabs as t (t.value)}
+										{@const Icon = t.icon}
+										<DropdownMenu.Item
+											onclick={() => (activeTab = t.value)}
+											class={cn('gap-2', activeTab === t.value && 'bg-accent font-medium')}
+										>
+											<Icon class="h-4 w-4 shrink-0" />
+											<span class="flex-1">{t.label}</span>
+											{#if t.count !== undefined && t.count !== null}
+												<span class="text-2xs tabular-nums text-muted-foreground">{t.count}</span>
+											{/if}
+										</DropdownMenu.Item>
+									{/each}
+								</DropdownMenu.Content>
+							</DropdownMenu.Root>
+						{/if}
 
 						<!--
 						  Cross-case pivot. Lights up when this asset (name +
@@ -425,12 +506,14 @@
 						  the analyst can read; clicking the badge opens a
 						  popover with the matching case list.
 
-						  Absolutely positioned so it sits outside the tab row's
-						  flow: the badge appears asynchronously (and only for
-						  some assets), and in flow it would shift the centred
-						  TabsList sideways the moment it loaded.
+						  Beside the tabs, not over them: the tabs are left-aligned,
+						  so the badge appearing asynchronously shifts nothing.
+						  When the row runs short, the tab labels give way one at
+						  a time from the last tab (icon + count, name in the
+						  tooltip), then the trailing tabs move into "More", so
+						  it never clips.
 						-->
-						<div class="absolute right-4 top-1/2 -translate-y-1/2">
+						<div class="shrink-0 px-4">
 							<SeenElsewhereBadge
 								objectLabel="asset"
 								objectId={asset.asset_id}
@@ -466,12 +549,18 @@
 							<TimelineTab {assetId} onCountChange={(c) => (timelineCount = c)} />
 						</TabsContent>
 
+						{#if canReadVulns}
+							<TabsContent value="vulnerabilities" class="mt-0 p-4">
+								<VulnerabilitiesTab {assetId} onCountChange={(c) => (vulnerabilityCount = c)} />
+							</TabsContent>
+						{/if}
+
 						<TabsContent value="history" class="mt-0 p-4">
 							<HistoryTab {asset} />
 						</TabsContent>
 
 						<TabsContent value="comments" class="mt-0 p-4">
-							<CommentsTab {asset} onRefresh={() => loadComments()} />
+							<CommentsTab {asset} {caseId} onRefresh={() => loadComments()} />
 						</TabsContent>
 
 						{#if hasCustomAttributes.asset === true}

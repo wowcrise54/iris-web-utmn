@@ -205,7 +205,7 @@
 				envelope = null;
 				toast({
 					title: irisT("Search failed", $irisLocale),
-					description: res.error?.message ?? 'Unknown error',
+					description: res.error?.message ?? irisT("Unknown error", $irisLocale),
 					variant: 'destructive'
 				});
 			}

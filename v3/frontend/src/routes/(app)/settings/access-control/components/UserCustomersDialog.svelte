@@ -21,6 +21,7 @@
 		type AccessControlUser
 	} from '$lib/services/access-control.service';
 	import { CustomersService, type Customer } from '$lib/services/customers.service';
+	import SelectAllRow from './SelectAllRow.svelte';
 
 	type Props = {
 		open: boolean;
@@ -92,7 +93,7 @@
 </script>
 
 <Dialog.Root bind:open>
-	<Dialog.Content class="sm:max-w-lg">
+	<Dialog.Content class="grid-cols-[minmax(0,1fr)] sm:max-w-lg">
 		<Dialog.Header>
 			<Dialog.Title>{irisT("Customer access — @", $irisLocale)}{user.user_login}</Dialog.Title>
 			<Dialog.Description>
@@ -134,6 +135,12 @@
 				{:else if visible.length === 0}
 					<p class="px-3 py-4 text-center text-2xs text-muted-foreground">{irisT("No customers match.", $irisLocale)}</p>
 				{:else}
+					<SelectAllRow
+						ids={visible.map((c) => c.customer_id)}
+						{selected}
+						disabled={saving}
+						onChange={(next) => (selected = next)}
+					/>
 					<ul class="divide-y">
 						{#each visible as c (c.customer_id)}
 							<li>

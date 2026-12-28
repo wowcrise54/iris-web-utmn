@@ -36,9 +36,12 @@ import base64
 import datetime
 
 from app.business.access_controls import ac_fast_check_user_has_case_access
+from app.datamgmt.collab_db import collab_create_doc_if_missing
+from app.datamgmt.collab_db import collab_lock_doc
 from app.db import db
 from app.iris_engine.collab.render import markdown_to_ydoc_update
 from app.iris_engine.collab.render import normalize_markdown
+from app.iris_engine.collab.render import ydoc_update_is_legacy_tree
 from app.iris_engine.collab.render import ydoc_update_to_markdown
 from app.iris_engine.utils.tracker import track_activity
 from app.models.authorization import CaseAccessLevel
@@ -90,6 +93,20 @@ def _parse_doc_name(doc_name):
     return kind, obj_id
 
 
+def _sync_war_room_note_shares(war_room_id, author_id):
+    """Refresh the case mirrors of a flushed war-room note (best effort,
+    never raises)."""
+    from app.business.war_room_note_shares import war_room_note_shares_reconcile_safe
+    war_room_note_shares_reconcile_safe(war_room_id, actor_id=author_id)
+
+
+def _is_mirror_note(note):
+    """A case note mirrored from a war room (read-only case-side).
+    Ids are ints when set; anything else counts as unset."""
+    return (isinstance(getattr(note, 'mirror_source_note_id', None), int)
+            or isinstance(getattr(note, 'mirror_war_room_id', None), int))
+
+
 def resolve_doc(doc_name, user_id):
     """Look up the object referenced by `doc_name` and the caller's
     permissions.
@@ -132,9 +149,12 @@ def resolve_doc(doc_name, user_id):
         read_level = write_level or ac_fast_check_user_has_case_access(
             user_id, note.note_case_id, [CaseAccessLevel.read_only],
         )
+        # A war-room mirror is read-only from the case side whatever the
+        # caller's case access: the war room is its source of truth.
+        is_mirror = _is_mirror_note(note)
         return {'kind': kind, 'id': obj_id, 'exists': True,
                 'can_read': read_level is not None,
-                'can_write': write_level is not None,
+                'can_write': write_level is not None and not is_mirror,
                 'current_content': note.note_content}
 
     if kind == 'case-summary':
@@ -238,12 +258,57 @@ def resolve_doc(doc_name, user_id):
 #       which the v3 re-seed then froze into the doc as literal text.
 #       Marks are now Yjs formatting both ways, and the pre-parse pass
 #       turns the pseudo-XML back into markdown.
-_CURRENT_SEEDER_VERSION = 4
+#   5 — Markdown source (Oct 2026). The editor moved from TipTap to
+#       CodeMirror, which edits the markdown itself in a `Y.Text`
+#       instead of a ProseMirror tree. Version 4 rows are converted
+#       from their tree (see `_seed_markdown`), so edits not flushed
+#       yet survive; older ones re-seed from the source column.
+_CURRENT_SEEDER_VERSION = 5
+
+# The last version whose Y.Doc holds a ProseMirror tree that
+# `ydoc_update_to_markdown` still renders faithfully.
+_LAST_TREE_SEEDER_VERSION = 4
+
+
+def _is_seeded(row):
+    return row is not None and bool(row.y_state) and row.seeder_version == _CURRENT_SEEDER_VERSION
+
+
+def _seed_markdown(row, current_content):
+    """The markdown to seed `doc_name` with: its source column, unless
+    the row holds version-4 content with edits not flushed to it yet.
+
+    A tree whose render is the row's `content_md` (what the last flush
+    or seed left there) has nothing the source column lacks: seeding
+    from the column keeps its exact formatting, where the tree render
+    would be rewritten to the column on the next flush as an edit
+    nobody made.
+
+    A version-4 row that holds text already went through a server
+    write (`collab/sync.py`), which converted its tree in place: the
+    text is the whole document, unflushed edits included.
+    """
+    if row is None or not row.y_state or row.seeder_version != _LAST_TREE_SEEDER_VERSION:
+        return current_content or ''
+    state = bytes(row.y_state)
+    try:
+        stored_md = ydoc_update_to_markdown(state)
+        is_tree = ydoc_update_is_legacy_tree(state)
+    except Exception:
+        return current_content or ''
+    if not stored_md or (is_tree and stored_md == (row.content_md or '')):
+        return current_content or ''
+    return stored_md
 
 
 def ensure_snapshot(doc_name, current_content):
-    """Return the authoritative `y_state` bytes for `doc_name`, creating
-    it from the source column if this is a first open.
+    """Return the authoritative `y_state` bytes for `doc_name` and their
+    epoch, creating them from the source column if this is a first open.
+
+    The epoch identifies the Y.Doc's lineage: a re-seed replaces the
+    document with a new one, unrelated to the copies editors hold, and
+    changes the epoch. An editor must never merge a copy from another
+    epoch into the doc: Yjs would add its content next to the new one.
 
     Guarantees:
       * A `CollabDoc` row exists after this call.
@@ -253,17 +318,16 @@ def ensure_snapshot(doc_name, current_content):
         once per document, atomically — UNLESS the row's `seeder_version`
         is below `_CURRENT_SEEDER_VERSION`, in which case we re-seed
         from `current_content` so the doc picks up whatever the newer
-        parser can now express.
+        parser can now express (or, for a version-4 tree holding
+        unflushed edits, from that tree, see `_seed_markdown`).
 
     The returned bytes are what we ship in `sync-init`. Every client
     hydrates from these bytes and only these bytes — there's no
     fallback path.
     """
     row = CollabDoc.query.filter_by(doc_name=doc_name).first()
-    stored_version = getattr(row, 'seeder_version', None) if row is not None else None
-    is_current_version = stored_version == _CURRENT_SEEDER_VERSION
-    if row is not None and row.y_state and is_current_version:
-        return bytes(row.y_state)
+    if _is_seeded(row):
+        return bytes(row.y_state), row.seeder_version
 
     # Re-seed. Reaches this branch on:
     #   * first open of a doc (`row is None`),
@@ -274,26 +338,27 @@ def ensure_snapshot(doc_name, current_content):
     # the source column, because the old y_state was produced by a
     # parser that couldn't represent the new block types — keeping
     # it would leave users unable to see content they know is in
-    # `note.note_content` / `case.description` / etc.
-    seed_md = current_content or ''
+    # `note.note_content` / `case.description` / etc. Version-4 trees
+    # are the exception: they render faithfully, see `_seed_markdown`.
+    seed_md = _seed_markdown(row, current_content)
     seed_bytes = markdown_to_ydoc_update(seed_md)
 
-    if row is None:
-        row = CollabDoc(
-            doc_name=doc_name,
-            y_state=seed_bytes,
-            content_md=seed_md,
-            seeder_version=_CURRENT_SEEDER_VERSION,
-            last_flushed_at=datetime.datetime.utcnow(),
-        )
-        db.session.add(row)
-    else:
-        row.y_state = seed_bytes
-        row.content_md = seed_md
-        row.seeder_version = _CURRENT_SEEDER_VERSION
-        row.last_flushed_at = datetime.datetime.utcnow()
+    # Seeded under the row lock, and only if no concurrent join did it
+    # meanwhile: two seeds are two lineages, and the editors that got the
+    # overwritten one would send updates the stored doc can't render.
+    collab_create_doc_if_missing(doc_name)
+    row = collab_lock_doc(doc_name)
+    if _is_seeded(row):
+        state, epoch = bytes(row.y_state), row.seeder_version
+        db.session.rollback()
+        return state, epoch
+
+    row.y_state = seed_bytes
+    row.content_md = seed_md
+    row.seeder_version = _CURRENT_SEEDER_VERSION
+    row.last_flushed_at = datetime.datetime.utcnow()
     db.session.commit()
-    return seed_bytes
+    return seed_bytes, _CURRENT_SEEDER_VERSION
 
 
 def apply_wire_update(doc_name, update_b64, user_id):
@@ -308,18 +373,24 @@ def apply_wire_update(doc_name, update_b64, user_id):
     Returns None if the update is malformed or the doc has never been
     initialised (caller should have called `ensure_snapshot` first).
     """
-    row = CollabDoc.query.filter_by(doc_name=doc_name).first()
-    if row is None or not row.y_state:
-        # Should be unreachable — the socket handler calls
-        # `ensure_snapshot` on join, so every write path sees an
-        # initialised row. If we get here it's a bug in the caller.
-        return None
-
     try:
         update_bytes = base64.b64decode(update_b64) if update_b64 else b''
     except (TypeError, ValueError):
         return None
     if not update_bytes:
+        return None
+
+    # The row is locked until the commit. Socket.IO runs every event in
+    # its own greenlet, so two updates (even two keystrokes of the same
+    # editor) are merged concurrently: unlocked, both read the same
+    # state and the last write drops the other update — and with it
+    # every later update that builds on it, which then never renders.
+    row = collab_lock_doc(doc_name)
+    if row is None or not row.y_state:
+        # Should be unreachable — the socket handler calls
+        # `ensure_snapshot` on join, so every write path sees an
+        # initialised row. If we get here it's a bug in the caller.
+        db.session.rollback()
         return None
 
     from pycrdt import merge_updates
@@ -333,6 +404,7 @@ def apply_wire_update(doc_name, update_b64, user_id):
     except Exception:
         # Malformed update — drop it. Peers won't see the broadcast
         # either (caller checks the return value).
+        db.session.rollback()
         return None
 
     row.y_state = new_state
@@ -446,6 +518,9 @@ def flush_to_source(doc_name):
         note = Notes.query.filter_by(note_id=obj_id).first()
         if note is None or _source_matches(note.note_content, new_content):
             return
+        if _is_mirror_note(note):
+            # Never write a stale/rogue snapshot back into a mirror.
+            return
         title, case_id = note.note_title, note.note_case_id
         if _write_source_column(Notes, {'note_id': obj_id},
                                 {'note_content': new_content}):
@@ -473,6 +548,7 @@ def flush_to_source(doc_name):
                                 {'content': new_content}):
             _track_flush(f'updated war room note "{title}"', author_id,
                          war_room_id=war_room_id)
+            _sync_war_room_note_shares(war_room_id, author_id)
         return
 
     if kind == 'war-room-summary':

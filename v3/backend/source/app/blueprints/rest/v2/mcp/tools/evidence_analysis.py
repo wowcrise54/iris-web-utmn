@@ -16,7 +16,7 @@ from app.models.errors import BusinessProcessingError
         'file_id': {'type': 'integer', 'minimum': 1}, 'scan_id': {'type': 'integer', 'minimum': 1},
         'log_id': {'type': 'integer', 'minimum': 1}}, 'required': ['kind'], 'additionalProperties': False},
     permissions=(Permissions.standard_user,), case_scoped=True, mvp=True)
-def start(args):
+def iris_case_evidence_analyze(args):
     try:
         return projection(start_job(args['case_identifier'], iris_current_user._get_current_object(), args), graph=False)
     except (LookupError, BusinessProcessingError) as exc:
@@ -29,7 +29,7 @@ def start(args):
     input_schema={'type': 'object', 'properties': {'analysis_id': {'type': 'integer', 'minimum': 1}},
                   'required': ['analysis_id'], 'additionalProperties': False},
     permissions=(Permissions.standard_user,), case_scoped=True, mvp=True)
-def get(args):
+def iris_case_evidence_analysis_get(args):
     try:
         return projection(get_job(args['case_identifier'], args['analysis_id'], iris_current_user.id), graph=False)
     except LookupError:

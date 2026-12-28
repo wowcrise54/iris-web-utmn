@@ -4,7 +4,8 @@
 -->
 <script lang="ts">
 	import { translate as irisT, useLocale } from '$lib/i18n/context';
-	const locale = useLocale();
+	const irisLocale = useLocale();
+
 	import type { Core } from 'cytoscape';
 	import { mode } from 'mode-watcher';
 	import { minimapTransform, type MinimapBox } from './minimap';
@@ -108,7 +109,7 @@
 	style:width={`${width}px`}
 	style:height={`${height}px`}
 	class="cursor-pointer rounded-md border border-border bg-card/90 shadow-sm backdrop-blur {className}"
-	aria-label={irisT('Graph minimap', $locale)}
+	aria-label={irisT("Graph minimap", $irisLocale)}
 	onpointerdown={(e) => {
 		dragging = true;
 		(e.currentTarget as HTMLCanvasElement).setPointerCapture(e.pointerId);

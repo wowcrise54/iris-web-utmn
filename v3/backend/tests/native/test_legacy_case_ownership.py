@@ -100,7 +100,7 @@ class LegacyCaseOwnershipTests(unittest.TestCase):
         function = next(node for node in tree.body if isinstance(node, ast.FunctionDef) and node.name == 'delete_directory')
         delete_note = Mock()
         delete_row = Mock()
-        scope = dict(NoteDirectory=SimpleNamespace, delete_note=delete_note, db_delete=delete_row)
+        scope = dict(case_graph_db_delete_edges_touching=Mock(), NoteDirectory=SimpleNamespace, delete_note=delete_note, db_delete=delete_row)
         exec(compile(ast.Module(body=[function], type_ignores=[]), str(path), 'exec'), scope)
         note = SimpleNamespace(note_id=123, note_case_id=20)
         child = SimpleNamespace(id=2, case_id=10, notes=[note], subdirectories=[])

@@ -16,13 +16,13 @@
 #  along with this program; if not, write to the Free Software Foundation,
 #  Inc., 51 Franklin Street, Fifth Floor, Boston, MA  02110-1301, USA.
 
+import copy
 import datetime
 import dateutil.parser
 import os
-import pyminizip
+import pyzipper
 import random
 import re
-import shutil
 import string
 import tempfile
 from app.web import current_app
@@ -37,7 +37,10 @@ from marshmallow.exceptions import ValidationError
 from marshmallow.validate import Length
 from marshmallow.validate import OneOf
 from marshmallow.validate import Range
+from marshmallow.validate import Regexp
 from marshmallow_sqlalchemy import auto_field
+from marshmallow_sqlalchemy.fields import Related
+from marshmallow_sqlalchemy.fields import RelatedList
 from pathlib import Path
 from sqlalchemy import func
 from typing import Any
@@ -58,6 +61,7 @@ from app.datamgmt.manage.manage_tags_db import add_db_tag
 from app.datamgmt.case.case_iocs_db import get_ioc_links
 from app.datamgmt.case.case_tasks_db import get_task_assignees
 from app.iris_engine.access_control.utils import ac_mask_from_val_list
+from app.iris_engine.utils.proxy_exceptions import proxy_exceptions_errors
 from app.models.models import SavedFilter
 from app.models.models import DataStorePath
 from app.models.models import IrisModuleHook
@@ -67,11 +71,14 @@ from app.models.evidences import EvidenceTypes, CaseReceivedFile
 from app.models.models import NoteDirectory
 from app.models.models import NoteRevisions
 from app.models.assets import AssetsType, CaseAssets, AnalysisStatus
+from app.models.assets import AssetFlag
+from app.models.assets import CaseAssetFlag
 from app.models.models import CaseTasks
 from app.models.cases import Cases, CaseStatus, CaseClassification
 from app.models.cases import CasesEvent
 from app.models.banners import Banner
 from app.models.banners import BANNER_PURPOSES
+from app.models.tutorials import Tutorial
 from app.models.customers import Client
 from app.models.managed_assets import MANAGED_ASSET_CRITICALITIES
 from app.models.managed_assets import MANAGED_ASSET_ENVIRONMENTS
@@ -85,6 +92,7 @@ from app.models.iocs import Ioc
 from app.models.models import IocType
 from app.models.models import IrisModule
 from app.models.models import Notes
+from app.models.war_rooms import WarRoom
 from app.models.models import NotesGroup
 from app.models.models import ServerSettings
 from app.models.models import TaskStatus
@@ -183,6 +191,8 @@ def store_icon(file):
         show_fullpath = os.path.join(current_app.config['APP_PATH'],
                                      current_app.config['ASSET_SHOW_PATH'].strip(os.path.sep), filename)
         file.save(store_fullpath)
+        # The image ships no static/ tree since the UI moved out
+        os.makedirs(os.path.dirname(show_fullpath), exist_ok=True)
         os.symlink(store_fullpath, show_fullpath)
 
     except Exception as e:
@@ -191,7 +201,89 @@ def store_icon(file):
     return filename, 'Saved'
 
 
-class CaseNoteDirectorySchema(ma.SQLAlchemyAutoSchema):
+def _is_relationship_field(field) -> bool:
+    if isinstance(field, fields.List):
+        field = field.inner
+    return isinstance(field, (fields.Nested, Related, RelatedList))
+
+
+class ReentrantAutoSchema(ma.SQLAlchemyAutoSchema):
+    """Base of every model schema: one instance can serve concurrent loads.
+
+    marshmallow-sqlalchemy parks the row a load writes to on the schema
+    itself: load(instance=...) stores it in `self.instance` for the
+    make_instance post-load hook, and a load without one adopts whatever
+    is parked there. The v2 endpoints build their schema once per process
+    and the app runs on gevent, so a load suspended on I/O in a hook let
+    another request's load replace that row (#1173):
+
+    - an update wrote its payload into another request's alert and
+      answered with that alert;
+    - a create adopted the alert an update had parked, and overwrote it;
+    - the request whose row was replaced found it gone and built a
+      fresh, detached alert from its partial payload instead.
+
+    Each load therefore runs on a shallow copy of the schema, which keeps
+    that state private to the call. The copy shares the fields and hooks,
+    which a load only reads.
+    """
+
+    def load(self, data, *args, **kwargs):
+        return super(ReentrantAutoSchema, copy.copy(self)).load(data, *args, **kwargs)
+
+
+class IdentityPinnedLoadMixin:
+    """Keeps a load from reaching rows other than the one being written.
+
+    These schemas are load_instance=True, so marshmallow-sqlalchemy
+    resolves a load() without instance= by fetching the row whose primary
+    key is in the payload, and nested / related fields load (and modify)
+    whatever rows their own payloads point at. Callers authorise the case
+    in the URL, not the rows a body names, so:
+
+    - a create body carrying another object's id adopted and overwrote
+      that object, whatever case it lives in;
+    - an update body could move the object to another case through its
+      case foreign key, or through a nested `case` / relationship payload;
+    - nested payloads (`case`, `status`, `user`, `comments`, ...) wrote to
+      the rows they named.
+
+    Relationship fields are therefore never loaded. On update the primary
+    key and the case foreign key are pinned to the instance's own values;
+    on create the primary key is dropped, and the case foreign key is left
+    for the caller, which sets it from the authorised case.
+    """
+    _pinned_identity_field = None
+    _pinned_case_field = None
+
+    def load(self, data, *args, instance=None, **kwargs):
+        if isinstance(data, list):
+            data = [self._pin_identity(item, instance) for item in data]
+        else:
+            data = self._pin_identity(data, instance)
+        return super().load(data, *args, instance=instance, **kwargs)
+
+    def _pin_identity(self, data, instance):
+        if not isinstance(data, dict):
+            return data
+
+        data = dict(data)
+        for name, field in self.load_fields.items():
+            if _is_relationship_field(field):
+                data.pop(field.data_key or name, None)
+
+        for name in (self._pinned_identity_field, self._pinned_case_field):
+            if name is None or name not in self.load_fields:
+                continue
+            if instance is not None:
+                data[name] = getattr(instance, name)
+            elif name == self._pinned_identity_field:
+                data.pop(name, None)
+
+        return data
+
+
+class CaseNoteDirectorySchema(IdentityPinnedLoadMixin, ReentrantAutoSchema):
     """Schema for serializing and deserializing CaseNoteDirectory objects.
 
     This schema defines the fields to include when serializing and deserializing CaseNoteDirectory objects.
@@ -199,6 +291,10 @@ class CaseNoteDirectorySchema(ma.SQLAlchemyAutoSchema):
     It also includes a method for verifying the directory name.
 
     """
+    _pinned_identity_field = 'id'
+    _pinned_case_field = 'case_id'
+
+    mirror_war_room_id = auto_field('mirror_war_room_id', dump_only=True)
 
     class Meta:
         model = NoteDirectory
@@ -288,7 +384,7 @@ class SearchCaseNoteDirectorySchema(CaseNoteDirectorySchema):
         return data
 
 
-class UserApiKeySchema(ma.SQLAlchemyAutoSchema):
+class UserApiKeySchema(ReentrantAutoSchema):
     """Serialize a `UserApiKey` row.
 
     `key_hash` is excluded from dumps — it's the only value on the row
@@ -313,7 +409,7 @@ class UserApiKeySchema(ma.SQLAlchemyAutoSchema):
         unknown = EXCLUDE
 
 
-class UserSchema(ma.SQLAlchemyAutoSchema):
+class UserSchema(ReentrantAutoSchema):
     """Schema for serializing and deserializing User objects.
 
     This schema defines the fields to include when serializing and deserializing User objects.
@@ -491,13 +587,15 @@ class UserSchema(ma.SQLAlchemyAutoSchema):
         return data
 
 
-class CommentSchema(ma.SQLAlchemyAutoSchema):
+class CommentSchema(IdentityPinnedLoadMixin, ReentrantAutoSchema):
     """Schema for serializing and deserializing Comment objects.
 
     This schema defines the fields to include when serializing and deserializing Comment objects.
     It includes fields for the comment ID, the user who made the comment, the comment text, and the timestamp of the comment.
 
     """
+    _pinned_identity_field = 'comment_id'
+    _pinned_case_field = 'comment_case_id'
     user = ma.Nested(UserSchema, only=['id', 'user_name', 'user_login', 'user_email'])
 
     class Meta:
@@ -507,7 +605,7 @@ class CommentSchema(ma.SQLAlchemyAutoSchema):
         unknown = EXCLUDE
 
 
-class CaseNoteRevisionSchema(ma.SQLAlchemyAutoSchema):
+class CaseNoteRevisionSchema(ReentrantAutoSchema):
     """Schema for serializing and deserializing CaseNoteVersion objects."""
     user_name = fields.String()
 
@@ -518,21 +616,50 @@ class CaseNoteRevisionSchema(ma.SQLAlchemyAutoSchema):
         unknown = EXCLUDE
 
 
-class CaseNoteSchema(ma.SQLAlchemyAutoSchema):
+class CaseNoteSchema(IdentityPinnedLoadMixin, ReentrantAutoSchema):
     """Schema for serializing and deserializing CaseNote objects.
 
     This schema defines the fields to include when serializing and deserializing CaseNote objects.
     It includes fields for the CSRF token, group ID, group UUID, and group title.
 
     """
+    _pinned_identity_field = 'note_id'
+    _pinned_case_field = 'note_case_id'
     comments = fields.Nested('CommentSchema', many=True)
     directory = fields.Nested('CaseNoteDirectorySchema', many=False)
+    # Mirror columns are owned by the war-room note-share reconciler.
+    mirror_source_note_id = auto_field('mirror_source_note_id', dump_only=True)
+    mirror_war_room_id = auto_field('mirror_war_room_id', dump_only=True)
+    # `{war_room_id, war_room_name, source_note_id, read_only}` for a
+    # read-only war-room mirror, null for a plain case note.
+    mirror = fields.Method('_get_mirror', dump_only=True)
+
+    # Server-maintained audit trail (add_obj_history_entry): never loaded.
+    modification_history = auto_field('modification_history', dump_only=True)
 
     class Meta:
         model = Notes
         load_instance = True
         include_fk = True
         unknown = EXCLUDE
+
+    @staticmethod
+    def _get_mirror(note):
+        source_note_id = getattr(note, 'mirror_source_note_id', None)
+        war_room_id = getattr(note, 'mirror_war_room_id', None)
+        if source_note_id is None and war_room_id is None:
+            return None
+        war_room_name = None
+        if war_room_id is not None:
+            # Identity-map lookup: one query per war room, not per note.
+            war_room = db.session.get(WarRoom, war_room_id)
+            war_room_name = war_room.name if war_room else None
+        return {
+            'war_room_id': war_room_id,
+            'war_room_name': war_room_name,
+            'source_note_id': source_note_id,
+            'read_only': True,
+        }
 
     def verify_directory_id(self, data: Dict[str, Any], **kwargs: Any) -> Dict[str, Any]:
         """Verifies that the directory ID is valid.
@@ -661,7 +788,7 @@ class CaseAddNoteSchema(ma.Schema):
         return data
 
 
-class CaseGroupNoteSchema(ma.SQLAlchemyAutoSchema):
+class CaseGroupNoteSchema(ReentrantAutoSchema):
     """Schema for serializing and deserializing NotesGroup objects.
 
     This schema defines the fields to include when serializing and deserializing NotesGroup objects.
@@ -675,7 +802,7 @@ class CaseGroupNoteSchema(ma.SQLAlchemyAutoSchema):
         unknown = EXCLUDE
 
 
-class AssetTypeSchema(ma.SQLAlchemyAutoSchema):
+class AssetTypeSchema(ReentrantAutoSchema):
     """Schema for serializing and deserializing AssetsType objects.
 
     This schema defines the fields to include when serializing and deserializing AssetsType objects.
@@ -758,7 +885,7 @@ class AssetTypeSchema(ma.SQLAlchemyAutoSchema):
         return fpath
 
 
-class CaseAssetsSchema(ma.SQLAlchemyAutoSchema):
+class CaseAssetsSchema(IdentityPinnedLoadMixin, ReentrantAutoSchema):
     """Schema for serializing and deserializing CaseAssets objects.
 
     This schema defines the fields to include when serializing and deserializing CaseAssets objects.
@@ -766,6 +893,8 @@ class CaseAssetsSchema(ma.SQLAlchemyAutoSchema):
     It also includes methods for verifying the asset type ID and analysis status ID, and for merging custom attributes.
 
     """
+    _pinned_identity_field = 'asset_id'
+    _pinned_case_field = 'case_id'
     asset_name: str = auto_field('asset_name', required=True, allow_none=False)
     asset_type_id: str = auto_field('asset_type_id', required=True, allow_none=False)
     ioc_links: List[int] = fields.List(fields.Integer, required=False)
@@ -774,6 +903,13 @@ class CaseAssetsSchema(ma.SQLAlchemyAutoSchema):
     alerts = fields.Nested('AlertSchema', many=True, exclude=['assets'])
     analysis_status = fields.Nested('AnalysisStatusSchema', required=False)
     iocs = fields.Nested('IocSchemaForAPIV2', many=True, only=['ioc_id'])
+    # Flags are only writable through the dedicated flag endpoints
+    # (`asset_flags_set_for_asset`), which keep the history and the
+    # "Asset status" timeline.
+    flags = fields.Nested('CaseAssetFlagSchema', many=True, dump_only=True)
+
+    # Server-maintained audit trail (add_obj_history_entry): never loaded.
+    modification_history = auto_field('modification_history', dump_only=True)
 
     class Meta:
         model = CaseAssets
@@ -957,7 +1093,7 @@ class CaseTemplateSchema(ma.Schema):
     )
 
 
-class IocTypeSchema(ma.SQLAlchemyAutoSchema):
+class IocTypeSchema(ReentrantAutoSchema):
     """Schema for serializing and deserializing IocType objects.
 
     This schema defines the fields to include when serializing and deserializing IocType objects.
@@ -1004,7 +1140,7 @@ class IocTypeSchema(ma.SQLAlchemyAutoSchema):
         return data
 
 
-class TlpSchema(ma.SQLAlchemyAutoSchema):
+class TlpSchema(ReentrantAutoSchema):
     class Meta:
         model = Tlp
         load_instance = True
@@ -1013,7 +1149,7 @@ class TlpSchema(ma.SQLAlchemyAutoSchema):
 
 
 # TODO try to remove IocSchema and replace it by this new schema
-class IocSchemaForAPIV2(ma.SQLAlchemyAutoSchema):
+class IocSchemaForAPIV2(IdentityPinnedLoadMixin, ReentrantAutoSchema):
     """Schema for serializing and deserializing IOC objects.
 
     This schema defines the fields to include when serializing and deserializing IOC objects.
@@ -1021,6 +1157,8 @@ class IocSchemaForAPIV2(ma.SQLAlchemyAutoSchema):
     It also includes methods for verifying the format of the IOC value and merging custom attributes.
 
     """
+    _pinned_identity_field = 'ioc_id'
+    _pinned_case_field = 'case_id'
     ioc_value: str = auto_field('ioc_value', required=True, validate=Length(min=1), allow_none=False)
     ioc_enrichment: Optional[Dict[str, Any]] = auto_field('ioc_enrichment', required=False)
     ioc_type: Optional[IocTypeSchema] = ma.Nested(IocTypeSchema, required=False)
@@ -1032,6 +1170,9 @@ class IocSchemaForAPIV2(ma.SQLAlchemyAutoSchema):
         return [row._asdict() for row in ial]
 
     link = ma.Method('get_link')
+
+    # Server-maintained audit trail (add_obj_history_entry): never loaded.
+    modification_history = auto_field('modification_history', dump_only=True)
 
     class Meta:
         model = Ioc
@@ -1113,7 +1254,7 @@ class IocSchemaForAPIV2(ma.SQLAlchemyAutoSchema):
         return data
 
 
-class IocSchema(ma.SQLAlchemyAutoSchema):
+class IocSchema(IdentityPinnedLoadMixin, ReentrantAutoSchema):
     """Schema for serializing and deserializing IOC objects.
 
     This schema defines the fields to include when serializing and deserializing IOC objects.
@@ -1121,6 +1262,8 @@ class IocSchema(ma.SQLAlchemyAutoSchema):
     It also includes methods for verifying the format of the IOC value and merging custom attributes.
 
     """
+    _pinned_identity_field = 'ioc_id'
+    _pinned_case_field = 'case_id'
     ioc_value: str = auto_field('ioc_value', required=True, validate=Length(min=1), allow_none=False)
     ioc_enrichment: Optional[Dict[str, Any]] = auto_field('ioc_enrichment', required=False)
     ioc_type: Optional[IocTypeSchema] = ma.Nested(IocTypeSchema, required=False)
@@ -1129,6 +1272,9 @@ class IocSchema(ma.SQLAlchemyAutoSchema):
     # for their IOC list) needs the name to display without a second
     # round-trip to /manage/tlp.
     tlp = ma.Nested(TlpSchema, dump_only=True)
+
+    # Server-maintained audit trail (add_obj_history_entry): never loaded.
+    modification_history = auto_field('modification_history', dump_only=True)
 
     class Meta:
         model = Ioc
@@ -1210,7 +1356,7 @@ class IocSchema(ma.SQLAlchemyAutoSchema):
         return data
 
 
-class UserFullSchema(ma.SQLAlchemyAutoSchema):
+class UserFullSchema(ReentrantAutoSchema):
     """
     Schema for serializing and deserializing User objects.
 
@@ -1230,7 +1376,7 @@ class UserFullSchema(ma.SQLAlchemyAutoSchema):
         unknown = EXCLUDE
 
 
-class EventSchema(ma.SQLAlchemyAutoSchema):
+class EventSchema(IdentityPinnedLoadMixin, ReentrantAutoSchema):
     """Schema for serializing and deserializing Event objects.
 
     This schema defines the fields to include when serializing and deserializing Event objects.
@@ -1239,14 +1385,21 @@ class EventSchema(ma.SQLAlchemyAutoSchema):
     of the event.
 
     """
+    _pinned_identity_field = 'event_id'
+    _pinned_case_field = 'case_id'
     event_title: str = auto_field('event_title', required=True, validate=Length(min=2), allow_none=False)
     event_assets: List[int] = fields.List(fields.Integer, required=True, allow_none=False)
     event_iocs: List[int] = fields.List(fields.Integer, required=True, allow_none=False)
+    # Investigation graph roles, `{"<id>": "source"|"target"|"involved"}`
+    event_assets_roles = fields.Dict(keys=fields.String(), values=fields.String(
+        validate=OneOf(['source', 'target', 'involved'])), required=False, allow_none=True)
+    event_iocs_roles = fields.Dict(keys=fields.String(), values=fields.String(
+        validate=OneOf(['source', 'target', 'involved'])), required=False, allow_none=True)
     event_date: datetime = fields.DateTime("%Y-%m-%dT%H:%M:%S.%f", required=True, allow_none=False)
     event_tz: str = fields.String(required=True, allow_none=False)
     event_category_id: int = ma.Method('get_event_category_id')
     event_date_wtz: datetime = fields.DateTime("%Y-%m-%dT%H:%M:%S.%f", required=False, allow_none=False)
-    modification_history: str = auto_field('modification_history', required=False, readonly=True)
+    modification_history: str = auto_field('modification_history', dump_only=True)
     event_comments_map: List[int] = fields.List(fields.Integer, required=False, allow_none=True)
     event_sync_iocs_assets: bool = fields.Boolean(required=False)
     children = fields.Nested('EventSchema', many=True, required=False)
@@ -1290,7 +1443,7 @@ class EventSchema(ma.SQLAlchemyAutoSchema):
         """Verifies the data for the event.
 
         This method verifies that the data for the event is valid by checking that all required fields are present and
-        that the specified asset and IOC IDs are valid.
+        that the specified asset and IOC IDs are integers.
 
         Args:
             data: The data to verify.
@@ -1322,15 +1475,14 @@ class EventSchema(ma.SQLAlchemyAutoSchema):
                         field_name='event_assets',
                         type=list)
 
+        # The ids are checked against the event's case where the links are
+        # written (`events_create`, `events_update`): looked up here in
+        # every case, they told whether an asset or IOC of another case exists
         for asset in data.get('event_assets'):
 
             assert_type_mml(input_var=int(asset),
                             field_name='event_assets',
                             type=int)
-
-            ast = CaseAssets.query.filter(CaseAssets.asset_id == asset).count()
-            if not ast:
-                raise ValidationError("Invalid assets ID", field_name="event_assets")
 
         assert_type_mml(input_var=data.get('event_iocs'),
                         field_name='event_iocs',
@@ -1341,10 +1493,6 @@ class EventSchema(ma.SQLAlchemyAutoSchema):
             assert_type_mml(input_var=int(ioc),
                             field_name='event_iocs',
                             type=int)
-
-            ast = Ioc.query.filter(Ioc.ioc_id == ioc).count()
-            if not ast:
-                raise ValidationError("Invalid IOC ID", field_name="event_assets")
 
         if data.get('event_color') and data.get('event_color') not in ['#fff', '#1572E899', '#6861CE99', '#48ABF799',
                                                                        '#31CE3699', '#F2596199', '#FFAD4699']:
@@ -1390,7 +1538,7 @@ class EventSchema(ma.SQLAlchemyAutoSchema):
         return event.category[0].id
 
 
-class DSPathSchema(ma.SQLAlchemyAutoSchema):
+class DSPathSchema(ReentrantAutoSchema):
     """Schema for serializing and deserializing DataStorePath objects.
 
     This schema defines the fields to include when serializing and deserializing DataStorePath objects.
@@ -1405,7 +1553,7 @@ class DSPathSchema(ma.SQLAlchemyAutoSchema):
         unknown = EXCLUDE
 
 
-class DSFileSchema(ma.SQLAlchemyAutoSchema):
+class DSFileSchema(ReentrantAutoSchema):
     """Schema for serializing and deserializing DataStoreFile objects.
 
     This schema defines the fields to include when serializing and deserializing DataStoreFile objects.
@@ -1416,6 +1564,9 @@ class DSFileSchema(ma.SQLAlchemyAutoSchema):
     file_description: str = auto_field('file_description', allow_none=False)
     file_content: Optional[bytes] = fields.Raw(required=False)
     file_local_name: Optional[str] = auto_field('file_local_name', required=False, load_only=True)
+
+    # Server-maintained audit trail (add_obj_history_entry): never loaded.
+    modification_history = auto_field('modification_history', dump_only=True)
 
     class Meta:
         model = DataStoreFile
@@ -1532,10 +1683,10 @@ class DSFileSchema(ma.SQLAlchemyAutoSchema):
 
                     file_path = location.as_posix() + '.zip'
 
-                    shutil.copyfile(fn.name, Path(fn.name).parent / file_hash)
-
-                    pyminizip.compress((Path(fn.name).parent / file_hash).as_posix(), None, file_path, passwd, 0)
-                    os.unlink(Path(tmp.name).parent / file_hash)
+                    with pyzipper.AESZipFile(file_path, 'w', compression=pyzipper.ZIP_STORED,
+                                             encryption=pyzipper.WZ_AES) as zf:
+                        zf.setpassword(passwd.encode('utf-8'))
+                        zf.write(fn.name, arcname=file_hash)
                     os.unlink(fn.name)
 
                 except Exception as e:
@@ -1560,7 +1711,20 @@ class DSFileSchema(ma.SQLAlchemyAutoSchema):
         return file_path, file_size, file_hash
 
 
-class ServerSettingsSchema(ma.SQLAlchemyAutoSchema):
+_NO_PROXY_MAX_LENGTH = 8192
+
+
+def _validate_no_proxy(value):
+    if value is None:
+        return
+    if len(value) > _NO_PROXY_MAX_LENGTH:
+        raise ValidationError(f'At most {_NO_PROXY_MAX_LENGTH} characters')
+    invalid = proxy_exceptions_errors(value)
+    if invalid:
+        raise ValidationError(f'Not a host, domain, IP address or network: {", ".join(invalid[:5])}')
+
+
+class ServerSettingsSchema(ReentrantAutoSchema):
     """Schema for the singleton `ServerSettings` row.
 
     Every editable column on the model is declared explicitly so the
@@ -1575,6 +1739,8 @@ class ServerSettingsSchema(ma.SQLAlchemyAutoSchema):
     """
     http_proxy: Optional[str] = fields.String(required=False, allow_none=True)
     https_proxy: Optional[str] = fields.String(required=False, allow_none=True)
+    # Firefox-like "No proxy for": see `proxy_exceptions`
+    no_proxy: Optional[str] = fields.String(required=False, allow_none=True, validate=_validate_no_proxy)
     prevent_post_mod_repush: Optional[bool] = fields.Boolean(required=False)
     prevent_post_objects_repush: Optional[bool] = fields.Boolean(required=False)
     has_updates_available: Optional[bool] = fields.Boolean(dump_only=True)
@@ -1651,7 +1817,7 @@ class ServerSettingsSchema(ma.SQLAlchemyAutoSchema):
         required=False, strict=True, validate=Range(min=0, max=2_147_483_647))
     chatbot_auto_execute_read_tools: Optional[bool] = fields.Boolean(
         required=False)
-    chatbot_auto_approve_write_tools: Optional[bool] = fields.Boolean(
+    chatbot_allow_auto_approve_write_tools: Optional[bool] = fields.Boolean(
         required=False)
     chatbot_daily_token_budget_per_user: Optional[int] = fields.Integer(
         required=False, strict=True, validate=Range(min=0, max=2_147_483_647))
@@ -1692,7 +1858,7 @@ class ServerSettingsSchema(ma.SQLAlchemyAutoSchema):
                                   field_name='alert_assignment_users')
 
 
-class ChatbotPolicySchema(ma.SQLAlchemyAutoSchema):
+class ChatbotPolicySchema(ReentrantAutoSchema):
     """Admin CRUD schema for `ChatbotPolicy`.
 
     `api_key` is write-only on the wire — the frontend never receives
@@ -1710,9 +1876,9 @@ class ChatbotPolicySchema(ma.SQLAlchemyAutoSchema):
     base_url: str = auto_field('base_url', required=False)
     auto_execute_read_tools: bool = auto_field(
         'auto_execute_read_tools', required=False)
-    auto_approve_write_tools: bool = auto_field(
-        'auto_approve_write_tools', required=False)
     max_output_tokens: int = auto_field('max_output_tokens', required=False, strict=True, validate=Range(min=0, max=2_147_483_647))
+    allow_auto_approve_write_tools: bool = auto_field(
+        'allow_auto_approve_write_tools', required=False)
     max_turns_per_conversation: int = auto_field(
         'max_turns_per_conversation', required=False, strict=True, validate=Range(min=0, max=2_147_483_647))
     max_tool_calls_per_turn: int = auto_field(
@@ -1734,7 +1900,7 @@ class ChatbotPolicySchema(ma.SQLAlchemyAutoSchema):
         unknown = EXCLUDE
 
 
-class CaseChatConversationSchema(ma.SQLAlchemyAutoSchema):
+class CaseChatConversationSchema(ReentrantAutoSchema):
     """Serialize a `CaseChatConversation` row.
 
     Read-heavy schema — the SPA gets conversation metadata from GET
@@ -1756,14 +1922,21 @@ class CaseChatConversationSchema(ma.SQLAlchemyAutoSchema):
         'resolved_policy_id', dump_only=True)
     resolved_restriction_level: int = auto_field(
         'resolved_restriction_level', dump_only=True)
+    # User turns sent while the assistant was still working, not yet
+    # handed to it — the SPA shows them as queued after a reload.
+    queued_user_texts = auto_field('queued_user_texts', dump_only=True)
+    # The analyst's opt-in to skip the Approve/Deny card for writes.
+    auto_approve_write_tools: bool = auto_field(
+        'auto_approve_write_tools', dump_only=True)
 
     class Meta:
         model = CaseChatConversation
         load_instance = True
         unknown = EXCLUDE
+        exclude = ['run_token', 'run_heartbeat_at', 'interrupt_requested']
 
 
-class CaseChatMessageSchema(ma.SQLAlchemyAutoSchema):
+class CaseChatMessageSchema(ReentrantAutoSchema):
     """Serialize a `CaseChatMessage` row.
 
     `content` is JSONB Anthropic-shaped content blocks — the SPA renders
@@ -1785,7 +1958,7 @@ class CaseChatMessageSchema(ma.SQLAlchemyAutoSchema):
         unknown = EXCLUDE
 
 
-class CaseChatPendingToolCallSchema(ma.SQLAlchemyAutoSchema):
+class CaseChatPendingToolCallSchema(ReentrantAutoSchema):
     """Serialize a `CaseChatPendingToolCall` row for the Approve/Deny UI."""
     id: int = auto_field('id', dump_only=True)
     conversation_id: int = auto_field('conversation_id', dump_only=True)
@@ -1806,7 +1979,7 @@ class CaseChatPendingToolCallSchema(ma.SQLAlchemyAutoSchema):
         unknown = EXCLUDE
 
 
-class CaseChatEgressAuditSchema(ma.SQLAlchemyAutoSchema):
+class CaseChatEgressAuditSchema(ReentrantAutoSchema):
     """Serialize a `CaseChatEgressAudit` row for the admin audit page."""
     id: int = auto_field('id', dump_only=True)
     conversation_id: int = auto_field('conversation_id', dump_only=True)
@@ -1829,7 +2002,7 @@ class CaseChatEgressAuditSchema(ma.SQLAlchemyAutoSchema):
         unknown = EXCLUDE
 
 
-class ContactSchema(ma.SQLAlchemyAutoSchema):
+class ContactSchema(ReentrantAutoSchema):
     """Schema for serializing and deserializing Contact objects.
 
     This schema defines the fields to include when serializing and deserializing Contact objects.
@@ -1850,7 +2023,7 @@ class ContactSchema(ma.SQLAlchemyAutoSchema):
         unknown = EXCLUDE
 
 
-class CaseClassificationSchema(ma.SQLAlchemyAutoSchema):
+class CaseClassificationSchema(ReentrantAutoSchema):
     """Schema for serializing and deserializing CaseClassification objects.
 
     This schema defines the fields to include when serializing and deserializing CaseClassification objects.
@@ -1892,7 +2065,7 @@ class CaseClassificationSchema(ma.SQLAlchemyAutoSchema):
         return data
 
 
-class EvidenceTypeSchema(ma.SQLAlchemyAutoSchema):
+class EvidenceTypeSchema(ReentrantAutoSchema):
     """Schema for serializing and deserializing EvidenceType objects.
 
     This schema defines the fields to include when serializing and deserializing EvidenceType objects.
@@ -1933,7 +2106,7 @@ class EvidenceTypeSchema(ma.SQLAlchemyAutoSchema):
         return data
 
 
-class CaseSchema(ma.SQLAlchemyAutoSchema):
+class CaseSchema(IdentityPinnedLoadMixin, ReentrantAutoSchema):
     """Schema for serializing and deserializing Case objects.
 
     This schema defines the fields to include when serializing and deserializing Case objects.
@@ -1941,6 +2114,7 @@ class CaseSchema(ma.SQLAlchemyAutoSchema):
     initial date, and classification ID.
 
     """
+    _pinned_identity_field = 'case_id'
     case_name: str = auto_field('name', required=True, validate=Length(min=2), allow_none=False)
     case_description: str = auto_field('description', required=True, validate=Length(min=2))
     case_soc_id: int = auto_field('soc_id', required=True)
@@ -1953,6 +2127,9 @@ class CaseSchema(ma.SQLAlchemyAutoSchema):
     reviewer_id: Optional[int] = auto_field('reviewer_id', required=False, allow_none=True)
     review_status: Optional[str] = auto_field('review_status', required=False, allow_none=True)
     severity_id: Optional[int] = auto_field('severity_id', required=False, allow_none=True)
+
+    # Server-maintained audit trail (add_obj_history_entry): never loaded.
+    modification_history = auto_field('modification_history', dump_only=True)
 
     class Meta:
         model = Cases
@@ -2042,7 +2219,7 @@ class CaseSchema(ma.SQLAlchemyAutoSchema):
         return data
 
 
-class CaseStateSchema(ma.SQLAlchemyAutoSchema):
+class CaseStateSchema(ReentrantAutoSchema):
     """Schema for serializing and deserializing CaseState objects.
 
     This schema defines the fields to include when serializing and deserializing CaseState objects.
@@ -2060,7 +2237,7 @@ class CaseStateSchema(ma.SQLAlchemyAutoSchema):
         unknown = EXCLUDE
 
 
-class GlobalTasksSchema(ma.SQLAlchemyAutoSchema):
+class GlobalTasksSchema(ReentrantAutoSchema):
     """Schema for serializing and deserializing GlobalTasks objects.
 
     This schema defines the fields to include when serializing and deserializing GlobalTasks objects.
@@ -2114,7 +2291,22 @@ class GlobalTasksSchema(ma.SQLAlchemyAutoSchema):
         return data
 
 
-class CustomerSchema(ma.SQLAlchemyAutoSchema):
+_CUSTOMER_KEY_VALUES_MAX_ENTRIES = 100
+_CUSTOMER_KEY_VALUES_MAX_VALUE = 4096
+_CUSTOMER_KEY_VALUES_KEY = re.compile(r'^[A-Za-z0-9_.-]{1,64}$')
+
+
+def _customer_key_values_validate(value: Dict[str, str]) -> None:
+    if len(value) > _CUSTOMER_KEY_VALUES_MAX_ENTRIES:
+        raise ValidationError(f'At most {_CUSTOMER_KEY_VALUES_MAX_ENTRIES} key/values')
+    for key, item in value.items():
+        if not _CUSTOMER_KEY_VALUES_KEY.fullmatch(key):
+            raise ValidationError(f'Invalid key {key[:64]!r}: 1 to 64 letters, digits, "_", "." or "-"')
+        if len(item) > _CUSTOMER_KEY_VALUES_MAX_VALUE:
+            raise ValidationError(f'The value of {key} is longer than {_CUSTOMER_KEY_VALUES_MAX_VALUE} characters')
+
+
+class CustomerSchema(ReentrantAutoSchema):
     """Schema for serializing and deserializing Customer objects.
 
     This schema defines the fields to include when serializing and deserializing Customer objects.
@@ -2125,11 +2317,14 @@ class CustomerSchema(ma.SQLAlchemyAutoSchema):
     customer_description: Optional[str] = auto_field('description', allow_none=True)
     customer_sla: Optional[str] = auto_field('sla', allow_none=True)
     customer_id: int = auto_field('client_id')
+    # Not secrets: readable by every user with customers_read
+    customer_key_values = fields.Dict(keys=fields.String(), values=fields.String(), attribute='key_values',
+                                      allow_none=True, validate=_customer_key_values_validate)
 
     class Meta:
         model = Client
         load_instance = True
-        exclude = ['name', 'client_id', 'description', 'sla']
+        exclude = ['name', 'client_id', 'description', 'sla', 'key_values']
         unknown = EXCLUDE
 
     @pre_load
@@ -2217,7 +2412,27 @@ class TaskLogSchema(ma.Schema):
         unknown = EXCLUDE
 
 
-class AnalysisStatusSchema(ma.SQLAlchemyAutoSchema):
+class AssetFlagSchema(ReentrantAutoSchema):
+    """Dump-only schema of an asset flag (taxonomy entry)."""
+
+    class Meta:
+        model = AssetFlag
+        load_instance = True
+        unknown = EXCLUDE
+
+
+class CaseAssetFlagSchema(ReentrantAutoSchema):
+    """Dump-only schema of a flag set on a case asset."""
+    flag = fields.Nested('AssetFlagSchema', dump_only=True)
+
+    class Meta:
+        model = CaseAssetFlag
+        include_fk = True
+        load_instance = True
+        unknown = EXCLUDE
+
+
+class AnalysisStatusSchema(ReentrantAutoSchema):
     """Schema for serializing and deserializing AnalysisStatus objects.
 
     This schema defines the fields to include when serializing and deserializing AnalysisStatus objects.
@@ -2231,7 +2446,7 @@ class AnalysisStatusSchema(ma.SQLAlchemyAutoSchema):
         unknown = EXCLUDE
 
 
-class TaskStatusSchema(ma.SQLAlchemyAutoSchema):
+class TaskStatusSchema(ReentrantAutoSchema):
     """Schema for serializing and deserializing TaskStatus objects.
 
     This schema defines the fields to include when serializing and deserializing TaskStatus objects.
@@ -2245,19 +2460,24 @@ class TaskStatusSchema(ma.SQLAlchemyAutoSchema):
         unknown = EXCLUDE
 
 
-class CaseTaskSchema(ma.SQLAlchemyAutoSchema):
+class CaseTaskSchema(IdentityPinnedLoadMixin, ReentrantAutoSchema):
     """Schema for serializing and deserializing CaseTask objects.
 
     This schema defines the fields to include when serializing and deserializing CaseTask objects.
     It includes fields for the task title, task status ID, task assignees ID, task assignees, and CSRF token.
 
     """
+    _pinned_identity_field = 'id'
+    _pinned_case_field = 'task_case_id'
     task_title: str = auto_field('task_title', required=True, validate=Length(min=2), allow_none=False)
     task_status_id: int = auto_field('task_status_id', required=True)
     task_assignees_id: Optional[List[int]] = fields.List(fields.Integer, required=False, allow_none=True)
     task_assignees: Optional[List[Dict[str, Any]]] = fields.List(fields.Dict, required=False, allow_none=True)
     status = ma.Nested(TaskStatusSchema)
     case = ma.Nested(CaseSchema, only=['case_name', 'case_id'])
+
+    # Server-maintained audit trail (add_obj_history_entry): never loaded.
+    modification_history = auto_field('modification_history', dump_only=True)
 
     class Meta:
         model = CaseTasks
@@ -2355,16 +2575,21 @@ class CaseTaskSchema(ma.SQLAlchemyAutoSchema):
         return data
 
 
-class CaseEvidenceSchema(ma.SQLAlchemyAutoSchema):
+class CaseEvidenceSchema(IdentityPinnedLoadMixin, ReentrantAutoSchema):
     """Schema for serializing and deserializing CaseEvidence objects.
 
     This schema defines the fields to include when serializing and deserializing CaseEvidence objects.
     It includes fields for the filename and CSRF token.
 
     """
+    _pinned_identity_field = 'id'
+    _pinned_case_field = 'case_id'
     filename: str = auto_field('filename', required=True, validate=Length(min=2), allow_none=False)
     type = ma.Nested(EvidenceTypeSchema)
     user = ma.Nested(UserSchema, only=['id', 'user_name', 'user_login', 'user_email'])
+
+    # Server-maintained audit trail (add_obj_history_entry): never loaded.
+    modification_history = auto_field('modification_history', dump_only=True)
 
     class Meta:
         model = CaseReceivedFile
@@ -2406,7 +2631,7 @@ class CaseEvidenceSchema(ma.SQLAlchemyAutoSchema):
         return data
 
 
-class AuthorizationGroupSchema(ma.SQLAlchemyAutoSchema):
+class AuthorizationGroupSchema(ReentrantAutoSchema):
     """Schema for serializing and deserializing AuthorizationGroup objects.
 
     This schema defines the fields to include when serializing and deserializing AuthorizationGroup objects.
@@ -2513,7 +2738,7 @@ class AuthorizationGroupSchema(ma.SQLAlchemyAutoSchema):
         return data
 
 
-class AuthorizationOrganisationSchema(ma.SQLAlchemyAutoSchema):
+class AuthorizationOrganisationSchema(ReentrantAutoSchema):
     """Schema for serializing and deserializing AuthorizationOrganisation objects.
 
     This schema defines the fields to include when serializing and deserializing AuthorizationOrganisation objects.
@@ -2561,7 +2786,7 @@ class AuthorizationOrganisationSchema(ma.SQLAlchemyAutoSchema):
         return data
 
 
-class BasicUserSchema(ma.SQLAlchemyAutoSchema):
+class BasicUserSchema(ReentrantAutoSchema):
     """Schema for serializing and deserializing basic User objects.
 
     This schema defines the fields to include when serializing and deserializing basic User objects.
@@ -2584,7 +2809,7 @@ class BasicUserSchema(ma.SQLAlchemyAutoSchema):
         unknown = EXCLUDE
 
 
-class SeveritySchema(ma.SQLAlchemyAutoSchema):
+class SeveritySchema(ReentrantAutoSchema):
     """Schema for serializing and deserializing Severity objects.
 
     This schema defines the fields to include when serializing and deserializing Severity objects.
@@ -2598,7 +2823,7 @@ class SeveritySchema(ma.SQLAlchemyAutoSchema):
         unknown = EXCLUDE
 
 
-class AlertStatusSchema(ma.SQLAlchemyAutoSchema):
+class AlertStatusSchema(ReentrantAutoSchema):
     """Schema for serializing and deserializing AlertStatus objects.
 
     This schema defines the fields to include when serializing and deserializing AlertStatus objects.
@@ -2612,7 +2837,7 @@ class AlertStatusSchema(ma.SQLAlchemyAutoSchema):
         unknown = EXCLUDE
 
 
-class AlertResolutionSchema(ma.SQLAlchemyAutoSchema):
+class AlertResolutionSchema(ReentrantAutoSchema):
     """Schema for serializing and deserializing AlertResolution objects.
 
     This schema defines the fields to include when serializing and deserializing AlertStatus objects.
@@ -2626,7 +2851,7 @@ class AlertResolutionSchema(ma.SQLAlchemyAutoSchema):
         unknown = EXCLUDE
 
 
-class EventCategorySchema(ma.SQLAlchemyAutoSchema):
+class EventCategorySchema(ReentrantAutoSchema):
     """Schema for serializing and deserializing EventCategory objects.
 
     This schema defines the fields to include when serializing and deserializing EventCategory objects.
@@ -2648,7 +2873,7 @@ class AlertCaseSchema(ma.Schema):
         return Cases.query.filter(Cases.case_id == data.get('case_id')).first()
 
 
-class AlertSchema(ma.SQLAlchemyAutoSchema):
+class AlertSchema(ReentrantAutoSchema):
     """Schema for serializing and deserializing Alert objects.
 
     This schema defines the fields to include when serializing and deserializing Alert objects.
@@ -2674,6 +2899,9 @@ class AlertSchema(ma.SQLAlchemyAutoSchema):
     cases = fields.Pluck(AlertCaseSchema, 'case_id', many=True, required=False)
     clusters = fields.Method('_cluster_ids', dump_only=True)
     investigation_flow = fields.Method('_flow_summary', dump_only=True)
+
+    # Server-maintained audit trail (add_obj_history_entry): never loaded.
+    modification_history = auto_field('modification_history', dump_only=True)
 
     class Meta:
         model = Alert
@@ -2709,7 +2937,7 @@ class AlertSchema(ma.SQLAlchemyAutoSchema):
         return data
 
 
-class SavedFilterSchema(ma.SQLAlchemyAutoSchema):
+class SavedFilterSchema(ReentrantAutoSchema):
     """Schema for serializing and deserializing SavedFilter objects.
 
     This schema defines the fields to include when serializing and deserializing SavedFilter objects.
@@ -2724,14 +2952,14 @@ class SavedFilterSchema(ma.SQLAlchemyAutoSchema):
         unknown = EXCLUDE
 
 
-class IrisModuleSchema(ma.SQLAlchemyAutoSchema):
+class IrisModuleSchema(ReentrantAutoSchema):
     class Meta:
         model = IrisModule
         load_instance = True
         unknown = EXCLUDE
 
 
-class ModuleHooksSchema(ma.SQLAlchemyAutoSchema):
+class ModuleHooksSchema(ReentrantAutoSchema):
     """Schema for serializing and deserializing ModuleHooks objects.
 
     This schema defines the fields to include when serializing and deserializing ModuleHooks objects.
@@ -2746,7 +2974,7 @@ class ModuleHooksSchema(ma.SQLAlchemyAutoSchema):
         unknown = EXCLUDE
 
 
-class TagsSchema(ma.SQLAlchemyAutoSchema):
+class TagsSchema(ReentrantAutoSchema):
     class Meta:
         model = Tags
         load_instance = True
@@ -2755,7 +2983,7 @@ class TagsSchema(ma.SQLAlchemyAutoSchema):
         unknown = EXCLUDE
 
 
-class ReviewStatusSchema(ma.SQLAlchemyAutoSchema):
+class ReviewStatusSchema(ReentrantAutoSchema):
     class Meta:
         model = ReviewStatus
         load_instance = True
@@ -2764,7 +2992,7 @@ class ReviewStatusSchema(ma.SQLAlchemyAutoSchema):
         unknown = EXCLUDE
 
 
-class CaseProtagonistSchema(ma.SQLAlchemyAutoSchema):
+class CaseProtagonistSchema(ReentrantAutoSchema):
     """Schema for serializing and deserializing CaseProtagonist objects."""
 
     class Meta:
@@ -2780,7 +3008,7 @@ class CaseProtagonistSchema(ma.SQLAlchemyAutoSchema):
 # * POST /api/v2/cases
 # * GET /api/v2/cases/{identifier}
 # TODO The objective could then be to remove CaseSchema and CaseDetailsSchema
-class CaseSchemaForAPIV2(ma.SQLAlchemyAutoSchema):
+class CaseSchemaForAPIV2(ReentrantAutoSchema):
     """Schema for serializing and deserializing Case objects.
 
     This schema defines the fields to include when serializing and deserializing Case objects.
@@ -2839,6 +3067,30 @@ class CaseSchemaForAPIV2(ma.SQLAlchemyAutoSchema):
         unknown = EXCLUDE
 
     @pre_load
+    def custom_attributes_merge(self, data: Dict[str, Any], **kwargs: Any) -> Dict[str, Any]:
+        """Merge the submitted custom attribute values into the stored ones.
+
+        Clients send bare values (`{tab: {field: value}}`) while objects persist
+        `{tab: {field: {type, value, mandatory}}}`. Without the merge, the
+        load-instance assignment replaced the whole column: type information was
+        lost and tabs the client did not send (e.g. written by modules) were
+        deleted. Runs as pre_load because, with `load_instance`, the instance
+        already carries the submitted dict by post_load time.
+        """
+        new_attr = data.get('custom_attributes') if isinstance(data, dict) else None
+        if new_attr is None:
+            return data
+
+        assert_type_mml(input_var=new_attr,
+                        field_name='custom_attributes',
+                        type=dict)
+
+        instance = getattr(self, 'instance', None)
+        case_identifier = getattr(instance, 'case_id', None)
+        data['custom_attributes'] = merge_custom_attributes(new_attr, case_identifier, 'case')
+        return data
+
+    @pre_load
     def classification_filter(self, data: Dict[str, Any], **kwargs: Any) -> Dict[str, Any]:
         """Filters out empty classification IDs.
 
@@ -2888,7 +3140,7 @@ class CaseSchemaForAPIV2(ma.SQLAlchemyAutoSchema):
         raise ValidationError('Invalid client id', field_name='case_customer_id')
 
 
-class CaseDetailsSchema(ma.SQLAlchemyAutoSchema):
+class CaseDetailsSchema(ReentrantAutoSchema):
     """Schema for serializing and deserializing Case objects in details."""
     client = ma.Nested(CustomerSchema)
     owner = ma.Nested(UserSchema, only=['id', 'user_name', 'user_login', 'user_email'])
@@ -2921,6 +3173,9 @@ class CaseDetailsSchema(ma.SQLAlchemyAutoSchema):
     status_name = ma.Method('get_status_name')
     protagonists = ma.Method('get_protagonists')
 
+    # Server-maintained audit trail (add_obj_history_entry): never loaded.
+    modification_history = auto_field('modification_history', dump_only=True)
+
     class Meta:
         model = Cases
         include_fk = True
@@ -2929,7 +3184,7 @@ class CaseDetailsSchema(ma.SQLAlchemyAutoSchema):
         unknown = EXCLUDE
 
 
-class UserSchemaForAPIV2(ma.SQLAlchemyAutoSchema):
+class UserSchemaForAPIV2(ReentrantAutoSchema):
     """Schema for serializing and deserializing User objects.
 
     This schema defines the fields to include when serializing and deserializing User objects.
@@ -3125,14 +3380,14 @@ class UserSchemaForAPIV2(ma.SQLAlchemyAutoSchema):
         return data
 
 
-class AlertClusterStatusSchema(ma.SQLAlchemyAutoSchema):
+class AlertClusterStatusSchema(ReentrantAutoSchema):
     class Meta:
         model = AlertClusterStatus
         load_instance = True
         unknown = EXCLUDE
 
 
-class AlertClusterSchema(ma.SQLAlchemyAutoSchema):
+class AlertClusterSchema(ReentrantAutoSchema):
     status = ma.Nested(AlertClusterStatusSchema, dump_only=True)
     severity = ma.Nested(SeveritySchema, dump_only=True)
     customer = ma.Nested(CustomerSchema, dump_only=True)
@@ -3140,6 +3395,9 @@ class AlertClusterSchema(ma.SQLAlchemyAutoSchema):
     alert_ids = fields.Method('_alert_ids', dump_only=True)
     investigation_flow = fields.Method('_flow_summary', dump_only=True)
     source_rule = fields.Method('_source_rule_summary', dump_only=True)
+
+    # Server-maintained audit trail (add_obj_history_entry): never loaded.
+    modification_history = auto_field('modification_history', dump_only=True)
 
     class Meta:
         model = AlertCluster
@@ -3215,7 +3473,7 @@ def _validate_rule_conditions(payload):
         raise ValidationError('rule_conditions.group_by must be a list of field names')
 
 
-class ClusterRuleSchema(ma.SQLAlchemyAutoSchema):
+class ClusterRuleSchema(ReentrantAutoSchema):
     class Meta:
         model = ClusterRule
         include_fk = True
@@ -3241,7 +3499,7 @@ class ClusterRuleSchema(ma.SQLAlchemyAutoSchema):
         return data
 
 
-class InvestigationFlowStepSchema(ma.SQLAlchemyAutoSchema):
+class InvestigationFlowStepSchema(ReentrantAutoSchema):
     # `flow_id` is set by the route from the URL path (see
     # `flow_step_create` in `app/business/investigation_flows.py`), so the
     # client must not have to repeat it in the body. Without this override
@@ -3258,7 +3516,7 @@ class InvestigationFlowStepSchema(ma.SQLAlchemyAutoSchema):
         unknown = EXCLUDE
 
 
-class InvestigationFlowSchema(ma.SQLAlchemyAutoSchema):
+class InvestigationFlowSchema(ReentrantAutoSchema):
     steps = ma.Nested(InvestigationFlowStepSchema, many=True)
 
     class Meta:
@@ -3301,7 +3559,7 @@ class InvestigationFlowSchema(ma.SQLAlchemyAutoSchema):
         return data
 
 
-class AlertInvestigationProgressSchema(ma.SQLAlchemyAutoSchema):
+class AlertInvestigationProgressSchema(ReentrantAutoSchema):
     completed_by = ma.Nested(UserSchema, only=['id', 'user_name', 'user_login'], dump_only=True)
 
     class Meta:
@@ -3311,7 +3569,7 @@ class AlertInvestigationProgressSchema(ma.SQLAlchemyAutoSchema):
         unknown = EXCLUDE
 
 
-class AlertClusterInvestigationProgressSchema(ma.SQLAlchemyAutoSchema):
+class AlertClusterInvestigationProgressSchema(ReentrantAutoSchema):
     completed_by = ma.Nested(UserSchema, only=['id', 'user_name', 'user_login'], dump_only=True)
 
     class Meta:
@@ -3321,7 +3579,7 @@ class AlertClusterInvestigationProgressSchema(ma.SQLAlchemyAutoSchema):
         unknown = EXCLUDE
 
 
-class BannerSchema(ma.SQLAlchemyAutoSchema):
+class BannerSchema(ReentrantAutoSchema):
     """Marshmallow schema for the admin-managed top banners.
 
     `purpose` is validated against the same tuple the DB `CHECK` uses so
@@ -3368,7 +3626,145 @@ class BannerSchema(ma.SQLAlchemyAutoSchema):
                                   field_name='end_at')
 
 
-class ManagedAssetSchema(ma.SQLAlchemyAutoSchema):
+_TUTORIAL_VAR_NAME = re.compile(r'^[A-Za-z_][A-Za-z0-9_]{0,63}$')
+_TUTORIAL_ANCHOR_MAX = 500
+
+
+def _validate_tutorial_app_path(value: str) -> None:
+    # `goTo` and wait paths are app paths the SPA navigates to or
+    # compares against. Anything that could leave the app (`//host`,
+    # `\\host`, `javascript:`) is refused.
+    if not value.startswith('/') or value.startswith('//') or '\\' in value:
+        raise ValidationError('Must be a path inside IRIS, starting with a single "/"')
+
+
+def _validate_tutorial_anchor(value: Any) -> None:
+    anchors = value if isinstance(value, list) else [value]
+    if not anchors or len(anchors) > 5:
+        raise ValidationError('Give between 1 and 5 anchors')
+    for anchor in anchors:
+        if not isinstance(anchor, str) or not 0 < len(anchor) <= _TUTORIAL_ANCHOR_MAX:
+            raise ValidationError(f'Each anchor must be a string of 1 to {_TUTORIAL_ANCHOR_MAX} characters')
+
+
+def _validate_tutorial_fill_value(value: Any) -> None:
+    if isinstance(value, bool):
+        return
+    if not isinstance(value, str) or len(value) > 2000:
+        raise ValidationError('Must be a string of at most 2000 characters, or a boolean')
+
+
+def _validate_tutorial_capture(value: Dict[str, str]) -> None:
+    if len(value) > 10:
+        raise ValidationError('At most 10 captured values per step')
+    for name in value:
+        if not _TUTORIAL_VAR_NAME.match(name):
+            raise ValidationError(f'"{name}" is not a valid value name (letters, digits, _)')
+
+
+class TutorialWaitSchema(Schema):
+    """What a tutorial step waits for before moving on by itself.
+
+    Mirrors `StepWait` in the SPA (`src/lib/tutorials/types.ts`): an API
+    call that succeeded, a page the user reached, or an element that
+    appeared. Which fields are required depends on `kind`.
+    """
+
+    kind = fields.String(required=True, validate=OneOf(('api', 'route', 'element')))
+    method = fields.String(validate=OneOf(('POST', 'PUT', 'PATCH', 'DELETE')))
+    path = fields.String(validate=[Length(min=1, max=500), _validate_tutorial_app_path])
+    capture = fields.Dict(keys=fields.String(), values=fields.String(validate=Length(min=1, max=200)),
+                          validate=_validate_tutorial_capture)
+    anchor = fields.String(validate=Length(min=1, max=_TUTORIAL_ANCHOR_MAX))
+
+    class Meta:
+        unknown = EXCLUDE
+
+    @validates_schema
+    def _check_kind_fields(self, data: Dict[str, Any], **kwargs: Any) -> None:
+        kind = data.get('kind')
+        if kind == 'api':
+            if 'method' not in data:
+                raise ValidationError('Required for an API wait', field_name='method')
+            if 'path' not in data:
+                raise ValidationError('Required for an API wait', field_name='path')
+        elif kind == 'route' and 'path' not in data:
+            raise ValidationError('Required for a page wait', field_name='path')
+        elif kind == 'element' and 'anchor' not in data:
+            raise ValidationError('Required for an element wait', field_name='anchor')
+
+    @post_load
+    def _drop_foreign_fields(self, data: Dict[str, Any], **kwargs: Any) -> Dict[str, Any]:
+        # Keep only what the chosen kind reads, so switching the kind in
+        # the editor does not leave stale fields behind.
+        allowed = {'api': ('method', 'path', 'capture'), 'route': ('path',), 'element': ('anchor',)}
+        keep = allowed.get(data['kind'], ())
+        return {key: value for key, value in data.items() if key == 'kind' or key in keep}
+
+
+class TutorialFillSchema(Schema):
+    anchor = fields.String(required=True, validate=Length(min=1, max=_TUTORIAL_ANCHOR_MAX))
+    label = fields.String(required=True, validate=Length(min=1, max=100))
+    value = fields.Raw(required=True, validate=_validate_tutorial_fill_value)
+
+    class Meta:
+        unknown = EXCLUDE
+
+
+class TutorialStepSchema(Schema):
+    """One step of a tutorial — the SPA's `TutorialStep`, camelCase on the wire."""
+
+    title = fields.String(required=True, validate=Length(min=1, max=200))
+    body = fields.String(required=True, validate=Length(max=4000))
+    anchor = fields.Raw(validate=_validate_tutorial_anchor)
+    go_to = fields.String(data_key='goTo', validate=[Length(min=1, max=500), _validate_tutorial_app_path])
+    fills = fields.List(fields.Nested(TutorialFillSchema), validate=Length(max=10))
+    wait_for = fields.Nested(TutorialWaitSchema, data_key='waitFor')
+
+    class Meta:
+        unknown = EXCLUDE
+
+    @pre_load
+    def _blank_optionals_to_missing(self, data: Dict[str, Any], **kwargs: Any) -> Dict[str, Any]:
+        # The editor sends `""` / `null` / `[]` for an optional left empty.
+        if not isinstance(data, dict):
+            return data
+        return {key: value for key, value in data.items()
+                if key in ('title', 'body') or value not in ('', None, [])}
+
+
+class TutorialSchema(ReentrantAutoSchema):
+    """Marshmallow schema for admin-authored tutorials.
+
+    `steps` is validated step by step so a malformed row can never reach
+    the catalogue; a published tutorial needs at least one step.
+    """
+
+    title = fields.String(required=True, validate=Length(min=1, max=200))
+    summary = fields.String(load_default='', validate=Length(max=1000))
+    duration = fields.String(load_default='', validate=Length(max=32))
+    steps = fields.List(fields.Nested(TutorialStepSchema), load_default=list,
+                        validate=Length(max=100))
+    published = fields.Boolean(load_default=False)
+    # The built-in tutorial this row is the administrator's version of.
+    builtin_id = fields.String(allow_none=True, load_default=None,
+                               validate=[Length(min=1, max=64), Regexp(r'^[a-z0-9-]+$')])
+
+    class Meta:
+        model = Tutorial
+        load_instance = True
+        include_fk = True
+        exclude = ('created_by',)
+        unknown = EXCLUDE
+
+    @validates_schema
+    def _check_publishable(self, data: Dict[str, Any], partial: Any = None, **kwargs: Any) -> None:
+        if data.get('published') and 'steps' in data and not data['steps']:
+            raise ValidationError('A published tutorial needs at least one step',
+                                  field_name='steps')
+
+
+class ManagedAssetSchema(ReentrantAutoSchema):
     """The customer-bounded asset registry row (Manage > Assets).
 
     `client_id` and `asset_type_id` are loadable but the routes strip
@@ -3482,6 +3878,9 @@ class ManagedAssetDetailSchema(ManagedAssetSchema):
     last_seen_at = fields.DateTime(dump_only=True, allow_none=True)
     compromise_status_id = fields.Integer(dump_only=True, allow_none=True)
     compromised_at = fields.DateTime(dump_only=True, allow_none=True)
+    # Compact tags of the registry vulnerability findings, highest severity
+    # first; null without the vulnerability read permission.
+    vulnerabilities = fields.List(fields.Dict(), dump_only=True, allow_none=True)
 
 
 class ManagedAssetSightingSchema(Schema):

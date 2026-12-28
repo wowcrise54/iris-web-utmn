@@ -3,7 +3,7 @@ from sqlalchemy import BigInteger, Column, ForeignKey, JSON, String, Text
 from app.db import db
 
 
-class WarRoomDecision(db.Model):
+class LegacyWarRoomDecision(db.Model):
     __tablename__ = 'war_room_decision'
 
     id = Column(BigInteger, primary_key=True)

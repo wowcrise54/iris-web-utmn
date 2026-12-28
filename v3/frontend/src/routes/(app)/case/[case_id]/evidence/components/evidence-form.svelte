@@ -80,7 +80,7 @@
 								value={formData.type_id ? String(formData.type_id) : ''}
 								options={typeOptions}
 								placeholder={irisT("Select type", $irisLocale)}
-								searchPlaceholder="Search type..."
+								searchPlaceholder={irisT("Search type...", $irisLocale)}
 								onChange={(value) => updateField('type_id', Number(value))}
 							/>
 						</div>

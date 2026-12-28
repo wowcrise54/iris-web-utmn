@@ -1,4 +1,7 @@
 <script lang="ts">
+	import { translate as irisT, useLocale } from '$lib/i18n/context';
+	const irisLocale = useLocale();
+
 	import {
 		HistoryIcon,
 		PencilIcon,
@@ -9,7 +12,8 @@
 		TagIcon,
 		ClockIcon
 	} from 'lucide-svelte';
-	import { fade, slide } from 'svelte/transition';
+	import { fade } from 'svelte/transition';
+	import { slideIfShown } from '$lib/utils/transitions';
 	import UserAvatar from '$lib/components/common/UserAvatar.svelte';
 	import { Badge } from '$lib/components/ui/badge';
 	import { cn } from '$lib/utils';
@@ -185,7 +189,7 @@
 		{#if historyEvents.length > 0}
 			<Badge variant="secondary" class="px-2 py-0.5">
 				{historyEvents.length}
-				{historyEvents.length === 1 ? 'event' : 'events'}
+				{historyEvents.length === 1 ? irisT("event", $irisLocale) : irisT("events", $irisLocale)}
 			</Badge>
 		{/if}
 	</header>
@@ -194,7 +198,7 @@
 		<div class="space-y-4">
 			{#each historyEvents as event, index (event.timestamp)}
 				{@const IconComponent = getActionIcon(event.action)}
-				<div class="group relative" in:slide={{ duration: 300, delay: index * 50 }}>
+				<div class="group relative" in:slideIfShown={{ duration: 300, delay: index * 50 }}>
 					{#if index < historyEvents.length - 1}
 						<div class="absolute bottom-0 left-3 top-8 w-0.5 bg-border/50 group-last:hidden"></div>
 					{/if}

@@ -27,10 +27,10 @@ from datetime import datetime
 
 from app.models.errors import BusinessProcessingError
 from app.blueprints.iris_user import iris_current_user
-from docx_generator.docx_generator import DocxGenerator
 from docx_generator.exceptions import rendering_error
 
 from app import app
+from app.business.case_graph import case_graph_report_context
 from app.business.cases import cases_export_to_json
 
 from app.datamgmt.activities.activities_db import get_auto_activities
@@ -41,6 +41,7 @@ from app.iris_engine.utils.tracker import track_activity
 from app.models.models import CaseTemplateReport
 
 from app.business.reports.ImageHandler import ImageHandler
+from app.business.reports.docx_rendering import IrisDocxGenerator
 from app.business.reports.naming import build_report_filename
 from app.business.reports.naming import resolve_output_path
 from app.iris_engine.utils.common import IrisJinjaEnv
@@ -64,6 +65,10 @@ def _get_case_info(case_identifier):
     case_info['date'] = datetime.utcnow().strftime("%Y-%m-%d")
     customer_name = case_info['case'].get('client').get('customer_name')
     case_info['case']['for_customer'] = f'{customer_name} (legacy::use client.customer_name)'
+
+    # Investigation graph: `graph` ({nodes, edges}) and `graph_snapshot`
+    # (base64 PNG of the report-default view, or None)
+    case_info.update(case_graph_report_context(case_identifier))
 
     return case_info
 
@@ -173,11 +178,11 @@ class IrisMakeDocReport:
         try:
 
             if not self._safe_mode:
-                image_handler = ImageHandler(template=None, base_path='/')
+                image_handler = ImageHandler(template=None, base_path='/', case_identifier=self._caseid)
             else:
                 image_handler = None
 
-            generator = DocxGenerator(image_handler=image_handler)
+            generator = IrisDocxGenerator(image_handler=image_handler)
             generator.generate_docx("/",
                                     os.path.join(app.config['TEMPLATES_PATH'], report.internal_reference),
                                     case_info,

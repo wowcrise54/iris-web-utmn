@@ -30,6 +30,7 @@ from sqlalchemy import CheckConstraint
 from sqlalchemy import Column
 from sqlalchemy import DateTime
 from sqlalchemy import ForeignKey
+from sqlalchemy import Index
 from sqlalchemy import Integer
 from sqlalchemy import String
 from sqlalchemy import Text
@@ -40,6 +41,7 @@ from sqlalchemy.dialects.postgresql import UUID
 from sqlalchemy.orm import relationship
 
 from app.db import db
+from app.models.categories import ObjectCategory
 
 
 class WarRoomState(enum.Enum):
@@ -93,8 +95,19 @@ class WarRoom(db.Model):
     archived_at = Column(DateTime, nullable=True)
     archived_by_id = Column(BigInteger, ForeignKey('user.id'), nullable=True)
     custom_attributes = Column(JSONB, nullable=True)
+    # SitRep rhythm. NULL = no cadence; the UI shows "next SitRep due"
+    # and nags `sitrep_reminder_minutes` before the deadline.
+    sitrep_cadence_minutes = Column(Integer, nullable=True)
+    sitrep_reminder_minutes = Column(Integer, nullable=True)
+    # Filing only, no effect on access. See migration e5b2c8d1f4a7.
+    category_id = Column(BigInteger, ForeignKey('object_category.id', ondelete='SET NULL'),
+                         nullable=True, index=True)
+    # Widgets of the war-room board, see `business/war_room_board_widgets.py`.
+    # NULL = the default board.
+    board = Column(JSONB, nullable=True)
 
     created_by = relationship('User', foreign_keys=[created_by_id])
+    category = relationship(ObjectCategory)
     closed_by = relationship('User', foreign_keys=[closed_by_id])
     archived_by = relationship('User', foreign_keys=[archived_by_id])
     severity = relationship('Severity')
@@ -298,6 +311,14 @@ class WarRoomTimelineEvent(db.Model):
     # as the case-notes / alert-cluster modification history so the
     # existing history dialog can render both without branching.
     modification_history = Column(JSONB, nullable=True)
+    # Events written by a tracker (see `business/war_room_tracker_timelines.py`)
+    # about a case item are only shown to the room members who can read
+    # one of `visibility_case_ids`; about a registry asset, to those whose
+    # Assets Manager scope holds `visibility_managed_asset_id`. NULL = no
+    # restriction beyond the war-room ACL.
+    tracker_id = Column(BigInteger, ForeignKey('war_room_tracker.id', ondelete='SET NULL'), nullable=True)
+    visibility_case_ids = Column(JSONB, nullable=True)
+    visibility_managed_asset_id = Column(BigInteger, nullable=True)
     created_at = Column(DateTime, nullable=False, server_default=text('now()'))
     created_by_id = Column(BigInteger, ForeignKey('user.id'), nullable=True)
 
@@ -664,6 +685,25 @@ class WarRoomTask(db.Model):
                           backref='subtasks')
 
 
+class WarRoomTaskTeam(db.Model):
+    """A war-room task assigned to a team of the same room.
+
+    On top of the single `WarRoomTask.assignee_id`: a task can have one
+    person and any number of teams. Same-room is enforced by the
+    business layer.
+    """
+    __tablename__ = 'war_room_task_team'
+
+    task_id = Column(BigInteger,
+                     ForeignKey('war_room_task.task_id', ondelete='CASCADE'),
+                     primary_key=True, nullable=False)
+    team_id = Column(BigInteger,
+                     ForeignKey('war_room_team.team_id', ondelete='CASCADE'),
+                     primary_key=True, nullable=False, index=True)
+    assigned_at = Column(DateTime, nullable=False, server_default=text('now()'))
+    assigned_by_id = Column(BigInteger, ForeignKey('user.id', ondelete='SET NULL'), nullable=True)
+
+
 class WarRoomNoteFolder(db.Model):
     """Folder in a war-room notes tree.
 
@@ -785,6 +825,30 @@ class WarRoomSitRep(db.Model):
     authored_by = relationship('User')
 
 
+class WarRoomDatastorePath(db.Model):
+    """Folder of the war-room datastore, same shape as the case
+    `DataStorePath`: one root folder per war room (`path_is_root`, created
+    on first use) and the others hanging off it through `path_parent_id`.
+
+    Folders exist in the database only — the bytes of the files stay
+    where they were uploaded, so moving a file or a folder never touches
+    the disk.
+    """
+    __tablename__ = 'war_room_datastore_path'
+
+    path_id = Column(BigInteger, primary_key=True)
+    war_room_id = Column(BigInteger,
+                         ForeignKey('war_room.war_room_id', ondelete='CASCADE'),
+                         nullable=False, index=True)
+    path_name = Column(Text, nullable=False)
+    path_parent_id = Column(BigInteger,
+                            ForeignKey('war_room_datastore_path.path_id', ondelete='CASCADE'),
+                            nullable=True)
+    path_is_root = Column(Boolean, nullable=False, server_default=text('false'))
+
+    war_room = relationship('WarRoom')
+
+
 class WarRoomDatastoreFile(db.Model):
     """File stored in the war-room datastore.
 
@@ -794,6 +858,9 @@ class WarRoomDatastoreFile(db.Model):
     war-room level live here; files belonging to a specific attached
     case still live in that case's existing datastore and are surfaced
     in the unified view as virtual rows joined from the cases.
+
+    `file_parent_id` is the folder holding the file; NULL (files uploaded
+    before folders existed, or whose folder vanished) means the root.
     """
     __tablename__ = 'war_room_datastore_file'
 
@@ -810,6 +877,415 @@ class WarRoomDatastoreFile(db.Model):
     uploaded_at = Column(DateTime, nullable=False, server_default=text('now()'))
     uploaded_by_id = Column(BigInteger, ForeignKey('user.id'), nullable=True)
     tags = Column(Text, nullable=True)
+    file_parent_id = Column(BigInteger,
+                            ForeignKey('war_room_datastore_path.path_id', ondelete='SET NULL'),
+                            nullable=True, index=True)
 
     war_room = relationship('WarRoom')
     uploaded_by = relationship('User')
+
+
+WAR_ROOM_DECISION_STATUSES = ('proposed', 'approved', 'rejected', 'superseded')
+
+WAR_ROOM_DECISION_VERDICTS = ('approved', 'rejected')
+
+
+class WarRoomDecision(db.Model):
+    """Entry of the war-room decision register (displayed `D-<number>`).
+
+    A decision can be promoted from a `/decision` chat message
+    (`chat_message_id`), carries a target date & time (`target_at`,
+    naive UTC) and an optional approver list. "Overdue" is computed:
+    `target_at` in the past, not implemented, still proposed/approved.
+    """
+    __tablename__ = 'v3_war_room_decision'
+    __table_args__ = (
+        UniqueConstraint('war_room_id', 'number', name='uq_war_room_decision_number'),
+        CheckConstraint("status IN ('proposed', 'approved', 'rejected', 'superseded')",
+                        name='ck_war_room_decision_status'),
+    )
+
+    decision_id = Column(BigInteger, primary_key=True)
+    war_room_id = Column(BigInteger,
+                         ForeignKey('war_room.war_room_id', ondelete='CASCADE'),
+                         nullable=False, index=True)
+    number = Column(Integer, nullable=False)
+    title = Column(String(256), nullable=False)
+    rationale = Column(Text, nullable=True)
+    status = Column(String(16), nullable=False, server_default=text("'proposed'"))
+    target_at = Column(DateTime, nullable=True)
+    owner_id = Column(BigInteger, ForeignKey('user.id', ondelete='SET NULL'), nullable=True)
+    supersedes_id = Column(BigInteger,
+                           ForeignKey('v3_war_room_decision.decision_id', ondelete='SET NULL'),
+                           nullable=True)
+    chat_message_id = Column(BigInteger,
+                             ForeignKey('war_room_chat_message.message_id', ondelete='SET NULL'),
+                             nullable=True)
+    decided_at = Column(DateTime, nullable=True)
+    decided_by_id = Column(BigInteger, ForeignKey('user.id', ondelete='SET NULL'), nullable=True)
+    implemented_at = Column(DateTime, nullable=True)
+    implemented_by_id = Column(BigInteger, ForeignKey('user.id', ondelete='SET NULL'), nullable=True)
+    created_at = Column(DateTime, nullable=False, server_default=text('now()'))
+    created_by_id = Column(BigInteger, ForeignKey('user.id', ondelete='SET NULL'), nullable=True)
+    updated_at = Column(DateTime, nullable=False, server_default=text('now()'))
+
+    war_room = relationship('WarRoom')
+    owner = relationship('User', foreign_keys=[owner_id])
+    decided_by = relationship('User', foreign_keys=[decided_by_id])
+    implemented_by = relationship('User', foreign_keys=[implemented_by_id])
+    created_by = relationship('User', foreign_keys=[created_by_id])
+    supersedes = relationship('WarRoomDecision', remote_side=[decision_id])
+    approvers = relationship('WarRoomDecisionApprover', back_populates='decision',
+                             cascade='all, delete-orphan', passive_deletes=True)
+
+
+class WarRoomDecisionApprover(db.Model):
+    """Approver of a decision and their verdict (NULL = pending)."""
+    __tablename__ = 'war_room_decision_approver'
+
+    decision_id = Column(BigInteger,
+                         ForeignKey('v3_war_room_decision.decision_id', ondelete='CASCADE'),
+                         primary_key=True, nullable=False)
+    user_id = Column(BigInteger, ForeignKey('user.id', ondelete='CASCADE'),
+                     primary_key=True, nullable=False)
+    verdict = Column(String(16), nullable=True)
+    comment = Column(Text, nullable=True)
+    responded_at = Column(DateTime, nullable=True)
+
+    decision = relationship('WarRoomDecision', back_populates='approvers')
+    user = relationship('User')
+
+
+class WarRoomDecisionCase(db.Model):
+    """Cases a decision applies to (subset of the attached cases)."""
+    __tablename__ = 'war_room_decision_case'
+
+    decision_id = Column(BigInteger,
+                         ForeignKey('v3_war_room_decision.decision_id', ondelete='CASCADE'),
+                         primary_key=True, nullable=False)
+    case_id = Column(BigInteger, ForeignKey('cases.case_id', ondelete='CASCADE'),
+                     primary_key=True, nullable=False, index=True)
+
+
+class WarRoomDecisionAsset(db.Model):
+    """Case assets a decision applies to (e.g. "keep SP-FARM-02 online")."""
+    __tablename__ = 'war_room_decision_asset'
+
+    decision_id = Column(BigInteger,
+                         ForeignKey('v3_war_room_decision.decision_id', ondelete='CASCADE'),
+                         primary_key=True, nullable=False)
+    asset_id = Column(BigInteger, ForeignKey('case_assets.asset_id', ondelete='CASCADE'),
+                      primary_key=True, nullable=False, index=True)
+
+
+class WarRoomStagedObject(db.Model):
+    """Asset or IOC spotted in the war room but not yet pushed to a case.
+
+    `payload` holds the allow-listed asset/IOC fields; pushing creates
+    the object in each target case through the regular case business
+    functions and then drops the staged row.
+    """
+    __tablename__ = 'war_room_staged_object'
+    __table_args__ = (
+        CheckConstraint("object_type IN ('asset', 'ioc')", name='ck_war_room_staged_object_type'),
+    )
+
+    id = Column(BigInteger, primary_key=True)
+    war_room_id = Column(BigInteger,
+                         ForeignKey('war_room.war_room_id', ondelete='CASCADE'),
+                         nullable=False, index=True)
+    object_type = Column(String(8), nullable=False)
+    payload = Column(JSONB, nullable=False)
+    proposed_case_ids = Column(JSONB, nullable=True)
+    note = Column(Text, nullable=True)
+    source_message_id = Column(BigInteger,
+                               ForeignKey('war_room_chat_message.message_id', ondelete='SET NULL'),
+                               nullable=True)
+    created_at = Column(DateTime, nullable=False, server_default=text('now()'))
+    created_by_id = Column(BigInteger, ForeignKey('user.id', ondelete='SET NULL'), nullable=True)
+
+    created_by = relationship('User')
+
+
+class WarRoomManagedAsset(db.Model):
+    """Registry asset (Assets Manager) attached to a war room's scope.
+
+    The attachment does not need a case: `case_id` and `vulnerability_id`
+    are optional links, so an asset can be in scope on its own, for an
+    attached case, for a catalogue vulnerability, or both. The same asset
+    can be attached several times with different links; NULLS NOT
+    DISTINCT keeps a single unlinked row per asset. Both links cascade: a
+    SET NULL could collide with that uniqueness and make the delete fail.
+    """
+    __tablename__ = 'war_room_managed_asset'
+    __table_args__ = (
+        UniqueConstraint('war_room_id', 'managed_asset_id', 'case_id', 'vulnerability_id',
+                         name='uq_war_room_managed_asset', postgresql_nulls_not_distinct=True),
+    )
+
+    id = Column(BigInteger, primary_key=True)
+    war_room_id = Column(BigInteger,
+                         ForeignKey('war_room.war_room_id', ondelete='CASCADE'),
+                         nullable=False, index=True)
+    managed_asset_id = Column(BigInteger,
+                              ForeignKey('managed_asset.managed_asset_id', ondelete='CASCADE'),
+                              nullable=False, index=True)
+    case_id = Column(BigInteger, ForeignKey('cases.case_id', ondelete='CASCADE'), nullable=True)
+    vulnerability_id = Column(BigInteger,
+                              ForeignKey('vulnerability.vulnerability_id', ondelete='CASCADE'),
+                              nullable=True, index=True)
+    note = Column(Text, nullable=True)
+    added_at = Column(DateTime, nullable=False, server_default=text('now()'))
+    added_by_id = Column(BigInteger, ForeignKey('user.id', ondelete='SET NULL'), nullable=True)
+
+
+class WarRoomIoc(db.Model):
+    """IOC held by the war room itself, without any case.
+
+    Listed in the scope IOC table next to the IOCs of the attached cases
+    (same indicator key: trimmed, lower-cased value, whatever the type)
+    and pushed to cases on demand. Kept apart from `ioc`, whose rows are
+    always read as belonging to a case. One row per indicator and room:
+    the unique index hashes the key, as values can be longer than a btree
+    entry allows.
+    """
+    __tablename__ = 'war_room_ioc'
+    __table_args__ = (
+        Index('uq_war_room_ioc_value', 'war_room_id', text('md5(lower(btrim(ioc_value)))'), unique=True),
+    )
+
+    id = Column(BigInteger, primary_key=True)
+    war_room_id = Column(BigInteger,
+                         ForeignKey('war_room.war_room_id', ondelete='CASCADE'),
+                         nullable=False, index=True)
+    ioc_value = Column(Text, nullable=False)
+    ioc_type_id = Column(Integer, ForeignKey('ioc_type.type_id', ondelete='RESTRICT'), nullable=False)
+    ioc_tlp_id = Column(Integer, ForeignKey('tlp.tlp_id', ondelete='SET NULL'), nullable=True)
+    ioc_description = Column(Text, nullable=True)
+    ioc_tags = Column(Text, nullable=True)
+    created_at = Column(DateTime, nullable=False, server_default=text('now()'))
+    created_by_id = Column(BigInteger, ForeignKey('user.id', ondelete='SET NULL'), nullable=True)
+    updated_at = Column(DateTime, nullable=False, server_default=text('now()'))
+    updated_by_id = Column(BigInteger, ForeignKey('user.id', ondelete='SET NULL'), nullable=True)
+
+
+class WarRoomNoteShare(db.Model):
+    """Share of a war-room note (or folder subtree) with attached cases.
+
+    `delivery='mirror'` keeps a read-only copy of every shared note in a
+    locked "War room · <name>" directory of each target case, rewritten
+    whenever the source changes. `delivery='copy'` is a one-time copy;
+    the row is kept for audit only. `scope='all'` targets every case
+    attached to the room (now and later); `scope='cases'` targets the
+    `WarRoomNoteShareCase` rows.
+    """
+    __tablename__ = 'war_room_note_share'
+    __table_args__ = (
+        CheckConstraint('(note_id IS NULL) <> (folder_id IS NULL)', name='ck_war_room_note_share_target'),
+        CheckConstraint("scope IN ('all', 'cases')", name='ck_war_room_note_share_scope'),
+        CheckConstraint("delivery IN ('mirror', 'copy')", name='ck_war_room_note_share_delivery'),
+    )
+
+    share_id = Column(BigInteger, primary_key=True)
+    war_room_id = Column(BigInteger,
+                         ForeignKey('war_room.war_room_id', ondelete='CASCADE'),
+                         nullable=False, index=True)
+    note_id = Column(BigInteger, ForeignKey('war_room_note.note_id', ondelete='CASCADE'),
+                     nullable=True, index=True)
+    folder_id = Column(BigInteger, ForeignKey('war_room_note_folder.id', ondelete='CASCADE'),
+                       nullable=True, index=True)
+    scope = Column(String(8), nullable=False, server_default=text("'cases'"))
+    include_future = Column(Boolean, nullable=False, default=False, server_default=text('false'))
+    delivery = Column(String(8), nullable=False, server_default=text("'mirror'"))
+    created_at = Column(DateTime, nullable=False, server_default=text('now()'))
+    created_by_id = Column(BigInteger, ForeignKey('user.id', ondelete='SET NULL'), nullable=True)
+    updated_at = Column(DateTime, nullable=False, server_default=text('now()'))
+
+    created_by = relationship('User')
+    cases = relationship('WarRoomNoteShareCase', cascade='all, delete-orphan', passive_deletes=True)
+
+
+class WarRoomNoteShareCase(db.Model):
+    """Target case of a `scope='cases'` note share."""
+    __tablename__ = 'war_room_note_share_case'
+
+    share_id = Column(BigInteger,
+                      ForeignKey('war_room_note_share.share_id', ondelete='CASCADE'),
+                      primary_key=True, nullable=False)
+    case_id = Column(BigInteger, ForeignKey('cases.case_id', ondelete='CASCADE'),
+                     primary_key=True, nullable=False, index=True)
+
+
+class WarRoomTaskCaseLink(db.Model):
+    """Fan-out of a war-room task into a case task, one per case."""
+    __tablename__ = 'war_room_task_case_link'
+    __table_args__ = (
+        UniqueConstraint('task_id', 'case_id', name='uq_war_room_task_case_link'),
+    )
+
+    id = Column(BigInteger, primary_key=True)
+    task_id = Column(BigInteger,
+                     ForeignKey('war_room_task.task_id', ondelete='CASCADE'),
+                     nullable=False, index=True)
+    case_id = Column(BigInteger, ForeignKey('cases.case_id', ondelete='CASCADE'),
+                     nullable=False, index=True)
+    case_task_id = Column(BigInteger, ForeignKey('case_tasks.id', ondelete='CASCADE'),
+                          nullable=False, index=True)
+    created_at = Column(DateTime, nullable=False, server_default=text('now()'))
+    created_by_id = Column(BigInteger, ForeignKey('user.id', ondelete='SET NULL'), nullable=True)
+
+
+WAR_ROOM_TRACKER_SOURCES = ('manual', 'assets', 'iocs', 'customers', 'cases', 'registry_assets')
+
+WAR_ROOM_TRACKER_ITEM_TYPES = ('asset', 'ioc', 'customer', 'case', 'managed_asset')
+
+
+class WarRoomTrackerStep(db.Model):
+    """Step a row of any tracker of the war room can carry (several at
+    once). Names are unique per room, case-insensitively."""
+    __tablename__ = 'war_room_tracker_step'
+    __table_args__ = (
+        Index('uq_war_room_tracker_step_name', 'war_room_id', text('lower(name)'), unique=True),
+    )
+
+    id = Column(BigInteger, primary_key=True)
+    war_room_id = Column(BigInteger,
+                         ForeignKey('war_room.war_room_id', ondelete='CASCADE'),
+                         nullable=False, index=True)
+    name = Column(String(64), nullable=False)
+    description = Column(Text, nullable=True)
+    color = Column(String(16), nullable=False, server_default=text("'slate'"))
+    icon = Column(String(64), nullable=True)
+    sort_order = Column(Integer, nullable=False, server_default=text('0'))
+    created_at = Column(DateTime, nullable=False, server_default=text('now()'))
+
+
+class WarRoomTracker(db.Model):
+    """User-defined tab of the war-room scope.
+
+    `source='manual'` rows are added by hand; any other source mirrors
+    the war room (assets, IOCs, customers, cases, registry assets): its
+    rows are computed on read and only their state is stored, lazily, in
+    `WarRoomTrackerRow`. `step_ids` restricts the steps offered (NULL =
+    every step of the room), `columns` holds the extra columns.
+    `timeline_sync` (NULL = off) sends the row changes or states to the
+    timelines, see `business/war_room_tracker_timelines.py`."""
+    __tablename__ = 'war_room_tracker'
+    __table_args__ = (
+        CheckConstraint("source IN ('manual', 'assets', 'iocs', 'customers', 'cases', 'registry_assets')",
+                        name='ck_war_room_tracker_source'),
+    )
+
+    id = Column(BigInteger, primary_key=True)
+    war_room_id = Column(BigInteger,
+                         ForeignKey('war_room.war_room_id', ondelete='CASCADE'),
+                         nullable=False, index=True)
+    name = Column(String(128), nullable=False)
+    icon = Column(String(64), nullable=True)
+    description = Column(Text, nullable=True)
+    source = Column(String(32), nullable=False)
+    step_ids = Column(JSONB, nullable=True)
+    columns = Column(JSONB, nullable=False, server_default=text("'[]'::jsonb"))
+    show_asset_flags = Column(Boolean, nullable=False, default=False, server_default=text('false'))
+    timeline_sync = Column(JSONB, nullable=True)
+    sort_order = Column(Integer, nullable=False, server_default=text('0'))
+    created_by_id = Column(BigInteger, ForeignKey('user.id', ondelete='SET NULL'), nullable=True)
+    created_at = Column(DateTime, nullable=False, server_default=text('now()'))
+    updated_at = Column(DateTime, nullable=False, server_default=text('now()'))
+
+
+class WarRoomTrackerRow(db.Model):
+    """A manual row, or the stored state of a mirrored item.
+
+    Item rows point at `(item_type, item_id)`, with an optional custom
+    `label`; free-text rows have no item and a `label`. A manual tracker
+    can hold several rows of one item, a mirror at most one (the
+    business layer locks the tracker before creating it)."""
+    __tablename__ = 'war_room_tracker_row'
+    __table_args__ = (
+        Index('ix_war_room_tracker_row_item', 'tracker_id', 'item_type', 'item_id'),
+    )
+
+    id = Column(BigInteger, primary_key=True)
+    tracker_id = Column(BigInteger,
+                        ForeignKey('war_room_tracker.id', ondelete='CASCADE'),
+                        nullable=False, index=True)
+    item_type = Column(String(32), nullable=True)
+    item_id = Column(BigInteger, nullable=True)
+    label = Column(Text, nullable=True)
+    note = Column(Text, nullable=True)
+    values = Column(JSONB, nullable=False, server_default=text("'{}'::jsonb"))
+    sort_order = Column(Integer, nullable=False, server_default=text('0'))
+    created_by_id = Column(BigInteger, ForeignKey('user.id', ondelete='SET NULL'), nullable=True)
+    created_at = Column(DateTime, nullable=False, server_default=text('now()'))
+    updated_by_id = Column(BigInteger, ForeignKey('user.id', ondelete='SET NULL'), nullable=True)
+    updated_at = Column(DateTime, nullable=True)
+
+
+class WarRoomTrackerRowStep(db.Model):
+    """A step currently set on a tracker row."""
+    __tablename__ = 'war_room_tracker_row_step'
+
+    row_id = Column(BigInteger,
+                    ForeignKey('war_room_tracker_row.id', ondelete='CASCADE'),
+                    primary_key=True, nullable=False)
+    step_id = Column(BigInteger,
+                     ForeignKey('war_room_tracker_step.id', ondelete='CASCADE'),
+                     primary_key=True, nullable=False, index=True)
+    set_by_id = Column(BigInteger, ForeignKey('user.id', ondelete='SET NULL'), nullable=True)
+    set_at = Column(DateTime, nullable=False, server_default=text('now()'))
+
+
+class WarRoomTrackerRowEvent(db.Model):
+    """One change of a tracker row (who, when, what). `action` is one of
+    created, step_added, step_removed, note_changed, value_changed,
+    label_changed. `in_timeline`: handled by a `changes` timeline sync,
+    live or by the backfill (`war_room_trackers_timeline_sync`)."""
+    __tablename__ = 'war_room_tracker_row_event'
+
+    id = Column(BigInteger, primary_key=True)
+    tracker_id = Column(BigInteger,
+                        ForeignKey('war_room_tracker.id', ondelete='CASCADE'),
+                        nullable=False, index=True)
+    row_id = Column(BigInteger,
+                    ForeignKey('war_room_tracker_row.id', ondelete='CASCADE'),
+                    nullable=False, index=True)
+    user_id = Column(BigInteger, ForeignKey('user.id', ondelete='SET NULL'), nullable=True)
+    created_at = Column(DateTime, nullable=False, server_default=text('now()'))
+    action = Column(String(32), nullable=False)
+    details = Column(JSONB, nullable=True)
+    in_timeline = Column(Boolean, nullable=False, default=False, server_default=text('false'))
+
+
+class WarRoomTrackerRowTimelineEvent(db.Model):
+    """The timeline event holding the state of a tracker row (`state`
+    sync mode), one per case timeline (`case_id`, `case_event_id`) or for
+    the war-room timeline (`case_id` NULL, `war_room_event_id`). An event
+    deleted from its timeline leaves its id NULL: the next change writes a
+    new one."""
+    __tablename__ = 'war_room_tracker_row_timeline_event'
+
+    id = Column(BigInteger, primary_key=True)
+    row_id = Column(BigInteger,
+                    ForeignKey('war_room_tracker_row.id', ondelete='CASCADE'),
+                    nullable=False, index=True)
+    case_id = Column(BigInteger, ForeignKey('cases.case_id', ondelete='CASCADE'), nullable=True)
+    case_event_id = Column(BigInteger, ForeignKey('cases_events.event_id', ondelete='SET NULL'), nullable=True)
+    war_room_event_id = Column(BigInteger, ForeignKey('war_room_timeline_event.id', ondelete='SET NULL'),
+                               nullable=True)
+    updated_at = Column(DateTime, nullable=False, server_default=text('now()'))
+
+
+class TrackerTemplate(db.Model):
+    """Global bundle of tracker steps and tracker definitions, applied to
+    a war room by merging the steps by name and creating the trackers."""
+    __tablename__ = 'tracker_template'
+
+    id = Column(BigInteger, primary_key=True)
+    name = Column(String(128), nullable=False, unique=True)
+    description = Column(Text, nullable=True)
+    steps = Column(JSONB, nullable=False, server_default=text("'[]'::jsonb"))
+    trackers = Column(JSONB, nullable=False, server_default=text("'[]'::jsonb"))
+    created_by_id = Column(BigInteger, ForeignKey('user.id', ondelete='SET NULL'), nullable=True)
+    created_at = Column(DateTime, nullable=False, server_default=text('now()'))
+    updated_at = Column(DateTime, nullable=False, server_default=text('now()'))

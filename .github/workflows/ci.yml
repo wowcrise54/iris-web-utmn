@@ -85,6 +85,20 @@ jobs:
           MAXPATROL_TEST_POSTGRES_URL: postgresql://iris_test:local_ci_only@127.0.0.1:${{ job.services.postgres.ports['5432'] }}/iris_tests
         run: python -m pytest tests -o 'python_files=test_*.py' -q -rs
 
+  v3-source-tests:
+    name: IRIS 3.0.0 upstream tests on FastAPI
+    runs-on: ubuntu-24.04
+    timeout-minutes: 25
+    permissions:
+      contents: read
+    steps:
+      - uses: actions/checkout@v4
+      - name: Build isolated backend test image
+        working-directory: v3/backend
+        run: docker build --target unit-tests -f docker/webApp/Dockerfile.standalone -t iris-source-tests:ci .
+      - name: Run source tests without external services
+        run: docker run --rm --network none iris-source-tests:ci
+
   v3-frontend:
     name: IRIS v3 frontend
     runs-on: ubuntu-24.04

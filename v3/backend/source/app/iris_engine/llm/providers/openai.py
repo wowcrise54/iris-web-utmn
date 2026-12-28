@@ -135,8 +135,13 @@ class OpenAIProvider(LLMProvider):
         messages: list[ChatMessage],
         tools: list[ToolSpec],
         max_tokens: int | None = 4096,
+        session_id: str | None = None,
     ) -> Iterator[LLMEvent]:
         body = self._build_body(model, system, messages, tools, max_tokens)
+        if session_id:
+            from app.iris_engine.llm.prompt_cache import prompt_cache_markers_wanted
+            if prompt_cache_markers_wanted(model):
+                body['messages'] = _with_cache_markers(body['messages'])
         request_bytes = len(json.dumps(body, allow_nan=False).encode('utf-8'))
         logger.info('llm_input request_bytes=%d message_count=%d tool_count=%d',
                     request_bytes, len(body['messages']), len(tools),
@@ -148,6 +153,8 @@ class OpenAIProvider(LLMProvider):
         }
         if self._api_key:
             headers['Authorization'] = f'Bearer {self._api_key}'
+        if session_id:
+            headers['x-session-id'] = session_id
         url = self.api_url('chat/completions')
 
         try:
@@ -181,6 +188,7 @@ class OpenAIProvider(LLMProvider):
             prompt_tokens: int | None = None
             completion_tokens: int | None = None
             cache_read_tokens: int | None = None
+            cache_creation_tokens: int | None = None
 
             for chunk in _iter_openai_chunks(resp):
                 usage = chunk.get('usage')
@@ -189,8 +197,9 @@ class OpenAIProvider(LLMProvider):
                     completion_tokens = usage.get('completion_tokens')
                     # Cache hits (`prompt_tokens_details.cached_tokens`) —
                     # emitted on models with automatic prompt caching. OpenAI
-                    # has no cache-write concept, so `cache_creation_tokens`
-                    # stays None here.
+                    # compatible providers may also report cache writes.
+                    if usage.get('cache_creation_input_tokens') is not None:
+                        cache_creation_tokens = usage['cache_creation_input_tokens']
                     details = usage.get('prompt_tokens_details') or {}
                     if details.get('cached_tokens') is not None:
                         cache_read_tokens = details['cached_tokens']
@@ -259,6 +268,7 @@ class OpenAIProvider(LLMProvider):
                 prompt_tokens=prompt_tokens,
                 completion_tokens=completion_tokens,
                 cache_read_tokens=cache_read_tokens,
+                cache_creation_tokens=cache_creation_tokens,
             )
         finally:
             resp.close()
@@ -293,6 +303,42 @@ class OpenAIProvider(LLMProvider):
         return body
 
 
+def _with_cache_markers(wire: list[dict[str, Any]]) -> list[dict[str, Any]]:
+    """Claude's prompt-cache breakpoints (see `prompt_cache`) in the
+    OpenAI wire format gateways such as LiteLLM pass on to Anthropic: on
+    the system message and the user / tool messages the breakpoints pick,
+    whose text becomes a content part carrying `cache_control`."""
+    marked = [_cache_marked(m) for m in wire]
+    out = list(wire)
+    if wire and wire[0].get('role') == 'system' and marked[0] is not None:
+        out[0] = marked[0]
+    from app.iris_engine.llm.prompt_cache import prompt_cache_breakpoints
+    for index in prompt_cache_breakpoints(
+            [(m.get('role'), marked[i] is not None) for i, m in enumerate(wire)]):
+        out[index] = marked[index]
+    return out
+
+
+def _cache_marked(message: dict[str, Any]) -> dict[str, Any] | None:
+    from app.iris_engine.llm.prompt_cache import CACHE_CONTROL
+    """`message` with a breakpoint on its last non-empty text, or None
+    when it has no text to carry one."""
+    content = message.get('content')
+    if isinstance(content, str):
+        if not content:
+            return None
+        return {**message, 'content': [
+            {'type': 'text', 'text': content, 'cache_control': dict(CACHE_CONTROL)}]}
+    if isinstance(content, list):
+        for i in range(len(content) - 1, -1, -1):
+            part = content[i]
+            if part.get('type') == 'text' and part.get('text'):
+                parts = list(content)
+                parts[i] = {**part, 'cache_control': dict(CACHE_CONTROL)}
+                return {**message, 'content': parts}
+    return None
+
+
 def _serialize_tool(t: ToolSpec) -> dict[str, Any]:
     return {
         'type': 'function',
@@ -316,10 +362,7 @@ def _ours_to_openai_messages(m: ChatMessage) -> list[dict[str, Any]]:
     role = m.role
     blocks = m.content or []
     if role == 'user':
-        # User messages are always plain text — flatten any content
-        # blocks into a single string.
-        text = _blocks_to_text(blocks)
-        return [{'role': 'user', 'content': text}]
+        return [{'role': 'user', 'content': _user_content(blocks)}]
     if role == 'assistant':
         text = _blocks_to_text(blocks)
         tool_calls: list[dict[str, Any]] = []
@@ -357,6 +400,28 @@ def _ours_to_openai_messages(m: ChatMessage) -> list[dict[str, Any]]:
             })
         return out
     return []
+
+
+def _user_content(blocks: list[dict[str, Any]]) -> str | list[dict[str, Any]]:
+    """A plain string, unless the analyst attached an image or a PDF:
+    then content parts, the files as data URLs."""
+    if not any(b.get('type') in ('image', 'document') for b in blocks):
+        return _blocks_to_text(blocks)
+    parts: list[dict[str, Any]] = []
+    for b in blocks:
+        kind = b.get('type')
+        source = b.get('source') or {}
+        if kind == 'text':
+            parts.append({'type': 'text', 'text': b.get('text') or ''})
+        elif kind == 'image':
+            url = f"data:{source.get('media_type')};base64,{source.get('data')}"
+            parts.append({'type': 'image_url', 'image_url': {'url': url}})
+        elif kind == 'document':
+            parts.append({'type': 'file', 'file': {
+                'filename': b.get('title') or 'document.pdf',
+                'file_data': f"data:{source.get('media_type')};base64,{source.get('data')}",
+            }})
+    return parts
 
 
 def _blocks_to_text(blocks: list[dict[str, Any]]) -> str:

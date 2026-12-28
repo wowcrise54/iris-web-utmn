@@ -139,7 +139,7 @@
 					{#if loading && !row}
 						<Skeleton class="h-6 w-2/3" />
 					{:else}
-						{row?.case_name ?? seed?.case_name ?? 'Untitled case'}
+						{row?.case_name ?? seed?.case_name ?? irisT("Untitled case", $irisLocale)}
 					{/if}
 				</Dialog.Title>
 			</div>
@@ -223,7 +223,7 @@
 						<CheckCircle2Icon class="size-3" /><span>{irisT("Reviewer", $irisLocale)}</span>
 					</div>
 					<div class="text-sm font-medium">
-						{row?.reviewer?.user_name ?? row?.reviewer?.user_login ?? 'Unassigned'}
+						{row?.reviewer?.user_name ?? row?.reviewer?.user_login ?? irisT("Unassigned", $irisLocale)}
 						{#if row?.review_status?.status_name}
 							<span class="ml-1 text-2xs text-muted-foreground"
 								>({row.review_status.status_name})</span

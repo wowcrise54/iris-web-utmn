@@ -186,7 +186,7 @@
 				{/if}
 				<span class="text-muted-foreground">
 					{totalVotes}
-					{totalVotes === 1 ? 'vote' : 'votes'}
+					{totalVotes === 1 ? irisT("vote", $irisLocale) : irisT("votes", $irisLocale)}
 				</span>
 			</div>
 		</div>

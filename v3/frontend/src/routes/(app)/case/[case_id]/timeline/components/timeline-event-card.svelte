@@ -11,12 +11,17 @@
 		FileSymlinkIcon,
 		FlagIcon,
 		ForwardIcon,
+		MoveRightIcon,
 		GitBranchPlusIcon,
 		MessageSquareIcon,
 		MoreVerticalIcon,
+		SplineIcon,
 		Trash2Icon
 	} from 'lucide-svelte';
+	import { goto } from '$app/navigation';
 	import type { CaseTimelineEvent } from '$lib/services/case-timeline.service';
+	import type { HookOption } from '$lib/services/hooks.service';
+	import { hookOptionKey } from '$lib/utils/hooks';
 	import { Button } from '$lib/components/ui/button';
 	import {
 		DropdownMenu,
@@ -34,8 +39,10 @@
 	import MarkDownPreview from '$lib/components/common/MarkDown/MarkDownPreview.svelte';
 	import Chip from '$lib/components/common/MarkDown/Chip.svelte';
 	import { toast } from '$lib/stores/toast.store';
-	import { getSharedEventId, getSharedEventUrl } from '../helpers';
+	import { getGraphUrlForEvents, getHighlightedEventIds, getSharedEventUrl } from '../helpers';
 	import Highlight from './highlight.svelte';
+	import { eventAccentColor } from '../event-color';
+	import { eventFlow, formatEventFlow } from '$lib/utils/event-roles';
 
 	type Props = {
 		event: CaseTimelineEvent;
@@ -57,6 +64,8 @@
 		onComments: (eventId: number) => void;
 		onDuplicate: (eventId: number) => void;
 		onDelete: (eventId: number) => void;
+		hookOptions?: HookOption[];
+		onRunHook?: (eventId: number, hookOption: HookOption) => void;
 		canEdit?: boolean;
 	};
 
@@ -80,6 +89,8 @@
 		onComments,
 		onDuplicate,
 		onDelete,
+		hookOptions = [],
+		onRunHook = () => {},
 		canEdit = true
 	}: Props = $props();
 
@@ -92,7 +103,9 @@
 	);
 	const fullDateLabel = $derived(formatDateTime(event.event_date));
 	const hasChildren = $derived(childCount > 0);
-	const isShared = $derived(event.event_id === getSharedEventId());
+	// Direction given by the graph roles of the links (`WS01 → DC01`).
+	const flow = $derived(eventFlow(event.assets, event.iocs));
+	const isShared = $derived(getHighlightedEventIds().includes(event.event_id));
 
 	const tags = $derived(
 		(event.event_tags ?? '')
@@ -101,33 +114,9 @@
 			.filter(Boolean)
 	);
 
-	// Color stripe for the event card. Prefer the user-defined color; fall
-	// back to a deterministic palette keyed off the category name so the
-	// timeline still reads as color-coded when nobody set a color.
-	const categoryPalette = [
-		'#3b82f6', // blue
-		'#10b981', // emerald
-		'#f59e0b', // amber
-		'#ef4444', // red
-		'#8b5cf6', // violet
-		'#06b6d4', // cyan
-		'#ec4899', // pink
-		'#84cc16', // lime
-		'#f97316', // orange
-		'#14b8a6' // teal
-	];
-
-	const hashString = (s: string): number => {
-		let h = 0;
-		for (let i = 0; i < s.length; i++) h = (h * 31 + s.charCodeAt(i)) >>> 0;
-		return h;
-	};
-
-	const accentColor = $derived(
-		event.event_color && event.event_color.trim()
-			? event.event_color
-			: categoryPalette[hashString(event.category_name ?? 'Unspecified') % categoryPalette.length]
-	);
+	// Color stripe for the event card: the user-defined color, else the
+	// category's palette color.
+	const accentColor = $derived(eventAccentColor(event));
 
 	let menuOpen = $state(false);
 
@@ -343,7 +332,7 @@
 									</TooltipTrigger>
 									<TooltipContent>
 										{commentsCount}
-										{commentsCount === 1 ? 'comment' : 'comments'}
+										{commentsCount === 1 ? irisT("comment", $irisLocale) : irisT("comments", $irisLocale)}
 									</TooltipContent>
 								</Tooltip>
 							</TooltipProvider>
@@ -372,6 +361,16 @@
 						>
 							<MarkDownPreview markdown={event.event_content} />
 						</div>
+					{/if}
+
+					{#if flow}
+						<p
+							class="mt-1.5 flex min-w-0 items-center gap-1 text-2xs text-muted-foreground"
+							title={`Source: ${flow.sources.join(', ') || '—'} · Target: ${flow.targets.join(', ') || '—'}`}
+						>
+							<MoveRightIcon class="h-3 w-3 shrink-0 text-orange-500 dark:text-orange-400" />
+							<span class="truncate font-medium text-foreground/80">{formatEventFlow(flow)}</span>
+						</p>
 					{/if}
 
 					{#if (event.assets?.length ?? 0) > 0 || (event.iocs?.length ?? 0) > 0 || tags.length > 0}
@@ -431,10 +430,10 @@
 						>
 							{#if folded}
 								<ChevronRightIcon class="size-3" />
-								{irisT("Show", $irisLocale)} {childCount} {irisT("child", $irisLocale)} {childCount === 1 ? 'event' : 'events'}
+								{irisT("Show", $irisLocale)} {childCount} {irisT("child", $irisLocale)} {childCount === 1 ? irisT("event", $irisLocale) : irisT("events", $irisLocale)}
 							{:else}
 								<ChevronDownIcon class="size-3" />
-								{irisT("Hide child", $irisLocale)} {childCount === 1 ? 'event' : 'events'}
+								{irisT("Hide child", $irisLocale)} {childCount === 1 ? irisT("event", $irisLocale) : irisT("events", $irisLocale)}
 							{/if}
 						</button>
 					{/if}
@@ -531,6 +530,9 @@
 							<DropdownMenuItem onclick={copyMarkdownLink}>
 								<FileSymlinkIcon class="mr-2 size-3.5" /> {irisT("Markdown link", $irisLocale)}
 							</DropdownMenuItem>
+							<DropdownMenuItem onclick={() => goto(getGraphUrlForEvents([event.event_id]))}>
+								<SplineIcon class="mr-2 size-3.5" /> {irisT("Show in graph", $irisLocale)}
+							</DropdownMenuItem>
 							{#if canEdit}
 								<DropdownMenuItem onclick={() => onDuplicate(event.event_id)}>
 									<CopyIcon class="mr-2 size-3.5" /> {irisT("Duplicate", $irisLocale)}
@@ -539,6 +541,14 @@
 								<DropdownMenuItem class="text-red-500" onclick={() => onDelete(event.event_id)}>
 									<Trash2Icon class="mr-2 size-3.5" /> {irisT("Delete", $irisLocale)}
 								</DropdownMenuItem>
+								{#if hookOptions.length}
+									<Separator />
+									{#each hookOptions as hookOption (hookOptionKey(hookOption))}
+										<DropdownMenuItem onclick={() => onRunHook(event.event_id, hookOption)}>
+											{hookOption.manual_hook_ui_name}
+										</DropdownMenuItem>
+									{/each}
+								{/if}
 							{/if}
 						</DropdownMenuContent>
 					</DropdownMenu>

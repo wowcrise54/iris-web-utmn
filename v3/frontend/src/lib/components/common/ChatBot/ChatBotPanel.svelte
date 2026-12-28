@@ -26,6 +26,7 @@
 	} from 'lucide-svelte';
 	import { Button } from '$lib/components/ui/button';
 	import { Skeleton } from '$lib/components/ui/skeleton';
+	import { Switch } from '$lib/components/ui/switch';
 	import { toast } from '$lib/components/ui/toast';
 	import { CHAT_PANEL_CTX, type ChatPanelContext } from '$lib/contexts/chat-panel.context.svelte';
 	import ChatMessage from './components/ChatMessage.svelte';
@@ -66,12 +67,10 @@
 	});
 
 	const streaming = $derived(chat.state.streamingConversationId != null);
-	const disabled = $derived(
-		streaming ||
-			chat.state.pendingToolCalls.length > 0 ||
-			chat.state.progress?.stage === 'awaiting_approval'
-	);
-
+	// Never locked by a run or by writes awaiting approval: a turn sent
+	// mid-run is queued for the run's next step, and one sent over
+	// pending writes denies them (the analyst has moved on).
+	const disabled = $derived(chat.state.loading);
 	const progressLabels = {
 		waiting_model: 'Waiting for model response',
 		responding: 'Writing response',
@@ -85,6 +84,24 @@
 	const progressLabel = $derived(
 		progress ? irisT(progressLabels[progress.stage], $irisLocale) : ''
 	);
+
+
+	// True in the initial-latency window: the user just sent and the
+	// stream is running but nothing has arrived yet. Drives the
+	// standalone thinking bubble; once text or tool cards show up, the
+	// streaming bubble carries the indicator inline instead.
+	const thinking = $derived(
+		streaming && (!chat.state.streamingAssistant || chat.state.streamingAssistant.text.length === 0)
+	);
+
+	// What the indicator says Yuki is doing: the tool it's running when
+	// one has started without a result yet, otherwise thinking.
+	const activityLabel = $derived.by<string>(() => {
+		const running = chat.state.streamingAssistant?.toolUses.find(
+			(tu) => !tu.pending && tu.result === undefined && !tu.error
+		);
+		return running ? `Running ${running.tool_name}` : 'Yuki is thinking';
+	});
 
 	async function newHere() {
 		showHistory = false;
@@ -162,6 +179,34 @@
 		if (policy.retention_days > 0) notes.push(`kept ${policy.retention_days}d`);
 		return notes;
 	});
+
+	// ---------- Write auto-approve ----------
+	// Off on every new conversation: Yuki asks before each write until
+	// the analyst flips it. Only offered where the admin (or the policy
+	// enforced on the thread) allows it; the backend re-checks both on
+	// every turn, so an admin turning it off wins over a stale toggle.
+	const autoApproveAllowed = $derived(
+		!!chat.state.currentConversation?.auto_approve_write_tools_allowed
+	);
+	const autoApproveOn = $derived(
+		autoApproveAllowed && !!chat.state.currentConversation?.auto_approve_write_tools
+	);
+	let savingAutoApprove = $state(false);
+
+	async function setAutoApprove(enabled: boolean) {
+		const conv = chat.state.currentConversation;
+		if (!conv) return;
+		savingAutoApprove = true;
+		const saved = await chat.setAutoApproveWriteTools(conv.id, enabled);
+		savingAutoApprove = false;
+		if (!saved) {
+			toast({
+				title: irisT("Failed to change write approval", $irisLocale),
+				description: chat.mutation.error ?? undefined,
+				variant: 'destructive'
+			});
+		}
+	}
 
 	let showHistory = $state(false);
 
@@ -528,11 +573,29 @@
 									? `case #${currentCaseId}`
 									: currentAlertId != null
 										? `alert #${currentAlertId}`
-										: 'global'}
+										: irisT("global", $irisLocale)}
 					</button>
 				</div>
 				{#if showHeaderScopePicker}
 					<ScopePicker {currentCaseId} {currentWarRoomId} {currentAlertId} onPick={onScopePicked} />
+				{/if}
+				{#if autoApproveAllowed}
+					<label
+						class="flex items-center gap-2 text-2xs"
+						title={irisT("When on, Yuki runs write tools (create, update, delete) without asking for approval in this conversation", $irisLocale)}
+					>
+						<Switch
+							checked={autoApproveOn}
+							onCheckedChange={setAutoApprove}
+							disabled={savingAutoApprove}
+							aria-label={irisT("Auto-approve writes", $irisLocale)}
+						/>
+						<span
+							class={autoApproveOn ? 'text-amber-700 dark:text-amber-400' : 'text-muted-foreground'}
+						>
+							{autoApproveOn ? irisT("Writes run without asking", $irisLocale) : irisT("Ask before writes", $irisLocale)}
+						</span>
+					</label>
 				{/if}
 			</div>
 
@@ -623,16 +686,31 @@
 										{/each}
 									</div>
 								{/if}
+								{#if streaming && !thinking}
+									<ThinkingShimmer inline label={progressLabel || activityLabel} />
+								{/if}
 							</div>
 						</div>
 					{/if}
 
-					{#if progress}
+					{#if progress && (thinking || !streaming)}
 						<ThinkingShimmer
 							label={progressLabel + (progress.tool_name ? `: ${progress.tool_name}` : '')}
 							active={!['awaiting_approval', 'completed', 'failed'].includes(progress.stage)}
 						/>
 					{/if}
+
+					{#each chat.state.queuedTexts as queued, i (i)}
+						<!-- Sent mid-run, waiting for the run's next step. -->
+						<div class="flex justify-end text-xs">
+							<div
+								class="max-w-[80%] rounded-md border border-dashed border-primary/50 px-3 py-2 text-muted-foreground"
+							>
+								<p class="whitespace-pre-wrap">{queued || irisT("Files", $irisLocale)}</p>
+								<p class="mt-1 text-2xs">{irisT("Queued — Yuki reads this at its next step", $irisLocale)}</p>
+							</div>
+						</div>
+					{/each}
 
 					{#if chat.state.pendingToolCalls.length > 1}
 						<!-- Batch escape hatch: when the model proposes many
@@ -663,12 +741,18 @@
 
 			<ChatComposer
 				{disabled}
-				onSend={(text) =>
-					chat.sendOrStart(text, {
-						caseId: currentCaseId,
-						warRoomId: currentWarRoomId,
-						alertId: currentAlertId
-					})}
+				{streaming}
+				onStop={chat.stop}
+				onSend={(text, files) =>
+					chat.sendOrStart(
+						text,
+						{
+							caseId: currentCaseId,
+							warRoomId: currentWarRoomId,
+							alertId: currentAlertId
+						},
+						files
+					)}
 			/>
 
 			<!-- Slim token/context indicator strip. Self-hides when the

@@ -13,7 +13,7 @@
 	const irisLocale = useLocale();
 	import OpenCTIEnrichment from '$lib/components/common/OpenCTIEnrichment.svelte';
 
-	import { getContext } from 'svelte';
+	import { getContext, untrack } from 'svelte';
 	import { fade } from 'svelte/transition';
 	import {
 		AlertTriangleIcon,
@@ -230,7 +230,7 @@
 		if (!(await caseIocs.removeIoc(iocId, { fetch }))) {
 			toast({
 				title: irisT("Failed to delete IOC", $irisLocale),
-				description: caseIocs.mutation.error ?? 'The IOC is still in this case.',
+				description: caseIocs.mutation.error ?? irisT("The IOC is still in this case.", $irisLocale),
 				variant: 'destructive'
 			});
 
@@ -241,9 +241,12 @@
 		onAfterDelete?.();
 	};
 
+	// Re-fetch whenever the iocId prop changes, and only then: getIoc reads
+	// byId[iocId], so a tracked load re-ran when a delete dropped the IOC
+	// from the store, fetched it again mid-DELETE and put it back.
 	$effect(() => {
 		void iocId;
-		loadIoc();
+		untrack(() => loadIoc());
 	});
 
 	onMount(() => {
@@ -294,7 +297,6 @@
 				onCancelEditing={cancelEditing}
 				onSaveChanges={saveChanges}
 				onDelete={handleIocDeleted}
-				deleteUrl={`/api/v2/cases/${caseId}/iocs/${ioc.ioc_id}`}
 				deletePrompt={`Are you sure you want to delete the IOC "${ioc.ioc_value}"? This action cannot be undone.`}
 				shareUrl={getIocUrl(caseId, String(ioc.ioc_id))}
 				hookType="ioc"
@@ -398,7 +400,7 @@
 						</TabsContent>
 
 						<TabsContent value="comments" class="mt-0 p-4">
-							<CommentsTab {ioc} onRefresh={() => loadComments()} />
+							<CommentsTab {ioc} {caseId} onRefresh={() => loadComments()} />
 						</TabsContent>
 
 						{#if hasCustomAttributes.ioc === true}

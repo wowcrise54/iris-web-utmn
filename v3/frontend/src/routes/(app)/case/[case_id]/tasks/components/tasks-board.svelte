@@ -112,11 +112,10 @@
 
 	/**
 	 * Goes through the service rather than `caseTasks.patchTask` on
-	 * purpose: on failure `patchTask` refetches one page and returns the
-	 * optimistically-merged row, so a rejected move is indistinguishable
-	 * from a successful one *and* the board silently collapses to that
-	 * page. A drag needs an unambiguous answer, so this keeps the raw
-	 * response and writes the confirmed row back into the cache itself.
+	 * purpose: on failure `patchTask` refetches one page, so the board
+	 * would silently collapse to that page. A drag needs an unambiguous
+	 * answer, so this keeps the raw response and writes the confirmed row
+	 * back into the cache itself.
 	 */
 	const moveTask = async (task: Task, statusId: number | null) => {
 		// Case tasks always carry a status, so the board never renders a
@@ -143,7 +142,7 @@
 
 		toast({
 			title: irisT("Could not move task", $irisLocale),
-			description: res.error?.message ?? 'The status change was not saved.',
+			description: res.error?.message ?? irisT("The status change was not saved.", $irisLocale),
 			variant: 'destructive'
 		});
 	};

@@ -128,7 +128,7 @@
 				? await MailService.updateRule(editing.id, body)
 				: await MailService.createRule(body);
 			if (res.ok && res.data && typeof res.data !== 'string') {
-				toast({ title: editing.id ? 'Rule updated' : 'Rule created', variant: 'success' });
+				toast({ title: editing.id ? irisT("Rule updated", $irisLocale) : irisT("Rule created", $irisLocale), variant: 'success' });
 				editing = null;
 				await loadRules();
 			} else {
@@ -148,7 +148,7 @@
 			await loadRules();
 		} else {
 			toast({
-				title: res.error?.message ?? 'Delete failed',
+				title: res.error?.message ?? irisT("Delete failed", $irisLocale),
 				variant: 'destructive'
 			});
 		}

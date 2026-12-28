@@ -28,6 +28,7 @@ from typing import Optional
 
 from app.iris_engine.module_handler import module_handler as _mh
 from app.iris_engine.notifications.mentions import extract_mentioned_user_ids
+from app.iris_engine.notifications.mentions import mentions_added_user_ids
 from app.iris_engine.notifications.service import notify
 from app.iris_engine.notifications.service import notify_many
 
@@ -53,6 +54,43 @@ def _actor_id() -> Optional[int]:
         return None
 
 
+def _readers_of_case(user_ids, case_id) -> set:
+    """The mentioned users who can open the case. A mention is free text
+    — anybody can be named — and the notification carries the note title
+    or the comment text, so it must not reach someone the case is closed to."""
+    if not user_ids or not case_id:
+        return set()
+    # Late import: business.access_controls imports back into iris_engine
+    from app.business.access_controls import ac_fast_check_user_has_case_access
+    from app.models.authorization import CaseAccessLevel
+    levels = [CaseAccessLevel.read_only, CaseAccessLevel.full_access]
+    return {uid for uid in user_ids if ac_fast_check_user_has_case_access(uid, case_id, levels)}
+
+
+def _readers_of_alert(user_ids, customer_id) -> set:
+    """The mentioned users who can read the alert: the alerts_read
+    permission plus the alert's customer, as on the alert routes."""
+    if not user_ids or not customer_id:
+        return set()
+    from app.datamgmt.manage.manage_access_control_db import user_has_client_access
+    from app.datamgmt.manage.manage_users_db import get_user
+    from app.iris_engine.access_control.utils import ac_get_effective_permissions_of_user
+    from app.models.authorization import Permissions
+    from app.models.authorization import ac_flag_match_mask
+    readers = set()
+    for uid in user_ids:
+        user = get_user(uid)
+        if user is None:
+            continue
+        permissions = ac_get_effective_permissions_of_user(user)
+        if not ac_flag_match_mask(permissions, Permissions.alerts_read.value):
+            continue
+        if ac_flag_match_mask(permissions, Permissions.server_administrator.value) \
+                or user_has_client_access(uid, customer_id):
+            readers.add(uid)
+    return readers
+
+
 def _safe(fn: Callable[..., Any]) -> Callable[..., Any]:
     """Wrap a listener so exceptions never bubble into the caller."""
     def wrapped(*args, **kwargs):
@@ -68,25 +106,40 @@ def _safe(fn: Callable[..., Any]) -> Callable[..., Any]:
 # --- Note listeners ---------------------------------------------------------
 
 @_safe
-def _on_note(note) -> None:
-    """Fire mention notifications for a note create/update.
+def _on_note_create(note) -> None:
+    """Fire mention notifications for a new note.
 
     Uses the extractor which handles both TipTap mention spans and
-    legacy `@handle` text. We can't diff against a previous revision
-    here (note_revisions are persisted separately and would double the
-    query cost per save); duplicate mentions across edits are dealt
-    with client-side by the bell aggregating on `source_type+source_id`.
+    legacy `@handle` text.
     """
     if note is None:
         return
-    content = getattr(note, 'note_content', None)
-    user_ids = extract_mentioned_user_ids(content)
+    _notify_note_mentions(note, extract_mentioned_user_ids(getattr(note, 'note_content', None)))
+
+
+@_safe
+def notifications_note_updated(note, previous_content: Optional[str]) -> None:
+    """Fire mention notifications for the mentions a note save added.
+
+    Called by `notes_update` with the content from before the save, not
+    hooked on `on_postload_note_update`: the hook only carries the saved
+    note, and notifying every mention it holds re-pinged everybody on
+    each save.
+    """
+    if note is None:
+        return
+    _notify_note_mentions(note, mentions_added_user_ids(previous_content,
+                                                        getattr(note, 'note_content', None)))
+
+
+def _notify_note_mentions(note, user_ids) -> None:
+    case_id = getattr(note, 'note_case_id', None)
+    user_ids = _readers_of_case(user_ids, case_id)
     if not user_ids:
         return
 
     title = 'You were mentioned in a note'
     body = getattr(note, 'note_title', None) or ''
-    case_id = getattr(note, 'note_case_id', None)
     note_id = getattr(note, 'note_id', None)
     link = f'/case/{case_id}/notes/{note_id}' if case_id and note_id else None
 
@@ -139,6 +192,13 @@ _COMMENT_HOOK_LINKS = {
 }
 
 
+def _comment_readers(kind: str, payload, user_ids) -> set:
+    if kind == 'alert':
+        return _readers_of_alert(user_ids, getattr(payload['alert'], 'alert_customer_id', None))
+    _, _, _, case_id = _COMMENT_HOOK_LINKS[kind](payload)
+    return _readers_of_case(user_ids, case_id)
+
+
 def _make_comment_listener(kind: str):
     @_safe
     def _listener(payload) -> None:
@@ -152,7 +212,10 @@ def _make_comment_listener(kind: str):
         builder = _COMMENT_HOOK_LINKS.get(kind)
         if builder is None:
             return
-        link, source_type, _, _case_id = builder(payload)
+        user_ids = _comment_readers(kind, payload, user_ids)
+        if not user_ids:
+            return
+        link, source_type, _, _ = builder(payload)
 
         notify_many(
             user_ids=user_ids,
@@ -171,14 +234,11 @@ def _make_comment_listener(kind: str):
 # --- Task listeners ---------------------------------------------------------
 
 @_safe
-def _on_task(task) -> None:
-    """Notify assignees on case-task create/update.
+def _on_task_create(task) -> None:
+    """Notify assignees on case-task create.
 
     Case tasks use the `task_assignee` join table for their assignees
     (see models.TaskAssignee); we read the current set at fire time.
-    We don't diff pre/post so an edit re-notifies — acceptable v1
-    trade-off. See plan for follow-up work to add a per-task
-    idempotency window.
     """
     if task is None:
         return
@@ -192,7 +252,25 @@ def _on_task(task) -> None:
         row.user_id for row in
         TaskAssignee.query.filter(TaskAssignee.task_id == task_id).all()
     ]
-    if not assignee_ids:
+    _notify_task_assignees(task, assignee_ids)
+
+
+@_safe
+def notifications_task_assignees_added(task, user_ids) -> None:
+    """Notify the assignees a case-task update added.
+
+    Called by `tasks_update` rather than hooked on
+    `on_postload_task_update`, which only carries the saved task: telling
+    every assignee re-notified them on each edit.
+    """
+    if task is None:
+        return
+    _notify_task_assignees(task, user_ids)
+
+
+def _notify_task_assignees(task, assignee_ids) -> None:
+    task_id = getattr(task, 'id', None)
+    if not task_id or not assignee_ids:
         return
     title = getattr(task, 'task_title', 'A task')
     case_id = getattr(task, 'task_case_id', None)
@@ -256,13 +334,16 @@ def _on_case_create(case) -> None:
 
 
 @_safe
-def _on_case_update(case) -> None:
-    """Case update fires two notifications: state change (if the case
-    is set) and reviewer/owner assignment (mirrors create).
+def notifications_case_updated(case, previous_state_id: Optional[int],
+                               previous_owner_id: Optional[int],
+                               previous_reviewer_id: Optional[int]) -> None:
+    """Notify what a case update changed: a new reviewer, a new owner, or
+    the owner when the state moved.
 
-    We can't observe deltas without a "before" — a follow-up can add
-    a light per-case state stash. For v1 we fire on every update; the
-    bell UX de-noise falls back to the read-status filter."""
+    Called by the case update / close / reopen paths with the values from
+    before the change, not hooked on `on_postload_case_update`: the hook
+    only carries the saved case, and notifying from it pinged the owner
+    and the reviewer on every save — editing the summary included."""
     if case is None:
         return
     case_id = getattr(case, 'case_id', None)
@@ -270,10 +351,10 @@ def _on_case_update(case) -> None:
         return
     link = f'/case/{case_id}'
     body = getattr(case, 'name', None) or ''
+    actor_id = _actor_id()
 
-    # Reviewer assignment
     reviewer_id = getattr(case, 'reviewer_id', None)
-    if reviewer_id and _actor_id() != int(reviewer_id):
+    if reviewer_id and reviewer_id != previous_reviewer_id and actor_id != int(reviewer_id):
         notify(
             user_id=int(reviewer_id),
             event_type='case_assigned',
@@ -284,14 +365,24 @@ def _on_case_update(case) -> None:
             source_id=case_id,
         )
 
-    # State change — we fire against the owner unless the actor IS
-    # the owner. Fires on every update; see comment above.
     owner_id = getattr(case, 'owner_id', None)
-    if owner_id and _actor_id() != int(owner_id):
+    if not owner_id or actor_id == int(owner_id):
+        return
+    if owner_id != previous_owner_id:
+        notify(
+            user_id=int(owner_id),
+            event_type='case_assigned',
+            title='You were made the owner of a case',
+            body=body,
+            link=link,
+            source_type='case',
+            source_id=case_id,
+        )
+    elif getattr(case, 'state_id', None) != previous_state_id:
         notify(
             user_id=int(owner_id),
             event_type='case_state_change',
-            title='A case you own was updated',
+            title='The state of a case you own changed',
             body=body,
             link=link,
             source_type='case',
@@ -344,9 +435,8 @@ def _on_alert_escalate(alert) -> None:
 # Map hook name -> listener. Populated at import time so a single
 # `register_notification_listeners()` call wires everything.
 _HOOK_MAP = {
-    # Notes
-    'on_postload_note_create': _on_note,
-    'on_postload_note_update': _on_note,
+    # Notes — updates go through `notifications_note_updated`
+    'on_postload_note_create': _on_note_create,
     # Comments (one listener per parent kind because payload shape
     # differs slightly per kind — see _make_comment_listener).
     'on_postload_note_commented': _make_comment_listener('note'),
@@ -363,14 +453,12 @@ _HOOK_MAP = {
     'on_postload_event_comment_update': _make_comment_listener('event'),
     'on_postload_alert_commented': _make_comment_listener('alert'),
     'on_postload_alert_comment_update': _make_comment_listener('alert'),
-    # Tasks
-    'on_postload_task_create': _on_task,
-    'on_postload_task_update': _on_task,
+    # Tasks — updates go through `notifications_task_assignees_added`
+    'on_postload_task_create': _on_task_create,
     'on_postload_global_task_create': _on_global_task,
     'on_postload_global_task_update': _on_global_task,
-    # Cases
+    # Cases — updates go through `notifications_case_updated`
     'on_postload_case_create': _on_case_create,
-    'on_postload_case_update': _on_case_update,
     # Alerts
     'on_postload_alert_create': _on_alert,
     'on_postload_alert_update': _on_alert,

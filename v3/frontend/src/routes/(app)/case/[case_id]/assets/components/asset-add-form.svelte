@@ -88,6 +88,7 @@
 						</div>
 
 						<Textarea
+							data-tour="asset-name"
 							value={addData.asset_names}
 							onchange={(e) => updateField('asset_names', (e.target as HTMLTextAreaElement).value)}
 							placeholder={addData.one_per_line ? irisT("One asset per line", $irisLocale) : irisT("Asset name", $irisLocale)}
@@ -112,7 +113,7 @@
 								value={addData.asset_type_id ? String(addData.asset_type_id) : ''}
 								options={assetTypeOptions}
 								placeholder={irisT("Select asset type", $irisLocale)}
-								searchPlaceholder="Search asset type..."
+								searchPlaceholder={irisT("Search asset type...", $irisLocale)}
 								onChange={(value) => updateField('asset_type_id', Number(value))}
 							/>
 						</div>
@@ -134,7 +135,7 @@
 								value={addData.analysis_status_id ? String(addData.analysis_status_id) : ''}
 								options={analysisStatusOptions}
 								placeholder={irisT("Select analysis status", $irisLocale)}
-								searchPlaceholder="Search analysis status..."
+								searchPlaceholder={irisT("Search analysis status...", $irisLocale)}
 								onChange={(value) => updateField('analysis_status_id', Number(value))}
 							/>
 						</div>

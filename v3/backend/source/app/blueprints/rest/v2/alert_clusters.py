@@ -48,6 +48,7 @@ from app.business.alert_clusters import alert_cluster_escalate_to_case
 from app.business.alert_clusters import alert_cluster_merge_to_case
 from app.business.alert_clusters import alert_cluster_remove_alert
 from app.models.authorization import CaseAccessLevel
+from app.business.alert_clusters import alert_clusters_close
 from app.business.alert_clusters import alert_clusters_create
 from app.business.alert_clusters import alert_clusters_delete
 from app.business.alert_clusters import alert_clusters_get
@@ -76,6 +77,18 @@ def _strip_readonly(payload):
     if not isinstance(payload, dict):
         return payload
     return {k: v for k, v in payload.items() if k not in _CLUSTER_READONLY_UPDATE_FIELDS}
+
+
+_IMPORT_LIST_FIELDS = ('iocs_import_list', 'assets_import_list')
+
+
+def _invalid_import_list(payload):
+    # The IOC/asset UUIDs to import on escalate/merge. Absent means all.
+    for field in _IMPORT_LIST_FIELDS:
+        value = payload.get(field)
+        if value is not None and not (isinstance(value, list) and all(isinstance(v, str) for v in value)):
+            return field
+    return None
 
 
 alert_clusters_blueprint = Blueprint('alert_clusters_rest_v2', __name__, url_prefix='/alert-clusters')
@@ -127,6 +140,44 @@ def create_cluster():
     if alert_ids:
         alert_cluster_add_alerts(result, alert_ids)
     return response_api_created(_schema.dump(result))
+
+
+@alert_clusters_blueprint.post('/batch/close')
+@ac_api_requires(Permissions.alert_clusters_write)
+@api_doc(tags=['AlertClusters'], summary='Close a batch of alert clusters')
+def batch_close_clusters():
+    """Close the clusters listed in `cluster_ids`.
+
+    Sets them to `Dismissed`, which closes their alerts too — the same as
+    setting each one's status by hand. Each cluster goes through the same access check as the single-cluster
+    routes; the ones the caller can't reach are reported in `not_found`,
+    and those already dismissed or escalated in `skipped`.
+    """
+    payload = request.get_json() or {}
+    cluster_ids = payload.get('cluster_ids')
+    if (not isinstance(cluster_ids, list) or not cluster_ids
+            or not all(isinstance(i, int) and not isinstance(i, bool) for i in cluster_ids)):
+        return response_api_error('cluster_ids must be a non-empty list of integers')
+
+    clusters = []
+    not_found = []
+    for identifier in dict.fromkeys(cluster_ids):
+        try:
+            clusters.append(alert_clusters_get(
+                iris_current_user,
+                session.get('permissions') or 0,
+                identifier,
+                fallback_customer_access=ac_current_user_has_customer_access,
+            ))
+        except ObjectNotFoundError:
+            not_found.append(identifier)
+
+    closed_ids = [cluster.cluster_id for cluster in alert_clusters_close(clusters)]
+    return response_api_success({
+        'closed': closed_ids,
+        'skipped': [c.cluster_id for c in clusters if c.cluster_id not in closed_ids],
+        'not_found': not_found,
+    })
 
 
 @alert_clusters_blueprint.get('/<int:identifier>')
@@ -242,6 +293,9 @@ def escalate(identifier):
     except ObjectNotFoundError:
         return response_api_not_found()
     payload = request.get_json() or {}
+    invalid_field = _invalid_import_list(payload)
+    if invalid_field:
+        return response_api_error(f'{invalid_field} must be a list of UUIDs')
     try:
         case = alert_cluster_escalate_to_case(
             cluster,
@@ -250,6 +304,8 @@ def escalate(identifier):
             note=payload.get('note'),
             import_as_event=bool(payload.get('import_as_event', False)),
             case_tags=payload.get('case_tags', '') or '',
+            iocs_import_list=payload.get('iocs_import_list'),
+            assets_import_list=payload.get('assets_import_list'),
         )
     except BusinessProcessingError as exc:
         return response_api_error(exc.get_message(), data=exc.get_data())
@@ -285,6 +341,9 @@ def merge(identifier):
     target_case_id = payload.get('target_case_id')
     if not isinstance(target_case_id, int):
         return response_api_error('target_case_id (int) is required')
+    invalid_field = _invalid_import_list(payload)
+    if invalid_field:
+        return response_api_error(f'{invalid_field} must be a list of UUIDs')
 
     if not ac_fast_check_current_user_has_case_access(
         target_case_id, [CaseAccessLevel.full_access]
@@ -301,6 +360,8 @@ def merge(identifier):
             note=payload.get('note'),
             import_as_event=bool(payload.get('import_as_event', False)),
             case_tags=payload.get('case_tags', '') or '',
+            iocs_import_list=payload.get('iocs_import_list'),
+            assets_import_list=payload.get('assets_import_list'),
         )
     except BusinessProcessingError as exc:
         return response_api_error(exc.get_message(), data=exc.get_data())

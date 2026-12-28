@@ -11,6 +11,15 @@ import type { Subscriber, Unsubscriber } from 'svelte/store';
 // this one.
 import '@testing-library/jest-dom';
 
+// Node 26 can expose an undefined global storage even inside jsdom.
+const dom = (globalThis as typeof globalThis & { jsdom?: { window: Window } }).jsdom;
+if (dom) {
+    for (const name of ['localStorage', 'sessionStorage'] as const) {
+        if (!globalThis[name]) vi.stubGlobal(name, dom.window[name]);
+    }
+}
+
+
 // Empty env on purpose. `API_BASE_URL` is
 // `env.PUBLIC_INTERNAL_API_URL || '/api/v2'` (see lib/config/api.config.ts),
 // so supplying a value here would silently repoint every service test at a

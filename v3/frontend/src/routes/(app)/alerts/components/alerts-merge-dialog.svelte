@@ -3,7 +3,7 @@
 	const irisLocale = useLocale();
 
 	import { getContext } from 'svelte';
-	import type { MergeAlertBody } from '$lib/services/alerts.service';
+	import { AlertService, type MergeAlertBody } from '$lib/services/alerts.service';
 	import {
 		CASE_TEMPLATES_CTX,
 		type CaseTemplatesContext
@@ -23,6 +23,8 @@
 	import type { Case } from '$lib/types/resources/case';
 	import type { Paginated } from '$lib/services/api.service';
 	import { CheckIcon, SearchIcon } from 'lucide-svelte';
+	import { BULK_REQUEST_CONCURRENCY, mapWithConcurrency } from '$lib/utils/concurrency';
+	import { groupImportableObservables, type ImportGroup } from '../helpers/alerts-merge';
 
 	export type MergeMode = 'new' | 'existing';
 
@@ -156,6 +158,66 @@
 		}
 	});
 
+	// --- IOCs / assets to import ---
+	type ImportKind = 'iocs' | 'assets';
+
+	let importGroups = $state<Record<ImportKind, ImportGroup[]>>({ iocs: [], assets: [] });
+	let selectedImportKeys = $state<Record<ImportKind, string[]>>({ iocs: [], assets: [] });
+	let importLoading = $state(false);
+	let importError = $state<string | null>(null);
+	let importSeq = 0;
+
+	// The queue rows and `selectedAlert` may be summaries without their
+	// IOCs/assets, so the full alerts are always fetched.
+	const loadImportables = async (alertIds: number[]) => {
+		const seq = ++importSeq;
+		importLoading = true;
+		importError = null;
+		importGroups = { iocs: [], assets: [] };
+		selectedImportKeys = { iocs: [], assets: [] };
+		try {
+			const responses = await mapWithConcurrency(alertIds, BULK_REQUEST_CONCURRENCY, (id) =>
+				AlertService.get(id)
+			);
+			if (seq !== importSeq) return;
+			const loaded = responses
+				.map((res) => (res.ok ? res.data : null))
+				.filter((data): data is Alert => typeof data === 'object' && data !== null);
+			if (loaded.length !== responses.length) {
+				const failed = responses.find((res) => !res.ok);
+				throw new Error(failed?.error?.message ?? 'Failed to load alerts');
+			}
+			const groups = groupImportableObservables(loaded);
+			importGroups = groups;
+			selectedImportKeys = {
+				iocs: groups.iocs.map((g) => g.key),
+				assets: groups.assets.map((g) => g.key)
+			};
+		} catch (e) {
+			if (seq !== importSeq) return;
+			importError = e instanceof Error ? e.message : String(e);
+		} finally {
+			if (seq === importSeq) importLoading = false;
+		}
+	};
+
+	const toggleImport = (kind: ImportKind, key: string, checked: boolean) => {
+		const current = selectedImportKeys[kind];
+		selectedImportKeys[kind] = checked ? [...current, key] : current.filter((k) => k !== key);
+	};
+
+	const setAllImports = (kind: ImportKind, checked: boolean) => {
+		selectedImportKeys[kind] = checked ? importGroups[kind].map((g) => g.key) : [];
+	};
+
+	// `undefined` when the alerts could not be loaded: the merge helper then
+	// falls back to importing everything, as before the picker existed.
+	const getImportList = (kind: ImportKind): string[] | undefined => {
+		if (importError) return undefined;
+		const selected = new Set(selectedImportKeys[kind]);
+		return importGroups[kind].filter((g) => selected.has(g.key)).flatMap((g) => g.uuids);
+	};
+
 	// ---
 
 	const mergeOptions = $derived.by<SegmentedSelectOption[]>(() => [
@@ -196,9 +258,58 @@
 			// only loads them once at mount. Refresh on open so anything
 			// added since is picked up without a full page reload.
 			void caseTemplates.refresh();
+			void loadImportables(selectedAlertIds);
 		}
 	});
 </script>
+
+{#snippet importList(kind: ImportKind, title: string)}
+	{@const groups = importGroups[kind]}
+	{@const selected = selectedImportKeys[kind]}
+	<div class="flex flex-col gap-1.5">
+		<div class="flex items-center justify-between gap-2">
+			<span class="text-sm text-muted-foreground">
+				{title} ({selected.length}/{groups.length})
+			</span>
+			{#if groups.length > 0}
+				<div class="flex gap-1">
+					<Button variant="ghost" size="xs" onclick={() => setAllImports(kind, true)}>{irisT("All", $irisLocale)}</Button>
+					<Button variant="ghost" size="xs" onclick={() => setAllImports(kind, false)}>{irisT("None", $irisLocale)}</Button>
+				</div>
+			{/if}
+		</div>
+
+		<div class="max-h-48 overflow-auto rounded-md border bg-background">
+			{#if groups.length === 0}
+				<div class="p-3 text-sm text-muted-foreground">
+					{irisT("No", $irisLocale)} {title} {irisT("on the selected alert", $irisLocale)}{selectedAlertIds.length > 1 ? 's' : ''}.
+				</div>
+			{:else}
+				<ul class="py-1">
+					{#each groups as group, index (group.key)}
+						{@const id = `merge-import-${kind}-${index}`}
+						<li class="flex items-center gap-2 px-3 py-1.5">
+							<Checkbox
+								{id}
+								checked={selected.includes(group.key)}
+								onCheckedChange={(checked) => toggleImport(kind, group.key, checked === true)}
+							/>
+							<Label for={id} class="flex min-w-0 flex-1 flex-col text-sm font-normal">
+								<span class="truncate font-mono" title={group.label}>{group.label}</span>
+								{#if group.detail || group.uuids.length > 1}
+									<span class="truncate text-xs text-muted-foreground">
+										{group.detail}{#if group.uuids.length > 1}{group.detail ? ' · ' : ''}{irisT("on", $irisLocale)} {group
+												.uuids.length} {irisT("alerts", $irisLocale)}{/if}
+									</span>
+								{/if}
+							</Label>
+						</li>
+					{/each}
+				</ul>
+			{/if}
+		</div>
+	</div>
+{/snippet}
 
 <Dialog.Root
 	bind:open
@@ -208,7 +319,10 @@
 		}
 	}}
 >
-	<Dialog.Content class="flex max-h-[80vh] max-w-[980px] flex-col p-0">
+	<Dialog.Content
+		class="flex max-h-[80vh] max-w-[980px] flex-col p-0"
+		data-tour="alert-escalate-form"
+	>
 		<Dialog.Header class="border-b px-6 py-4">
 			<Dialog.Title class="text-base font-medium">{getTitle()}</Dialog.Title>
 		</Dialog.Header>
@@ -249,7 +363,7 @@
 							value={caseTemplateId}
 							options={caseTemplateOptions}
 							placeholder={irisT("Select a template", $irisLocale)}
-							searchPlaceholder="Search template..."
+							searchPlaceholder={irisT("Search template...", $irisLocale)}
 							onChange={(value) => (caseTemplateId = value as string)}
 						/>
 					</div>
@@ -336,6 +450,23 @@
 				{/if}
 
 				<div class="space-y-2">
+					<Label class="block text-sm font-medium">{irisT("IOCs and assets to import", $irisLocale)}</Label>
+
+					{#if importLoading}
+						<p class="text-sm text-muted-foreground">{irisT("Loading IOCs and assets…", $irisLocale)}</p>
+					{:else if importError}
+						<p class="text-sm text-destructive">
+							{importError} {irisT("— every IOC and asset of the alerts will be imported.", $irisLocale)}
+						</p>
+					{:else}
+						<div class="grid gap-4 md:grid-cols-2">
+							{@render importList('iocs', 'IOCs')}
+							{@render importList('assets', 'Assets')}
+						</div>
+					{/if}
+				</div>
+
+				<div class="space-y-2">
 					<Label for="merge-alert-note" class="block text-sm font-medium">{irisT("Escalation note", $irisLocale)}</Label>
 					<textarea
 						id="merge-alert-note"
@@ -382,9 +513,12 @@
 						case_template_id: mergeMode === 'new' && caseTemplateId ? Number(caseTemplateId) : null,
 						note: note,
 						case_tags: tags,
-						import_as_event: importAsEvent
+						import_as_event: importAsEvent,
+						iocs_import_list: getImportList('iocs'),
+						assets_import_list: getImportList('assets')
 					})}
-				disabled={(mergeMode === 'new' && caseTitle.trim().length === 0) ||
+				disabled={importLoading ||
+					(mergeMode === 'new' && caseTitle.trim().length === 0) ||
 					(mergeMode === 'existing' && targetCaseId === null)}
 			>
 				{irisT("Merge", $irisLocale)}
