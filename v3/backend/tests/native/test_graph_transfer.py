@@ -6,7 +6,7 @@ from types import SimpleNamespace
 def test_graph_transfer_uses_new_ids_and_rejects_references_outside_the_bundle():
     source = (Path(__file__).resolve().parents[2]
               / 'source/app/datamgmt/case_transfer/transfer_db.py')
-    names = {'make_ref', '_read_row', '_resolve_graph_references', '_remap_graph_positions', '_remap_graph_key', '_remap_graph_keys'}
+    names = {'make_ref', '_read_row', '_resolve_graph_references', '_write_poly_refs', '_remap_graph_positions', '_remap_graph_key', '_remap_graph_keys'}
     functions = [node for node in parse(source.read_text(encoding='utf-8')).body
                  if getattr(node, 'name', '') in names]
     import re

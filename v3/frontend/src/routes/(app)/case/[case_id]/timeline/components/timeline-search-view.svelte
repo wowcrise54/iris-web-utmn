@@ -266,7 +266,7 @@
 			{valuesFor}
 			serverError={search.searchError}
 			historyKey="iris.timeline.recent-queries"
-			placeholder="Search events — try  asset:DC01 is:flagged"
+			placeholder={irisT("Search events — try  asset:DC01 is:flagged", $irisLocale)}
 		/>
 
 		<div class="flex h-10 shrink-0 items-center gap-2">
@@ -277,10 +277,10 @@
 				size="sm"
 				class="h-8 shrink-0 gap-1.5 text-xs"
 				onclick={toggleOrder}
-				title="Change the order"
+				title={irisT("Change the order", $irisLocale)}
 			>
 				<ArrowUpDownIcon class="size-3.5" />
-				{search.order === 'asc' ? 'Oldest first' : 'Newest first'}
+				{search.order === 'asc' ? irisT("Oldest first", $irisLocale) : irisT("Newest first", $irisLocale)}
 			</Button>
 
 			<Button
@@ -300,7 +300,7 @@
 					</Button>
 				</DropdownMenuTrigger>
 				<DropdownMenuContent align="end">
-					<DropdownMenuItem onclick={onDownloadCsv}>Download results as CSV…</DropdownMenuItem>
+					<DropdownMenuItem onclick={onDownloadCsv}>{irisT("Download results as CSV…", $irisLocale)}</DropdownMenuItem>
 					{#if canEdit}
 						<DropdownMenuItem onclick={onUploadCsv}>{irisT("Upload CSV of events", $irisLocale)}</DropdownMenuItem>
 					{/if}
@@ -329,7 +329,7 @@
 				<DropdownMenu>
 					<DropdownMenuTrigger>
 						<Button size="xs" variant="outline" disabled={!timelines.length}>
-							<FolderInputIcon class="mr-1 size-3" /> Move to <ChevronDownIcon size={12} />
+							<FolderInputIcon class="mr-1 size-3" /> {irisT("Move to", $irisLocale)} <ChevronDownIcon size={12} />
 						</Button>
 					</DropdownMenuTrigger>
 					<DropdownMenuContent align="start" class="max-h-72 overflow-y-auto">
@@ -351,7 +351,7 @@
 				<DropdownMenu>
 					<DropdownMenuTrigger>
 						<Button size="xs" variant="outline" disabled={!timelines.length}>
-							<FolderPlusIcon class="mr-1 size-3" /> Add to <ChevronDownIcon size={12} />
+							<FolderPlusIcon class="mr-1 size-3" /> {irisT("Add to", $irisLocale)} <ChevronDownIcon size={12} />
 						</Button>
 					</DropdownMenuTrigger>
 					<DropdownMenuContent align="start" class="max-h-72 overflow-y-auto">
@@ -381,7 +381,7 @@
 			{/if}
 
 			<Button size="xs" variant="outline" onclick={() => goto(getGraphUrlForEvents(selectedIds))}>
-				<SplineIcon class="mr-1 size-3" /> Show in graph
+				<SplineIcon class="mr-1 size-3" /> {irisT("Show in graph", $irisLocale)}
 			</Button>
 
 			{#if canEdit}
@@ -424,11 +424,11 @@
 	<div bind:this={scrollEl} class={['min-h-0 flex-1 overflow-y-auto', loading && 'opacity-60']}>
 		{#if search.status === 'error' && !search.events.length}
 			<div class="px-4 py-10 text-center text-xs text-muted-foreground">
-				{search.searchError ? 'The search could not be read — see the search bar.' : search.error}
+				{search.searchError ? irisT("The search could not be read — see the search bar.", $irisLocale) : search.error}
 			</div>
 		{:else if !search.events.length && !loading && search.total !== null}
 			<div class="px-4 py-10 text-center text-xs text-muted-foreground">
-				No event matches this search.
+				{irisT("No event matches this search.", $irisLocale)}
 			</div>
 		{:else}
 			{#each search.events as event (event.event_id)}

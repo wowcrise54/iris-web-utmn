@@ -94,7 +94,7 @@
 			const res = await TutorialsService.get(id);
 			if (!res.ok || !res.data || typeof res.data !== 'object') {
 				toast({
-					title: 'Failed to load the tutorial',
+					title: irisT("Failed to load the tutorial", $irisLocale),
 					description: res.error?.message,
 					variant: 'destructive'
 				});
@@ -120,7 +120,7 @@
 		steps = [...steps, ...recorded.map(toStepForm)];
 		toast({
 			title: `${recorded.length} recorded ${recorded.length === 1 ? 'step' : 'steps'} added`,
-			description: 'Rewrite their titles and explanations, then save.',
+			description: irisT("Rewrite their titles and explanations, then save.", $irisLocale),
 			variant: 'success'
 		});
 	}
@@ -160,17 +160,17 @@
 
 	beforeNavigate((navigation) => {
 		if (!dirty || navigation.type === 'leave' || saving) return;
-		if (!confirm('Leave the editor? Unsaved changes will be lost.')) navigation.cancel();
+		if (!confirm(irisT("Leave the editor? Unsaved changes will be lost.", $irisLocale))) navigation.cancel();
 	});
 
 	/** Saves; returns the id, or `null` when it failed. */
 	async function save(): Promise<number | null> {
 		if (!body.title) {
-			toast({ title: 'Give the tutorial a title first', variant: 'destructive' });
+			toast({ title: irisT("Give the tutorial a title first", $irisLocale), variant: 'destructive' });
 			return null;
 		}
 		if (body.published && body.steps.length === 0) {
-			toast({ title: 'A published tutorial needs at least one step', variant: 'destructive' });
+			toast({ title: irisT("A published tutorial needs at least one step", $irisLocale), variant: 'destructive' });
 			return null;
 		}
 		saving = true;
@@ -181,7 +181,7 @@
 					: await TutorialsService.update(tutorialId, body);
 			if (!res.ok || !res.data || typeof res.data !== 'object') {
 				toast({
-					title: 'Failed to save the tutorial',
+					title: irisT("Failed to save the tutorial", $irisLocale),
 					description: res.error?.message,
 					variant: 'destructive'
 				});
@@ -193,7 +193,7 @@
 			if (created) {
 				await goto(`/settings/tutorials/${tutorialId}`, { replaceState: true, noScroll: true });
 			}
-			toast({ title: 'Tutorial saved', variant: 'success' });
+			toast({ title: irisT("Tutorial saved", $irisLocale), variant: 'success' });
 			return tutorialId;
 		} finally {
 			saving = false;
@@ -205,16 +205,16 @@
 		if (id === null) return;
 		tutorialRecorder.start(id);
 		toast({
-			title: 'Recording',
+			title: irisT("Recording", $irisLocale),
 			description:
-				'Do the procedure on the real pages. Use the recorder panel to pick elements, add explanations, and stop.',
+				irisT("Do the procedure on the real pages. Use the recorder panel to pick elements, add explanations, and stop.", $irisLocale),
 			variant: 'success'
 		});
 	}
 
 	function tryIt() {
 		if (body.steps.length === 0) {
-			toast({ title: 'Add a step first', variant: 'warning' });
+			toast({ title: irisT("Add a step first", $irisLocale), variant: 'warning' });
 			return;
 		}
 		tutorialRun.start(
@@ -231,18 +231,18 @@
 
 	async function restore() {
 		if (tutorialId === null) return;
-		if (!confirm('Restore the tutorial IRIS ships? Your changes will be lost.')) return;
+		if (!confirm(irisT("Restore the tutorial IRIS ships? Your changes will be lost.", $irisLocale))) return;
 		const res = await TutorialsService.remove(tutorialId);
 		if (!res.ok) {
 			toast({
-				title: 'Failed to restore the tutorial',
+				title: irisT("Failed to restore the tutorial", $irisLocale),
 				description: res.error?.message,
 				variant: 'destructive'
 			});
 			return;
 		}
 		markSaved();
-		toast({ title: 'Built-in tutorial restored', variant: 'success' });
+		toast({ title: irisT("Built-in tutorial restored", $irisLocale), variant: 'success' });
 		await goto('/settings/tutorials');
 	}
 
@@ -283,7 +283,7 @@
 				<ArrowLeftIcon size={14} />
 			</Button>
 			<h1 class="truncate text-sm font-semibold">
-				{title || (tutorialId === null ? 'New tutorial' : 'Untitled tutorial')}
+				{title || (tutorialId === null ? irisT("New tutorial", $irisLocale) : irisT("Untitled tutorial", $irisLocale))}
 			</h1>
 			{#if dirty}<span class="text-2xs text-muted-foreground">{irisT("Unsaved", $irisLocale)}</span>{/if}
 		</div>
@@ -292,7 +292,7 @@
 			<label
 				class="mr-2 flex cursor-pointer items-center gap-2 text-xs"
 				data-tour="tutorial-published"
-				title={builtIn ? 'Off hides this tutorial from the catalogue' : undefined}
+				title={builtIn ? irisT("Off hides this tutorial from the catalogue", $irisLocale) : undefined}
 			>
 				<Switch checked={published} onCheckedChange={(v: boolean) => (published = v)} />
 				{irisT("Published", $irisLocale)}
@@ -324,7 +324,7 @@
 				data-tour="tutorial-try"
 			>
 				<PlayIcon size={12} class="mr-1" />
-				Try it
+				{irisT("Try it", $irisLocale)}
 			</Button>
 			<Button
 				variant="outline"
@@ -356,13 +356,11 @@
 			{#if builtinId}
 				<p class="rounded-md border bg-muted/40 px-3 py-2 text-xs text-muted-foreground">
 					{#if !builtIn}
-						IRIS no longer ships this tutorial, so learners do not see it. Restore it to delete it.
+						{irisT("IRIS no longer ships this tutorial, so learners do not see it. Restore it to delete it.", $irisLocale)}
 					{:else if tutorialId === null}
-						Built-in tutorial. Learners keep IRIS's version until you save yours: it then replaces
-						it for everyone.
+						{irisT("Built-in tutorial. Learners keep IRIS's version until you save yours: it then replaces\n\t\t\t\t\t\tit for everyone.", $irisLocale)}
 					{:else}
-						Your version of a built-in tutorial: it replaces IRIS's for everyone while published,
-						and hides it otherwise. Restore brings IRIS's version back.
+						{irisT("Your version of a built-in tutorial: it replaces IRIS's for everyone while published,\n\t\t\t\t\t\tand hides it otherwise. Restore brings IRIS's version back.", $irisLocale)}
 					{/if}
 				</p>
 			{/if}
@@ -374,7 +372,7 @@
 						id="tutorial-title"
 						class="h-8 text-xs"
 						maxlength={200}
-						placeholder="Escalate a phishing alert the way we do it"
+						placeholder={irisT("Escalate a phishing alert the way we do it", $irisLocale)}
 						bind:value={title}
 					/>
 				</div>
@@ -384,7 +382,7 @@
 						id="tutorial-duration"
 						class="h-8 text-xs"
 						maxlength={32}
-						placeholder="~5 min"
+						placeholder={irisT("~5 min", $irisLocale)}
 						bind:value={duration}
 					/>
 				</div>
@@ -395,7 +393,7 @@
 						rows={2}
 						maxlength={1000}
 						class="text-xs"
-						placeholder="What the learner will know how to do afterwards."
+						placeholder={irisT("What the learner will know how to do afterwards.", $irisLocale)}
 						bind:value={summary}
 					/>
 				</div>
@@ -432,10 +430,10 @@
 					data-tour="tutorial-add-step"
 				>
 					<PlusIcon size={12} class="mr-1" />
-					Add a step
+					{irisT("Add a step", $irisLocale)}
 				</Button>
 				<span class="text-xs text-muted-foreground">
-					or press Record and do the procedure once.
+					{irisT("or press Record and do the procedure once.", $irisLocale)}
 				</span>
 			</div>
 		</div>

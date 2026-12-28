@@ -325,10 +325,10 @@
 								}}>{irisT("Assign to me", $irisLocale)}</DropdownMenuItem
 							>
 
-							<DropdownMenuItem onclick={() => onAssign()}>Assign</DropdownMenuItem>
+							<DropdownMenuItem onclick={() => onAssign()}>{irisT("Assign", $irisLocale)}</DropdownMenuItem>
 
 							{#if alert.alert_owner_id != null}
-								<DropdownMenuItem onclick={() => onUnassign()}>Unassign</DropdownMenuItem>
+								<DropdownMenuItem onclick={() => onUnassign()}>{irisT("Unassign", $irisLocale)}</DropdownMenuItem>
 							{/if}
 						</DropdownMenuContent>
 					</DropdownMenu>

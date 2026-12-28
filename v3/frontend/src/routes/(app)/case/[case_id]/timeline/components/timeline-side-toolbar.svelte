@@ -85,7 +85,7 @@
 							variant="ghost"
 							size="icon"
 							class="size-8"
-							title="Run on the selected events"
+							title={irisT("Run on the selected events", $irisLocale)}
 							{disabled}><ZapIcon class="size-4" /></Button
 						>
 					{/snippet}
@@ -97,7 +97,7 @@
 					class="size-8"
 					href={selectedIds.length ? graphUrl(caseId, { events: selectedIds }) : undefined}
 					disabled={!selectedIds.length}
-					title="Show the selected events in the investigation graph"
+					title={irisT("Show the selected events in the investigation graph", $irisLocale)}
 					aria-label={irisT("Show the selected events in the investigation graph", $irisLocale)}
 					><SplineIcon class="size-4" /></Button
 				>

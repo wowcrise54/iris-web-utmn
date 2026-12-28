@@ -7,6 +7,9 @@
   session; it stays on its entity and in the suggestions inbox.
 -->
 <script lang="ts">
+	import { translate as irisT, useLocale } from '$lib/i18n/context';
+	const irisLocale = useLocale();
+
 	import { onMount } from 'svelte';
 	import { ExternalLinkIcon } from 'lucide-svelte';
 	import * as Dialog from '$lib/components/ui/dialog';
@@ -49,7 +52,7 @@
 		try {
 			const res = await AiSuggestionsService.answer(id, values, note);
 			if (res.ok) {
-				toast({ title: 'Answer sent', variant: 'success' });
+				toast({ title: irisT("Answer sent", $irisLocale), variant: 'success' });
 				const updated =
 					res.data && typeof res.data === 'object' && 'id' in (res.data as object)
 						? (res.data as AiSuggestion)
@@ -62,7 +65,7 @@
 				res.data && typeof res.data === 'object' && 'message' in (res.data as object)
 					? String((res.data as unknown as { message: unknown }).message)
 					: res.error?.message;
-			toast({ title: 'Could not send the answer', description: message, variant: 'destructive' });
+			toast({ title: irisT("Could not send the answer", $irisLocale), description: message, variant: 'destructive' });
 			// Already answered by someone else, or expired: refresh the queue
 			await aiSuggestions.loadPopups();
 		} finally {
@@ -86,7 +89,7 @@
 			<Dialog.Header>
 				<Dialog.Title>{current.title}</Dialog.Title>
 				<Dialog.Description class="flex flex-wrap items-center gap-x-1.5 text-xs">
-					{#if current.workflow_name}<span>Asked by {current.workflow_name}</span>{/if}
+					{#if current.workflow_name}<span>{irisT("Asked by", $irisLocale)} {current.workflow_name}</span>{/if}
 					{#if entityLabel}
 						<span>·</span>
 						{#if entityHref}
@@ -129,10 +132,10 @@
 
 			<div class="flex items-center justify-between text-2xs text-muted-foreground">
 				<a class="hover:underline" href={aiSuggestionsInboxHref(current.id)} onclick={later}>
-					Open in the inbox
+					{irisT("Open in the inbox", $irisLocale)}
 				</a>
 				{#if waiting > 0}
-					<span>{waiting} more question{waiting > 1 ? 's' : ''} waiting</span>
+					<span>{waiting} {irisT("more question", $irisLocale)}{waiting > 1 ? 's' : ''} {irisT("waiting", $irisLocale)}</span>
 				{/if}
 			</div>
 		</Dialog.Content>

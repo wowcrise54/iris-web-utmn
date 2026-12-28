@@ -179,7 +179,7 @@
 			? 'pointer-events-none opacity-0'
 			: ''}"
 		style="left: {hovered.x}px; top: {hovered.y}px"
-		title="Drag onto another node to link them"
+		title={irisT("Drag onto another node to link them", $irisLocale)}
 		aria-label={irisT("Drag to create a relation", $irisLocale)}
 		onpointerdown={start}
 		onpointerenter={() => clearTimeout(hideTimer)}

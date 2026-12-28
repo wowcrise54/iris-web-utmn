@@ -80,18 +80,16 @@
 				>
 					<ListChecks class="h-8 w-8 text-muted-foreground" aria-hidden="true" />
 					<div class="max-w-md">
-						<p class="text-sm font-medium">No tracker yet</p>
+						<p class="text-sm font-medium">{irisT("No tracker yet", $irisLocale)}</p>
 						<p class="text-xs text-muted-foreground">
-							Follow anything across the case: for each asset, whether the THOR scan was received,
-							what you are waiting for… A tracker lists rows (free text, or the assets, IOCs, tasks
-							or evidences of the case) with steps, a note and your own columns.
+							{irisT("Follow anything across the case: for each asset, whether the THOR scan was received,\r\n\t\t\t\t\t\t\twhat you are waiting for… A tracker lists rows (free text, or the assets, IOCs, tasks\r\n\t\t\t\t\t\t\tor evidences of the case) with steps, a note and your own columns.", $irisLocale)}
 						</p>
 					</div>
 					{#if canWrite}
 						<div class="flex gap-2">
-							<Button size="sm" onclick={() => store.openForm(null)}>New tracker</Button>
+							<Button size="sm" onclick={() => store.openForm(null)}>{irisT("New tracker", $irisLocale)}</Button>
 							<Button size="sm" variant="outline" onclick={() => (store.stepsOpen = true)}>
-								Manage steps
+								{irisT("Manage steps", $irisLocale)}
 							</Button>
 						</div>
 					{/if}

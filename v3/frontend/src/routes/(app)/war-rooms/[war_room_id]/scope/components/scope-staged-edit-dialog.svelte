@@ -2,6 +2,9 @@
   Edit a staged object: its payload, proposed target cases and note.
 -->
 <script lang="ts">
+	import { translate as irisT, useLocale } from '$lib/i18n/context';
+	const irisLocale = useLocale();
+
 	import { untrack } from 'svelte';
 	import { Loader2 } from 'lucide-svelte';
 	import { Button } from '$lib/components/ui/button';
@@ -109,13 +112,13 @@
 		saving = false;
 		if (!res.ok || !res.data || typeof res.data === 'string') {
 			toast({
-				title: 'Could not save the staged object',
+				title: irisT("Could not save the staged object", $irisLocale),
 				description: errorMessage(res, 'The server refused the change.'),
 				variant: 'destructive'
 			});
 			return;
 		}
-		toast({ title: 'Staged object saved', variant: 'success' });
+		toast({ title: irisT("Staged object saved", $irisLocale), variant: 'success' });
 		open = false;
 		onSaved?.();
 	};
@@ -124,9 +127,9 @@
 <Dialog bind:open>
 	<DialogContent class="flex max-h-[90vh] flex-col gap-0 overflow-hidden p-0 sm:max-w-2xl">
 		<DialogHeader class="border-b px-6 py-4">
-			<DialogTitle>Edit staged {isAsset ? 'asset' : 'IOC'}</DialogTitle>
+			<DialogTitle>{irisT("Edit staged", $irisLocale)} {isAsset ? irisT("asset", $irisLocale) : irisT("IOC", $irisLocale)}</DialogTitle>
 			<DialogDescription
-				>Adjust the object and its proposed targets before pushing.</DialogDescription
+				>{irisT("Adjust the object and its proposed targets before pushing.", $irisLocale)}</DialogDescription
 			>
 		</DialogHeader>
 
@@ -151,13 +154,13 @@
 			/>
 			{#if hiddenTargets.length}
 				<p class="text-2xs text-muted-foreground">
-					Also proposed: {hiddenTargets.length}
-					{hiddenTargets.length === 1 ? 'case' : 'cases'} you cannot access.
+					{irisT("Also proposed:", $irisLocale)} {hiddenTargets.length}
+					{hiddenTargets.length === 1 ? irisT("case", $irisLocale) : irisT("cases", $irisLocale)} {irisT("you cannot access.", $irisLocale)}
 				</p>
 			{/if}
 
 			<div>
-				<label class="text-xs font-medium text-muted-foreground" for="scope-staged-note">Note</label
+				<label class="text-xs font-medium text-muted-foreground" for="scope-staged-note">{irisT("Note", $irisLocale)}</label
 				>
 				<Textarea
 					id="scope-staged-note"
@@ -171,12 +174,12 @@
 		</div>
 
 		<DialogFooter class="border-t px-6 py-3">
-			<Button variant="ghost" onclick={() => (open = false)} disabled={saving}>Cancel</Button>
+			<Button variant="ghost" onclick={() => (open = false)} disabled={saving}>{irisT("Cancel", $irisLocale)}</Button>
 			<Button onclick={save} disabled={!valid || saving} class="gap-1.5">
 				{#if saving}
 					<Loader2 class="h-3.5 w-3.5 animate-spin" />
 				{/if}
-				Save
+				{irisT("Save", $irisLocale)}
 			</Button>
 		</DialogFooter>
 	</DialogContent>

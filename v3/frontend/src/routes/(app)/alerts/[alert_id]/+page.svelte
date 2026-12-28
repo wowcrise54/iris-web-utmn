@@ -141,7 +141,7 @@
 
 		if (failed.length > 0) {
 			toast({
-				title: 'Failed to merge alert',
+				title: irisT("Failed to merge alert", $irisLocale),
 				description: mergeFailureDescription(reasons, 'The alert was left unchanged.'),
 				variant: 'destructive'
 			});
@@ -172,7 +172,7 @@
 		if (!(await alerts.remove(alert_id))) {
 			toast({
 				title: irisT("Failed to delete alert", $irisLocale),
-				description: alerts.mutation.error ?? 'The alert was not deleted.',
+				description: alerts.mutation.error ?? irisT("The alert was not deleted.", $irisLocale),
 				variant: 'destructive'
 			});
 

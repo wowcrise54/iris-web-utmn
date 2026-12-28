@@ -173,7 +173,7 @@
 	const failed = (res: Parameters<typeof errorMessage>[0]) => {
 		if (res.status === 403) return; // Already reported by ApiService.
 		toast({
-			title: editing ? 'Could not update the links' : 'Could not attach the assets',
+			title: editing ? irisT("Could not update the links", $irisLocale) : irisT("Could not attach the assets", $irisLocale),
 			description: errorMessage(res, 'The server refused the request.'),
 			variant: 'destructive'
 		});
@@ -221,7 +221,7 @@
 				if (existing.length) parts.push(`${existing.length} already attached with these links`);
 				if (not_found.length) parts.push(`${not_found.length} not found`);
 				toast({
-					title: created.length ? 'Attached to the scope' : 'Nothing new attached',
+					title: created.length ? irisT("Attached to the scope", $irisLocale) : irisT("Nothing new attached", $irisLocale),
 					description: parts.join(' · '),
 					variant: created.length ? 'success' : 'default'
 				});
@@ -240,12 +240,12 @@
 			<Dialog.Title class="text-base font-medium">
 				{editing
 					? `Links of ${editing.asset_name}${editing.customer_name ? ` — ${editing.customer_name}` : ''}`
-					: 'Attach assets from the Assets Manager'}
+					: irisT("Attach assets from the Assets Manager", $irisLocale)}
 			</Dialog.Title>
 			<Dialog.Description class="text-xs">
 				{editing
-					? 'Link the attachment to an attached case, a vulnerability, both or neither.'
-					: 'Puts registered assets in the war-room scope without creating them in a case. Linking a case or a vulnerability is optional.'}
+					? irisT("Link the attachment to an attached case, a vulnerability, both or neither.", $irisLocale)
+					: irisT("Puts registered assets in the war-room scope without creating them in a case. Linking a case or a vulnerability is optional.", $irisLocale)}
 			</Dialog.Description>
 		</Dialog.Header>
 
@@ -284,7 +284,7 @@
 							/>
 							<Input
 								class="h-9 pl-8"
-								placeholder="Search the registry by name, IP, domain…"
+								placeholder={irisT("Search the registry by name, IP, domain…", $irisLocale)}
 								value={query}
 								oninput={(e) => onQuery((e.target as HTMLInputElement).value)}
 								disabled={saving}
@@ -320,13 +320,13 @@
 								</label>
 							{:else}
 								<p class="px-3 py-4 text-center text-xs text-muted-foreground">
-									{searching ? 'Searching…' : 'No registered asset matches.'}
+									{searching ? irisT("Searching…", $irisLocale) : irisT("No registered asset matches.", $irisLocale)}
 								</p>
 							{/each}
 						</div>
 						{#if resultsTotal > results.length}
 							<p class="text-2xs text-muted-foreground">
-								{results.length} {irisT("of", $irisLocale)} {resultsTotal} shown, refine the search to find the others.
+								{results.length} {irisT("of", $irisLocale)} {resultsTotal} {irisT("shown, refine the search to find the others.", $irisLocale)}
 							</p>
 						{/if}
 						{#if attempted && assetsError}
@@ -345,8 +345,8 @@
 						items={caseItems}
 						value={caseValue}
 						onValueChange={(v) => (caseValue = v || NO_CASE)}
-						placeholder="No case"
-						searchPlaceholder="Search #id, name…"
+						placeholder={irisT("No case", $irisLocale)}
+						searchPlaceholder={irisT("Search #id, name…", $irisLocale)}
 						aria-label={irisT("Linked case", $irisLocale)}
 					/>
 				</section>
@@ -361,7 +361,7 @@
 								disabled={saving}
 							/>
 							<span class="font-semibold uppercase tracking-wide text-muted-foreground">
-								Link a vulnerability
+								{irisT("Link a vulnerability", $irisLocale)}
 							</span>
 						</label>
 						{#if linkVulnerability}
@@ -382,7 +382,7 @@
 						bind:value={note}
 						rows={2}
 						disabled={saving}
-						placeholder="Why it is in scope, e.g. exposed edge device, same vendor as the breached one…"
+						placeholder={irisT("Why it is in scope, e.g. exposed edge device, same vendor as the breached one…", $irisLocale)}
 					/>
 					{#if noteError}
 						<p class="text-xs text-destructive">{noteError}</p>
@@ -414,7 +414,7 @@
 					disabled={saving || (attempted && invalid)}
 					data-testid="scope-registry-submit"
 				>
-					{saving ? 'Saving…' : editing ? 'Save' : 'Attach'}
+					{saving ? irisT("Saving…", $irisLocale) : editing ? irisT("Save", $irisLocale) : irisT("Attach", $irisLocale)}
 				</Button>
 			</Dialog.Footer>
 		</form>

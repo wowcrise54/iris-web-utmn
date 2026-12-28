@@ -146,7 +146,7 @@
 
 		if (!res.ok || !res.data || typeof res.data === 'string') {
 			toast({
-				title: removing ? 'Could not remove the flags' : 'Could not set the flags',
+				title: removing ? irisT("Could not remove the flags", $irisLocale) : irisT("Could not set the flags", $irisLocale),
 				description: errorMessage(res, 'The server refused the change.'),
 				variant: 'destructive'
 			});
@@ -193,16 +193,16 @@
 		<DialogHeader class="border-b px-6 py-4">
 			<DialogTitle class="flex items-center gap-2">
 				<Flag class="h-4 w-4 text-primary" aria-hidden="true" />
-				{removing ? 'Remove flags' : 'Set flags'}
+				{removing ? irisT("Remove flags", $irisLocale) : irisT("Set flags", $irisLocale)}
 			</DialogTitle>
 			<DialogDescription>
 				{#if assets.length === 1}
 					{assets[0].asset_name} {irisT("in", $irisLocale)} {caseNumberedName(assets[0].case_id, assets[0].case_name)}
 				{:else}
-					{assets.length} assets across {caseCount}
-					{caseCount === 1 ? 'case' : 'cases'}
+					{assets.length} {irisT("assets across", $irisLocale)} {caseCount}
+					{caseCount === 1 ? irisT("case", $irisLocale) : irisT("cases", $irisLocale)}
 				{/if}
-				· recorded on the case "Asset status" timeline
+				{irisT("· recorded on the case \"Asset status\" timeline", $irisLocale)}
 			</DialogDescription>
 		</DialogHeader>
 
@@ -231,11 +231,11 @@
 
 				<fieldset>
 					<legend class="text-xs font-medium text-muted-foreground">
-						Flags <span class="font-normal">(pick one or more)</span>
+						{irisT("Flags", $irisLocale)} <span class="font-normal">{irisT("(pick one or more)", $irisLocale)}</span>
 					</legend>
 					{#if flags.length === 0}
 						<p class="mt-1.5 text-2xs text-muted-foreground">
-							No asset flag is configured. An administrator can add them in Settings → Asset flags.
+							{irisT("No asset flag is configured. An administrator can add them in Settings → Asset flags.", $irisLocale)}
 						</p>
 					{/if}
 					<div class="mt-1.5 flex flex-wrap gap-1.5" role="group" aria-label={irisT("Flags", $irisLocale)}>
@@ -267,7 +267,7 @@
 
 				<div>
 					<label class="text-xs font-medium text-muted-foreground" for="scope-flag-reason">
-						Reason {!removing && needsReason ? '(required)' : '(optional)'}
+						{irisT("Reason", $irisLocale)} {!removing && needsReason ? irisT("(required)", $irisLocale) : irisT("(optional)", $irisLocale)}
 					</label>
 					<Textarea
 						id="scope-flag-reason"
@@ -277,18 +277,18 @@
 						maxlength={MAX_REASON}
 						placeholder={removing
 							? single
-								? 'Why is the flag removed?'
-								: 'Why are the flags removed?'
+								? irisT("Why is the flag removed?", $irisLocale)
+								: irisT("Why are the flags removed?", $irisLocale)
 							: picked.some((f) => f.kind === 'exception')
-								? 'Why is this asset an exception?'
-								: 'Context for the timeline event'}
+								? irisT("Why is this asset an exception?", $irisLocale)
+								: irisT("Context for the timeline event", $irisLocale)}
 						class="mt-1"
 						aria-invalid={reasonMissing}
 						aria-required={!removing && needsReason}
 					/>
 					{#if reasonMissing}
 						<p class="mt-1 text-2xs text-destructive">
-							{single ? 'This flag requires' : 'A picked flag requires'} a reason.
+							{single ? irisT("This flag requires", $irisLocale) : irisT("A picked flag requires", $irisLocale)} {irisT("a reason.", $irisLocale)}
 						</p>
 					{/if}
 				</div>
@@ -296,7 +296,7 @@
 				{#if !removing}
 					<div>
 						<label class="text-xs font-medium text-muted-foreground" for="scope-flag-decision">
-							{irisT("Decision", $irisLocale)} {needsDecision ? '(required)' : '(optional)'}
+							{irisT("Decision", $irisLocale)} {needsDecision ? irisT("(required)", $irisLocale) : irisT("(optional)", $irisLocale)}
 						</label>
 						<select
 							id="scope-flag-decision"
@@ -315,7 +315,7 @@
 						</select>
 						{#if decisionMissing}
 							<p class="mt-1 text-2xs text-destructive">
-								{single ? 'This flag requires' : 'A picked flag requires'} a decision from the register.
+								{single ? irisT("This flag requires", $irisLocale) : irisT("A picked flag requires", $irisLocale)} {irisT("a decision from the register.", $irisLocale)}
 							</p>
 						{/if}
 					</div>
@@ -337,9 +337,9 @@
 					{#if submitting}
 						<Loader2 class="h-3.5 w-3.5 animate-spin" />
 					{/if}
-					{removing ? 'Remove from' : 'Apply to'}
+					{removing ? irisT("Remove from", $irisLocale) : irisT("Apply to", $irisLocale)}
 					{assets.length}
-					{assets.length === 1 ? 'asset' : 'assets'}
+					{assets.length === 1 ? irisT("asset", $irisLocale) : irisT("assets", $irisLocale)}
 				</Button>
 			{/if}
 		</DialogFooter>

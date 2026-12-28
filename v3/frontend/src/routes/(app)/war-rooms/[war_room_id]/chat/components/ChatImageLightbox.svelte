@@ -224,7 +224,7 @@
 			onpointercancel={onPointerUp}
 			ondblclick={resetZoom}
 			role="presentation"
-			style:cursor={scale > 1 ? (dragging ? 'grabbing' : 'grab') : 'default'}
+			style:cursor={scale > 1 ? (dragging ? irisT("grabbing", $irisLocale) : irisT("grab", $irisLocale)) : irisT("default", $irisLocale)}
 		>
 			{#if blobUrl}
 				<img
@@ -233,7 +233,7 @@
 					draggable="false"
 					class="max-h-full max-w-full object-contain will-change-transform"
 					style:transform={`translate(${tx}px, ${ty}px) scale(${scale})`}
-					style:transition={dragging ? 'none' : irisT("transform 120ms ease-out", $irisLocale)}
+					style:transition={dragging ? irisT("none", $irisLocale) : irisT("transform 120ms ease-out", $irisLocale)}
 				/>
 			{:else if failed}
 				<div class="text-sm text-muted-foreground">{irisT("Could not load image.", $irisLocale)}</div>

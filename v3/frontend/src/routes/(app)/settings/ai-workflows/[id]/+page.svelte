@@ -433,7 +433,7 @@
 		if (!dirty) return;
 		// Same workflow (e.g. the id swap after the first save) is not a leave.
 		if (to?.url.pathname === page.url.pathname) return;
-		if (!confirm('Discard the unsaved changes to this workflow?')) cancel();
+		if (!confirm(irisT("Discard the unsaved changes to this workflow?", $irisLocale))) cancel();
 	});
 
 	function addNode(type: string, position: { x: number; y: number }) {
@@ -507,7 +507,7 @@
 		if (review.length && !confirm(`${opts.question}\n\n${review.join('\n')}`)) return false;
 		const inserted = insertBlock(definition, position, nodes, edges);
 		if (!inserted.nodes.length) {
-			toast({ title: 'Nothing to add: triggers are never copied', variant: 'warning' });
+			toast({ title: irisT("Nothing to add: triggers are never copied", $irisLocale), variant: 'warning' });
 			return false;
 		}
 		for (const [id, m] of Object.entries(inserted.meta)) meta[id] = m;
@@ -608,7 +608,7 @@
 	function startSaveSelection() {
 		const ids = selectedNodeIds();
 		if (!ids.length) {
-			toast({ title: 'Select the nodes to save first', variant: 'warning' });
+			toast({ title: irisT("Select the nodes to save first", $irisLocale), variant: 'warning' });
 			return;
 		}
 		blockDraft = {
@@ -624,7 +624,7 @@
 	async function saveBlock() {
 		if (!blockDraft) return;
 		if (!blockDraft.name.trim()) {
-			toast({ title: 'The block needs a name', variant: 'destructive' });
+			toast({ title: irisT("The block needs a name", $irisLocale), variant: 'destructive' });
 			return;
 		}
 		savingBlock = true;
@@ -638,7 +638,7 @@
 		savingBlock = false;
 		if (!res.ok) {
 			toast({
-				title: 'The block was not saved',
+				title: irisT("The block was not saved", $irisLocale),
 				description: describeApiError(res.data, res.error?.message ?? 'Request failed'),
 				variant: 'destructive'
 			});
@@ -655,14 +655,14 @@
 		try {
 			picked = await pickJsonFile();
 		} catch (e) {
-			toast({ title: 'Import failed', description: (e as Error).message, variant: 'destructive' });
+			toast({ title: irisT("Import failed", $irisLocale), description: (e as Error).message, variant: 'destructive' });
 			return;
 		}
 		if (!picked) return;
 		const res = await AiWorkflowsService.importBlock(picked.data);
 		if (!res.ok) {
 			toast({
-				title: 'Import failed',
+				title: irisT("Import failed", $irisLocale),
 				description: describeApiError(res.data, res.error?.message ?? 'Request failed'),
 				variant: 'destructive'
 			});
@@ -682,7 +682,7 @@
 		const res = await AiWorkflowsService.exportBlock(block.id);
 		if (!res.ok) {
 			toast({
-				title: 'Export failed',
+				title: irisT("Export failed", $irisLocale),
 				description: describeApiError(res.data, res.error?.message ?? 'Request failed'),
 				variant: 'destructive'
 			});
@@ -697,7 +697,7 @@
 		const res = await AiWorkflowsService.removeBlock(block.id);
 		if (!res.ok) {
 			toast({
-				title: 'Delete failed',
+				title: irisT("Delete failed", $irisLocale),
 				description: describeApiError(res.data, res.error?.message ?? 'Request failed'),
 				variant: 'destructive'
 			});
@@ -711,7 +711,7 @@
 		const res = await AiWorkflowsService.exportWorkflow(workflow.id);
 		if (!res.ok) {
 			toast({
-				title: 'Export failed',
+				title: irisT("Export failed", $irisLocale),
 				description: describeApiError(res.data, res.error?.message ?? 'Request failed'),
 				variant: 'destructive'
 			});
@@ -720,8 +720,8 @@
 		downloadJson(exportFilename(workflow.name, 'workflow'), res.data);
 		if (dirty) {
 			toast({
-				title: 'Exported the saved version',
-				description: 'Unsaved changes are not in the file.',
+				title: irisT("Exported the saved version", $irisLocale),
+				description: irisT("Unsaved changes are not in the file.", $irisLocale),
 				variant: 'warning'
 			});
 		}
@@ -741,8 +741,8 @@
 		applyErrors([]);
 		validated = null;
 		toast({
-			title: 'JSON applied',
-			description: isNew ? 'Create the workflow to keep it.' : 'Save the workflow to keep it.',
+			title: irisT("JSON applied", $irisLocale),
+			description: isNew ? irisT("Create the workflow to keep it.", $irisLocale) : irisT("Save the workflow to keep it.", $irisLocale),
 			variant: 'success'
 		});
 		return null;
@@ -757,7 +757,7 @@
 		validating = false;
 		if (!res.ok) {
 			toast({
-				title: 'Validation failed',
+				title: irisT("Validation failed", $irisLocale),
 				description: describeApiError(res.data, res.error?.message ?? 'Request failed'),
 				variant: 'destructive'
 			});
@@ -785,7 +785,7 @@
 	 */
 	async function save(overwrite?: string | null) {
 		if (!form.name.trim()) {
-			toast({ title: 'The workflow needs a name', variant: 'destructive' });
+			toast({ title: irisT("The workflow needs a name", $irisLocale), variant: 'destructive' });
 			return;
 		}
 		saving = true;
@@ -812,13 +812,13 @@
 				applyErrors(structured);
 				validated = false;
 				toast({
-					title: 'The workflow is invalid',
+					title: irisT("The workflow is invalid", $irisLocale),
 					description: `${structured.length} problem${structured.length === 1 ? '' : 's'}: see the flagged nodes.`,
 					variant: 'destructive'
 				});
 			} else {
 				toast({
-					title: 'Save failed',
+					title: irisT("Save failed", $irisLocale),
 					description: describeApiError(res.data, res.error?.message ?? 'Request failed'),
 					variant: 'destructive'
 				});
@@ -835,7 +835,7 @@
 		conflict = null;
 		conflictOpen = false;
 		toast({
-			title: wasNew ? 'Workflow created' : 'Workflow saved',
+			title: wasNew ? irisT("Workflow created", $irisLocale) : irisT("Workflow saved", $irisLocale),
 			description: `${workflow.name} · v${workflow.version}`,
 			variant: 'success'
 		});
@@ -988,7 +988,7 @@
 		if (workflow?.id !== id) return;
 		if (!res.ok) {
 			toast({
-				title: 'Reload failed',
+				title: irisT("Reload failed", $irisLocale),
 				description: describeApiError(res.data, res.error?.message ?? 'Request failed'),
 				variant: 'destructive'
 			});
@@ -1012,7 +1012,7 @@
 		if (event) {
 			toast({
 				title: `${peerName(event)} saved v${workflow.version}`,
-				description: 'The editor shows their version.'
+				description: irisT("The editor shows their version.", $irisLocale)
 			});
 		}
 	}
@@ -1030,8 +1030,8 @@
 		);
 		if (workflow) schedulePoll(workflow.id, LIVE_POLL_MS);
 		toast({
-			title: 'Run started',
-			description: 'Its progress shows on the canvas.',
+			title: irisT("Run started", $irisLocale),
+			description: irisT("Its progress shows on the canvas.", $irisLocale),
 			variant: 'success',
 			link: { href: `/settings/ai-workflows/runs/${run.uuid}`, label: 'Open the run' }
 		});
@@ -1052,13 +1052,13 @@
 			size="icon"
 			class="h-7 w-7"
 			href="/settings/ai-workflows"
-			title="Back to the workflows"
+			title={irisT("Back to the workflows", $irisLocale)}
 		>
 			<ArrowLeftIcon size={14} />
 		</Button>
 		<Input
 			class="h-8 w-72 text-sm font-semibold"
-			placeholder="Workflow name"
+			placeholder={irisT("Workflow name", $irisLocale)}
 			disabled={readOnly || loading}
 			bind:value={form.name}
 			data-testid="wf-name"
@@ -1109,7 +1109,7 @@
 				size="sm"
 				class="h-7"
 				onclick={() => (settingsOpen = !settingsOpen)}
-				title="Workflow settings"
+				title={irisT("Workflow settings", $irisLocale)}
 			>
 				<PanelLeftIcon size={12} class="mr-1" /> {irisT("Settings", $irisLocale)}
 			</Button>
@@ -1118,9 +1118,9 @@
 				size="sm"
 				class="h-7"
 				onclick={() => (guideOpen = true)}
-				title="How to write workflows as JSON (for people and LLMs)"
+				title={irisT("How to write workflows as JSON (for people and LLMs)", $irisLocale)}
 			>
-				<BookOpenIcon size={12} class="mr-1" /> JSON guide
+				<BookOpenIcon size={12} class="mr-1" /> {irisT("JSON guide", $irisLocale)}
 			</Button>
 			<Button
 				variant="ghost"
@@ -1128,7 +1128,7 @@
 				class="h-7"
 				onclick={() => (jsonOpen = true)}
 				disabled={loading || !!loadError}
-				title={readOnly ? 'Show the workflow as JSON' : 'Edit the workflow as JSON'}
+				title={readOnly ? irisT("Show the workflow as JSON", $irisLocale) : irisT("Edit the workflow as JSON", $irisLocale)}
 				data-testid="wf-json"
 			>
 				<BracesIcon size={12} class="mr-1" /> {irisT("JSON", $irisLocale)}
@@ -1140,7 +1140,7 @@
 						size="sm"
 						class="h-7"
 						onclick={exportWorkflow}
-						title="Download as JSON: keystore references are kept, secrets are never exported"
+						title={irisT("Download as JSON: keystore references are kept, secrets are never exported", $irisLocale)}
 						data-testid="wf-export"
 					>
 						<DownloadIcon size={12} class="mr-1" /> {irisT("Export", $irisLocale)}
@@ -1152,7 +1152,7 @@
 						size="sm"
 						class="h-7"
 						onclick={() => (publishOpen = true)}
-						title="Publish the saved version to the library, for every user to add a copy"
+						title={irisT("Publish the saved version to the library, for every user to add a copy", $irisLocale)}
 						data-testid="wf-publish"
 					>
 						<BookUpIcon size={12} class="mr-1" /> {irisT("Publish", $irisLocale)}
@@ -1167,7 +1167,7 @@
 					class="h-7"
 					href={`/settings/ai-workflows/runs?workflow_id=${workflow.id}`}
 				>
-					<ListIcon size={12} class="mr-1" /> Runs
+					<ListIcon size={12} class="mr-1" /> {irisT("Runs", $irisLocale)}
 				</Button>
 				{#if canWrite}
 					<Button
@@ -1196,7 +1196,7 @@
 				{:else}
 					<ShieldCheckIcon size={12} class="mr-1" />
 				{/if}
-				{validating ? 'Validating…' : 'Validate'}
+				{validating ? irisT("Validating…", $irisLocale) : irisT("Validate", $irisLocale)}
 			</Button>
 			{#if canEdit}
 				<Button
@@ -1207,7 +1207,7 @@
 					data-testid="wf-save"
 				>
 					<SaveIcon size={12} class="mr-1" />
-					{saving ? 'Saving…' : isNew ? 'Create' : 'Save'}
+					{saving ? irisT("Saving…", $irisLocale) : isNew ? irisT("Create", $irisLocale) : irisT("Save", $irisLocale)}
 				</Button>
 			{/if}
 		</div>
@@ -1233,11 +1233,11 @@
 				{#if readOnly}
 					<p class="border-b bg-muted/30 px-4 py-1.5 text-2xs text-muted-foreground">
 						{#if sharedWithMe}
-							Shared with you: you can view it{canWrite
-								? ' and run it (your runs act as you)'
-								: ''}; only its owner can change it.
+							{irisT("Shared with you: you can view it", $irisLocale)}{canWrite
+								? irisT(" and run it (your runs act as you)", $irisLocale)
+								: ''}{irisT("; only its owner can change it.", $irisLocale)}
 						{:else}
-							Read-only: editing needs the “Workflows write” permission.
+							{irisT("Read-only: editing needs the “Workflows write” permission.", $irisLocale)}
 						{/if}
 					</p>
 				{:else if !canManage}
@@ -1245,8 +1245,7 @@
 						class="border-b bg-muted/30 px-4 py-1.5 text-2xs text-muted-foreground"
 						data-testid="wf-shared-editor"
 					>
-						Shared with you for editing: your tests and runs act as you, its triggers as its owner.
-						Its activation, customer scope, budgets, write allowlist and sharing stay its owner's.
+						{irisT("Shared with you for editing: your tests and runs act as you, its triggers as its owner.\n\t\t\t\t\t\tIts activation, customer scope, budgets, write allowlist and sharing stay its owner's.", $irisLocale)}
 					</p>
 				{/if}
 				{#if remoteDeleted}
@@ -1255,8 +1254,7 @@
 						data-testid="wf-remote-deleted"
 					>
 						<TriangleAlertIcon size={12} class="shrink-0" />
-						{peerName(remoteDeleted)} deleted this workflow: it can no longer be saved. Copy what you
-						need from the JSON view before leaving.
+						{peerName(remoteDeleted)} {irisT("deleted this workflow: it can no longer be saved. Copy what you\n\t\t\t\t\t\tneed from the JSON view before leaving.", $irisLocale)}
 					</p>
 				{:else if remoteSave}
 					<div
@@ -1265,9 +1263,8 @@
 					>
 						<TriangleAlertIcon size={12} class="shrink-0 text-amber-600" />
 						<span>
-							{peerName(remoteSave)} saved
-							{remoteSave.version ? `version ${remoteSave.version}` : 'this workflow'} while you were
-							editing. Saving yours asks before replacing it.
+							{peerName(remoteSave)} {irisT("saved", $irisLocale)}
+							{remoteSave.version ? `version ${remoteSave.version}` : irisT("this workflow", $irisLocale)} {irisT("while you were\n\t\t\t\t\t\t\tediting. Saving yours asks before replacing it.", $irisLocale)}
 						</span>
 						<Button
 							variant="outline"
@@ -1276,7 +1273,7 @@
 							onclick={() => reloadWorkflow(null)}
 							data-testid="wf-remote-reload"
 						>
-							Load theirs, drop my changes
+							{irisT("Load theirs, drop my changes", $irisLocale)}
 						</Button>
 						<Button
 							variant="ghost"
@@ -1284,7 +1281,7 @@
 							class="h-6 text-2xs"
 							onclick={() => (remoteSave = null)}
 						>
-							Keep editing
+							{irisT("Keep editing", $irisLocale)}
 						</Button>
 					</div>
 				{/if}
@@ -1307,7 +1304,7 @@
 
 							<div class="flex flex-col gap-1">
 								<span class={LABEL_CLASS}
-									>Customer scope (empty = every customer the owner sees)</span
+									>{irisT("Customer scope (empty = every customer the owner sees)", $irisLocale)}</span
 								>
 								<MultiSelect
 									items={[
@@ -1325,7 +1322,7 @@
 							</div>
 
 							<label class="flex flex-col gap-1">
-								<span class={LABEL_CLASS}>Suggestions are shown to</span>
+								<span class={LABEL_CLASS}>{irisT("Suggestions are shown to", $irisLocale)}</span>
 								<select
 									class={SELECT_CLASS}
 									disabled={limitsLocked}
@@ -1336,14 +1333,13 @@
 									{/each}
 								</select>
 								<span class="text-2xs text-muted-foreground">
-									The default: a Suggest or Ask an analyst node can address other users.
-									Administrators see every suggestion.
+									{irisT("The default: a Suggest or Ask an analyst node can address other users.\n\t\t\t\t\t\t\t\t\tAdministrators see every suggestion.", $irisLocale)}
 								</span>
 							</label>
 
 							<div class="grid grid-cols-2 gap-2">
 								<label class="flex flex-col gap-1">
-									<span class={LABEL_CLASS}>Max runs / hour</span>
+									<span class={LABEL_CLASS}>{irisT("Max runs / hour", $irisLocale)}</span>
 									<Input
 										type="number"
 										min="1"
@@ -1353,7 +1349,7 @@
 									/>
 								</label>
 								<label class="flex flex-col gap-1">
-									<span class={LABEL_CLASS}>Token budget / run</span>
+									<span class={LABEL_CLASS}>{irisT("Token budget / run", $irisLocale)}</span>
 									<Input
 										type="number"
 										min="0"
@@ -1365,11 +1361,11 @@
 							</div>
 
 							<div class="flex flex-col gap-1">
-								<span class={LABEL_CLASS}>Write tools allowed to run without approval</span>
+								<span class={LABEL_CLASS}>{irisT("Write tools allowed to run without approval", $irisLocale)}</span>
 								<MultiSelect
 									items={writeTools}
 									values={form.write_tool_allowlist}
-									placeholder="None: every write is a suggestion"
+									placeholder={irisT("None: every write is a suggestion", $irisLocale)}
 									disabled={limitsLocked}
 									onChange={(v) => (form.write_tool_allowlist = v)}
 									testId="wf-write-allowlist"
@@ -1380,19 +1376,18 @@
 										data-testid="wf-allowlist-warning"
 									>
 										<TriangleAlertIcon size={12} class="mt-0.5 shrink-0 text-amber-600" />
-										These tools change data without an analyst approving it, acting as the user the run
-										executes as. Keep the list as short as possible.
+										{irisT("These tools change data without an analyst approving it, acting as the user the run\n\t\t\t\t\t\t\t\t\t\texecutes as. Keep the list as short as possible.", $irisLocale)}
 									</p>
 								{:else}
 									<p class="text-2xs text-muted-foreground">
-										Agent and Action writes become suggestions an analyst accepts.
+										{irisT("Agent and Action writes become suggestions an analyst accepts.", $irisLocale)}
 									</p>
 								{/if}
 							</div>
 
 							{#if isAdmin}
 								<label class="flex flex-col gap-1">
-									<span class={LABEL_CLASS}>Owner (event / cron / webhook runs act as them)</span>
+									<span class={LABEL_CLASS}>{irisT("Owner (event / cron / webhook runs act as them)", $irisLocale)}</span>
 									<select
 										class={SELECT_CLASS}
 										disabled={limitsLocked}
@@ -1403,7 +1398,7 @@
 										}}
 										data-testid="wf-owner"
 									>
-										<option value="">{isNew ? 'Me' : '—'}</option>
+										<option value="">{isNew ? irisT("Me", $irisLocale) : '—'}</option>
 										{#each ownerOptions as o (o.id)}
 											<option value={String(o.id)}>{o.label}</option>
 										{/each}
@@ -1422,8 +1417,7 @@
 							{#if workflow}
 								<div class="flex flex-col gap-1" data-testid="wf-sharing">
 									<span class={LABEL_CLASS}
-										>Shared with (members view it and run it as themselves; “edit”: they may edit it
-										too)</span
+										>{irisT("Shared with (members view it and run it as themselves; “edit”: they may edit it\n\t\t\t\t\t\t\t\t\t\ttoo)", $irisLocale)}</span
 									>
 									<div class="flex items-center gap-2">
 										<span class="min-w-0 flex-1 truncate text-2xs text-muted-foreground">
@@ -1434,7 +1428,7 @@
 																`${g.name ?? `#${g.id}`}${workflow?.shared_edit_group_ids?.includes(g.id) ? ' (edit)' : ''}`
 														)
 														.join(', ')
-												: 'Nobody (private)'}
+												: irisT("Nobody (private)", $irisLocale)}
 										</span>
 										{#if canManage}
 											<Button
@@ -1457,7 +1451,7 @@
 							storageKey="ai-wf-settings-width"
 							initial={SETTINGS_WIDTH}
 							min={240}
-							label="Resize the settings panel"
+							label={irisT("Resize the settings panel", $irisLocale)}
 						/>
 					{/if}
 
@@ -1496,7 +1490,7 @@
 							storageKey="ai-wf-drawer-width"
 							initial={DRAWER_WIDTH}
 							min={280}
-							label="Resize the node panel"
+							label={irisT("Resize the node panel", $irisLocale)}
 						/>
 						<aside
 							class="flex shrink-0 flex-col border-l"
@@ -1513,7 +1507,7 @@
 										onclick={() => (drawerTab = 'config')}
 										data-testid="wf-drawer-tab-config"
 									>
-										Configuration
+										{irisT("Configuration", $irisLocale)}
 									</button>
 									<button
 										type="button"
@@ -1523,7 +1517,7 @@
 										onclick={() => (drawerTab = 'events')}
 										data-testid="wf-drawer-tab-events"
 									>
-										Events ({sidStats?.total ?? 0})
+										{irisT("Events (", $irisLocale)}{sidStats?.total ?? 0})
 									</button>
 									{#if canEdit}
 										<button
@@ -1567,8 +1561,7 @@
 											data-testid="wf-node-locked"
 										>
 											<LockIcon size={11} class="mt-0.5 shrink-0" />
-											{nodeLock.name} is configuring this node: read-only here until they leave it. Their
-											changes show once they save.
+											{nodeLock.name} {irisT("is configuring this node: read-only here until they leave it. Their\n\t\t\t\t\t\t\t\t\t\t\tchanges show once they save.", $irisLocale)}
 										</p>
 									{/if}
 									<div class="min-h-0 flex-1 overflow-y-auto">
@@ -1620,10 +1613,9 @@
 <Dialog.Root bind:open={blockDialogOpen}>
 	<Dialog.Content class="sm:max-w-[460px]">
 		<Dialog.Header>
-			<Dialog.Title class="text-sm">Save as a block</Dialog.Title>
+			<Dialog.Title class="text-sm">{irisT("Save as a block", $irisLocale)}</Dialog.Title>
 			<Dialog.Description class="text-xs">
-				The selected nodes and the edges between them, reusable from the palette of any workflow.
-				Secrets stay in the keystore: a block only holds <code>key("NAME")</code> references.
+				{irisT("The selected nodes and the edges between them, reusable from the palette of any workflow.\n\t\t\t\tSecrets stay in the keystore: a block only holds", $irisLocale)} <code>key("NAME")</code> {irisT("references.", $irisLocale)}
 			</Dialog.Description>
 		</Dialog.Header>
 		{#if blockDraft}
@@ -1638,13 +1630,13 @@
 					<span class={LABEL_CLASS}>{irisT("Name", $irisLocale)}</span>
 					<Input
 						class="h-8 text-xs"
-						placeholder="Look a hash up on VirusTotal"
+						placeholder={irisT("Look a hash up on VirusTotal", $irisLocale)}
 						bind:value={blockDraft.name}
 						data-testid="wf-block-name"
 					/>
 				</label>
 				<label class="flex flex-col gap-1">
-					<span class={LABEL_CLASS}>Category (groups the blocks in the palette)</span>
+					<span class={LABEL_CLASS}>{irisT("Category (groups the blocks in the palette)", $irisLocale)}</span>
 					<Input
 						class="h-8 text-xs"
 						placeholder={irisT("Enrichment", $irisLocale)}
@@ -1661,7 +1653,7 @@
 					></textarea>
 				</label>
 				<label class="flex items-center justify-between gap-2 text-xs">
-					<span>Share with every workflow editor</span>
+					<span>{irisT("Share with every workflow editor", $irisLocale)}</span>
 					<Switch
 						checked={blockDraft.is_shared}
 						onCheckedChange={(v: boolean) => {
@@ -1680,7 +1672,7 @@
 						{irisT("Cancel", $irisLocale)}
 					</Button>
 					<Button type="submit" size="sm" disabled={savingBlock} data-testid="wf-block-save">
-						{savingBlock ? 'Saving…' : 'Save the block'}
+						{savingBlock ? irisT("Saving…", $irisLocale) : irisT("Save the block", $irisLocale)}
 					</Button>
 				</Dialog.Footer>
 			</form>
@@ -1691,11 +1683,10 @@
 <Dialog.Root bind:open={conflictOpen}>
 	<Dialog.Content class="sm:max-w-[460px]" data-testid="wf-conflict">
 		<Dialog.Header>
-			<Dialog.Title class="text-sm">Saved by someone else meanwhile</Dialog.Title>
+			<Dialog.Title class="text-sm">{irisT("Saved by someone else meanwhile", $irisLocale)}</Dialog.Title>
 			<Dialog.Description class="text-xs">
-				{remoteSave ? peerName(remoteSave) : 'Someone'} saved
-				{conflict?.version ? `version ${conflict.version}` : 'this workflow'} after you opened it. Saving
-				yours replaces their changes; loading theirs drops yours.
+				{remoteSave ? peerName(remoteSave) : irisT("Someone", $irisLocale)} {irisT("saved", $irisLocale)}
+				{conflict?.version ? `version ${conflict.version}` : irisT("this workflow", $irisLocale)} {irisT("after you opened it. Saving\n\t\t\t\tyours replaces their changes; loading theirs drops yours.", $irisLocale)}
 			</Dialog.Description>
 		</Dialog.Header>
 		<Dialog.Footer>
@@ -1706,7 +1697,7 @@
 				onclick={() => reloadWorkflow(null)}
 				data-testid="wf-conflict-reload"
 			>
-				Load theirs
+				{irisT("Load theirs", $irisLocale)}
 			</Button>
 			<Button
 				variant="destructive"
@@ -1715,7 +1706,7 @@
 				onclick={() => save(conflict?.revision ?? null)}
 				data-testid="wf-conflict-overwrite"
 			>
-				Replace with mine
+				{irisT("Replace with mine", $irisLocale)}
 			</Button>
 		</Dialog.Footer>
 	</Dialog.Content>

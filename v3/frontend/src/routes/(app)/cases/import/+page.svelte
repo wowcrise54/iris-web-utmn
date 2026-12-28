@@ -577,9 +577,9 @@
 			{#if step !== 'upload' && inspection}
 				<div class="w-full max-w-4xl rounded-lg border p-5">
 					<div class="flex flex-wrap items-baseline justify-between gap-2">
-						<h2 class="text-base font-semibold">{inspection.case.name ?? 'Unnamed case'}</h2>
+						<h2 class="text-base font-semibold">{inspection.case.name ?? irisT("Unnamed case", $irisLocale)}</h2>
 						<span class="text-xs text-muted-foreground">
-							{inspection.manifest.source_organisation ?? 'Unknown source'}
+							{inspection.manifest.source_organisation ?? irisT("Unknown source", $irisLocale)}
 							{#if inspection.manifest.source_iris_version}{irisT("· IRIS", $irisLocale)} {inspection.manifest.source_iris_version}
 							{/if}
 							{#if inspection.manifest.exported_by}{irisT("· exported by", $irisLocale)} {inspection.manifest.exported_by}
@@ -676,7 +676,7 @@
 											>
 												<SelectTrigger class="w-64">
 													{directory.find((u) => u.user_id === decision.target_user_id)
-														?.user_name ?? 'Choose a user'}
+														?.user_name ?? irisT("Choose a user", $irisLocale)}
 												</SelectTrigger>
 												<SelectContent>
 													{#each directory as user (user.user_id)}
@@ -767,7 +767,7 @@
 											onValueChange={(value) => setLookupTarget(row.entry.ref, Number(value))}
 										>
 											<SelectTrigger class="w-56">
-												{options.find((o) => o.id === chosen)?.name ?? 'Choose a replacement'}
+												{options.find((o) => o.id === chosen)?.name ?? irisT("Choose a replacement", $irisLocale)}
 											</SelectTrigger>
 											<SelectContent>
 												{#each options as option (option.id)}
@@ -790,9 +790,8 @@
 						<div class="mt-4 flex items-start gap-2 text-xs text-muted-foreground">
 							<InfoIcon size={14} class="mt-0.5 shrink-0" />
 							<span>
-								The bundle's customer, "{customerToReplace.entry.name ??
-									customerToReplace.entry.ref}", is not one you can use on this instance — you will
-								choose the case's customer on the next step.
+								{irisT("The bundle's customer, \"", $irisLocale)}{customerToReplace.entry.name ??
+									customerToReplace.entry.ref}{irisT("\", is not one you can use on this instance — you will\n\t\t\t\t\t\t\t\tchoose the case's customer on the next step.", $irisLocale)}
 							</span>
 						</div>
 					{/if}
@@ -804,18 +803,16 @@
 					<h2 class="text-base font-semibold">{irisT("Customer", $irisLocale)}</h2>
 					<p class="mt-1 text-sm text-muted-foreground">
 						{#if customerNeedsChoice}
-							The customer named in the bundle is not one you can use on this instance — choose the
-							customer this case belongs to.
+							{irisT("The customer named in the bundle is not one you can use on this instance — choose the\n\t\t\t\t\t\t\tcustomer this case belongs to.", $irisLocale)}
 						{:else}
-							Leave this alone to keep the customer named in the bundle — it will be matched by
-							name, and created here if it doesn't exist yet.
+							{irisT("Leave this alone to keep the customer named in the bundle — it will be matched by\n\t\t\t\t\t\t\tname, and created here if it doesn't exist yet.", $irisLocale)}
 						{/if}
 					</p>
 					<div class="mt-3 flex items-center gap-2">
 						<CustomerPicker
 							value={customerId}
 							selectedLabel={customerLabel}
-							placeholder={customerNeedsChoice ? 'Choose a customer' : "Keep the bundle's customer"}
+							placeholder={customerNeedsChoice ? irisT("Choose a customer", $irisLocale) : irisT("Keep the bundle's customer", $irisLocale)}
 							disabled={busy}
 							onChange={(value, label) => {
 								customerId = value;
@@ -857,7 +854,7 @@
 									>
 										<SelectTrigger class="w-40">
 											{ACCESS_LEVELS.find((l) => l.value === String(grant?.access_level))?.label ??
-												'No access'}
+												irisT("No access", $irisLocale)}
 										</SelectTrigger>
 										<SelectContent>
 											<SelectItem value={NO_ACCESS}>{irisT("No access", $irisLocale)}</SelectItem>

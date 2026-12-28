@@ -75,7 +75,7 @@
 			{/snippet}
 		</Popover.Trigger>
 		<Popover.Content align="end" class="w-72 p-0">
-			<div class="border-b px-3 py-2 text-xs font-medium">Also on this graph</div>
+			<div class="border-b px-3 py-2 text-xs font-medium">{irisT("Also on this graph", $irisLocale)}</div>
 			<ul class="max-h-72 overflow-y-auto py-1">
 				{#each live.list as p (p.user.id)}
 					{@const target = targetOf(p)}
@@ -95,15 +95,15 @@
 									type="button"
 									class="block max-w-full truncate text-left text-[11px] text-muted-foreground underline-offset-2 enabled:hover:text-foreground enabled:hover:underline disabled:cursor-default"
 									disabled={!drawn}
-									title={drawn ? 'Show it on the canvas' : 'Not drawn on your canvas'}
+									title={drawn ? irisT("Show it on the canvas", $irisLocale) : irisT("Not drawn on your canvas", $irisLocale)}
 									onclick={() => goTo(p)}
 								>
-									{target.kind === 'node' ? 'On' : 'On the relation'}
-									{target.label}{drawn ? '' : ' (not drawn)'}
+									{target.kind === 'node' ? irisT("On", $irisLocale) : irisT("On the relation", $irisLocale)}
+									{target.label}{drawn ? '' : irisT(" (not drawn)", $irisLocale)}
 								</button>
 							{:else}
 								<div class="text-[11px] text-muted-foreground">
-									{p.selectedKey ? 'On an object you do not see' : 'Nothing selected'}
+									{p.selectedKey ? irisT("On an object you do not see", $irisLocale) : irisT("Nothing selected", $irisLocale)}
 								</div>
 							{/if}
 						</div>

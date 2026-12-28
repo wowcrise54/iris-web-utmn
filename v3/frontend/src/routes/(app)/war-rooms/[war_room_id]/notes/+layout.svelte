@@ -270,7 +270,7 @@
 			} else {
 				toast({
 					title: irisT("Failed to delete folder", $irisLocale),
-					description: notes.mutation.error ?? 'The folder is still in this war room.',
+					description: notes.mutation.error ?? irisT("The folder is still in this war room.", $irisLocale),
 					variant: 'destructive'
 				});
 			}
@@ -282,7 +282,7 @@
 			} else {
 				toast({
 					title: irisT("Failed to delete note", $irisLocale),
-					description: notes.mutation.error ?? 'The note is still in this war room.',
+					description: notes.mutation.error ?? irisT("The note is still in this war room.", $irisLocale),
 					variant: 'destructive'
 				});
 			}
@@ -447,7 +447,7 @@
 										class="mt-0.5 size-3.5 shrink-0 text-muted-foreground group-hover:text-foreground"
 									/>
 									<span class="min-w-0 flex-1">
-										<span class="block truncate">{note.title || 'Untitled note'}</span>
+										<span class="block truncate">{note.title || irisT("Untitled note", $irisLocale)}</span>
 										{#if folderName}
 											<span class="block truncate text-xs text-muted-foreground"
 												>{irisT("in", $irisLocale)} {folderName}</span

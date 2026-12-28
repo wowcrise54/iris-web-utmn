@@ -80,7 +80,7 @@
 				tutorials = res.data;
 			} else {
 				toast({
-					title: 'Failed to load tutorials',
+					title: irisT("Failed to load tutorials", $irisLocale),
 					description: res.error?.message,
 					variant: 'destructive'
 				});
@@ -94,7 +94,7 @@
 
 	function tryIt(item: CustomTutorial) {
 		if (item.steps.length === 0) {
-			toast({ title: 'This tutorial has no steps yet', variant: 'warning' });
+			toast({ title: irisT("This tutorial has no steps yet", $irisLocale), variant: 'warning' });
 			return;
 		}
 		tutorialRun.start(toEngineTutorial(item), { preview: !item.published });
@@ -109,7 +109,7 @@
 	function tryBuiltIn(row: BuiltInRow) {
 		const item = effective(row);
 		if (!item || item.steps.length === 0) {
-			toast({ title: 'This tutorial has no steps yet', variant: 'warning' });
+			toast({ title: irisT("This tutorial has no steps yet", $irisLocale), variant: 'warning' });
 			return;
 		}
 		if (!row.override) tutorialRun.start(row.id);
@@ -134,7 +134,7 @@
 			body = parseTutorialFile(await file.text());
 		} catch (error) {
 			toast({
-				title: 'Cannot import this file',
+				title: irisT("Cannot import this file", $irisLocale),
 				description: error instanceof Error ? error.message : undefined,
 				variant: 'destructive'
 			});
@@ -147,7 +147,7 @@
 			await goto(`/settings/tutorials/${res.data.id}`);
 		} else {
 			toast({
-				title: 'Failed to import the tutorial',
+				title: irisT("Failed to import the tutorial", $irisLocale),
 				description: res.error?.message,
 				variant: 'destructive'
 			});
@@ -164,13 +164,13 @@
 		const res = await TutorialsService.remove(pendingDelete.id);
 		if (res.ok) {
 			toast({
-				title: pendingDelete.builtin_id ? 'Built-in tutorial restored' : 'Tutorial deleted',
+				title: pendingDelete.builtin_id ? irisT("Built-in tutorial restored", $irisLocale) : irisT("Tutorial deleted", $irisLocale),
 				variant: 'success'
 			});
 			await refresh();
 		} else {
 			toast({
-				title: 'Failed to delete the tutorial',
+				title: irisT("Failed to delete the tutorial", $irisLocale),
 				description: res.error?.message,
 				variant: 'destructive'
 			});
@@ -190,8 +190,7 @@
 			<div class="leading-tight">
 				<h1 class="text-sm font-semibold">{irisT("Tutorials", $irisLocale)}</h1>
 				<p class="text-2xs text-muted-foreground">
-					Guided walkthroughs of your own procedures. Published ones appear in Help → Tutorials for
-					every user.
+					{irisT("Guided walkthroughs of your own procedures. Published ones appear in Help → Tutorials for\n\t\t\t\t\tevery user.", $irisLocale)}
 				</p>
 			</div>
 		</div>
@@ -229,10 +228,9 @@
 		<div class="flex flex-col gap-6">
 			<section class="flex flex-col gap-2" data-tour="tutorials-built-in">
 				<div>
-					<h2 class="text-xs font-semibold">Built into IRIS</h2>
+					<h2 class="text-xs font-semibold">{irisT("Built into IRIS", $irisLocale)}</h2>
 					<p class="text-2xs text-muted-foreground">
-						Edit one to adapt it to your team: your version replaces it for everyone. Unpublish it
-						to hide the tutorial, restore it to get IRIS's version back.
+						{irisT("Edit one to adapt it to your team: your version replaces it for everyone. Unpublish it\n\t\t\t\t\t\tto hide the tutorial, restore it to get IRIS's version back.", $irisLocale)}
 					</p>
 				</div>
 				<div class="overflow-hidden rounded-md border">
@@ -257,31 +255,31 @@
 								<tr class="border-t hover:bg-muted/20" data-testid="tutorial-built-in-row-{row.id}">
 									<td class="px-3 py-2">
 										<a class="font-medium hover:underline" href={editHref}>
-											{row.override?.title ?? item?.title}
+											{row.override?.title ?? irisT(item?.title ?? '', $irisLocale)}
 										</a>
 										{#if row.builtIn?.audience === 'administrators'}
 											<span
 												class="ml-1 rounded bg-muted px-1.5 py-0.5 text-2xs text-muted-foreground"
 											>
-												Administrators
+												{irisT("Administrators", $irisLocale)}
 											</span>
 										{/if}
-										{#if row.override?.summary ?? item?.summary}
+										{#if row.override?.summary ?? irisT(item?.summary ?? '', $irisLocale)}
 											<div class="truncate text-muted-foreground">
-												{row.override?.summary ?? item?.summary}
+												{row.override?.summary ?? irisT(item?.summary ?? '', $irisLocale)}
 											</div>
 										{/if}
 									</td>
 									<td class="px-3 py-2">{(row.override ?? item)?.steps.length ?? 0}</td>
 									<td class="px-3 py-2">
 										{#if !row.builtIn}
-											<span class="text-muted-foreground">No longer in IRIS</span>
+											<span class="text-muted-foreground">{irisT("No longer in IRIS", $irisLocale)}</span>
 										{:else if !row.override}
-											<span class="text-muted-foreground">As shipped</span>
+											<span class="text-muted-foreground">{irisT("As shipped", $irisLocale)}</span>
 										{:else if row.override.published}
-											<span class="text-primary">Edited</span>
+											<span class="text-primary">{irisT("Edited", $irisLocale)}</span>
 										{:else}
-											<span class="text-muted-foreground">Hidden</span>
+											<span class="text-muted-foreground">{irisT("Hidden", $irisLocale)}</span>
 										{/if}
 									</td>
 									<td class="px-3 py-2 text-muted-foreground">
@@ -294,7 +292,7 @@
 												size="icon"
 												class="h-6 w-6"
 												aria-label={irisT("Try the tutorial", $irisLocale)}
-												title="Try it"
+												title={irisT("Try it", $irisLocale)}
 												onclick={() => tryBuiltIn(row)}
 											>
 												<PlayIcon size={12} />
@@ -316,7 +314,7 @@
 													size="icon"
 													class="h-6 w-6"
 													aria-label={irisT("Export the tutorial", $irisLocale)}
-													title="Export as JSON"
+													title={irisT("Export as JSON", $irisLocale)}
 													onclick={() => exportIt(item)}
 												>
 													<DownloadIcon size={12} />
@@ -329,7 +327,7 @@
 													size="icon"
 													class="h-6 w-6"
 													aria-label={irisT("Restore the built-in tutorial", $irisLocale)}
-													title="Restore IRIS's version"
+													title={irisT("Restore IRIS's version", $irisLocale)}
 													onclick={() => requestDelete(override)}
 												>
 													<RotateCcwIcon size={12} />
@@ -345,16 +343,15 @@
 			</section>
 
 			<section class="flex flex-col gap-2" data-tour="tutorials-own">
-				<h2 class="text-xs font-semibold">Written by your team</h2>
+				<h2 class="text-xs font-semibold">{irisT("Written by your team", $irisLocale)}</h2>
 				{#if own.length === 0 && !loading}
 					<div
 						class="flex flex-col items-center justify-center gap-2 rounded-md border border-dashed p-6 text-center text-muted-foreground"
 					>
 						<GraduationCapIcon size={32} class="opacity-40" />
-						<p class="text-sm">No tutorials yet.</p>
+						<p class="text-sm">{irisT("No tutorials yet.", $irisLocale)}</p>
 						<p class="max-w-md text-xs">
-							Write one step by step, or press Record in the editor and do the procedure once: the
-							pages you open and what you save become the steps.
+							{irisT("Write one step by step, or press Record in the editor and do the procedure once: the\n\t\t\t\t\t\t\tpages you open and what you save become the steps.", $irisLocale)}
 						</p>
 					</div>
 				{:else}
@@ -400,7 +397,7 @@
 													size="icon"
 													class="h-6 w-6"
 													aria-label={irisT("Try the tutorial", $irisLocale)}
-													title="Try it"
+													title={irisT("Try it", $irisLocale)}
 													onclick={() => tryIt(item)}
 												>
 													<PlayIcon size={12} />
@@ -419,7 +416,7 @@
 													size="icon"
 													class="h-6 w-6"
 													aria-label={irisT("Export the tutorial", $irisLocale)}
-													title="Export as JSON"
+													title={irisT("Export as JSON", $irisLocale)}
 													onclick={() => exportIt(item)}
 												>
 													<DownloadIcon size={12} />
@@ -448,11 +445,11 @@
 
 <ConfirmationDialog
 	bind:open={confirmOpen}
-	title={pendingDelete?.builtin_id ? 'Restore the built-in tutorial?' : 'Delete tutorial?'}
+	title={pendingDelete?.builtin_id ? irisT("Restore the built-in tutorial?", $irisLocale) : irisT("Delete tutorial?", $irisLocale)}
 	message={pendingDelete
 		? irisT("The tutorial \"{value1}\" will be permanently deleted.", $irisLocale, { value1: (pendingDelete.title) })
 		: ''}
-	confirmText="Delete"
+	confirmText={irisT("Delete", $irisLocale)}
 	confirmButtonVariant="destructive"
 	onConfirm={confirmDelete}
 />

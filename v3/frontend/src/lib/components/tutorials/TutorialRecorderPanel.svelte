@@ -65,8 +65,8 @@
 			swallow(e);
 			if (!tutorialRecorder.pick(e.target)) {
 				toast({
-					title: 'No stable way to find this element',
-					description: 'Pick its button or link instead, or give it a data-tour attribute.',
+					title: irisT("No stable way to find this element", $irisLocale),
+					description: irisT("Pick its button or link instead, or give it a data-tour attribute.", $irisLocale),
 					variant: 'warning'
 				});
 			}
@@ -118,10 +118,10 @@
 		<div
 			aria-hidden="true"
 			class="pointer-events-none fixed z-[200] rounded-md bg-primary/10 ring-2 ring-primary"
-			style:top="{hovered.top}{irisT("px", $irisLocale)}"
-			style:left="{hovered.left}{irisT("px", $irisLocale)}"
-			style:width="{hovered.width}{irisT("px", $irisLocale)}"
-			style:height="{hovered.height}{irisT("px", $irisLocale)}"
+			style:top="{hovered.top}px"
+			style:left="{hovered.left}px"
+			style:width="{hovered.width}px"
+			style:height="{hovered.height}px"
 		></div>
 	{/if}
 
@@ -134,8 +134,8 @@
 		<header class="flex items-center gap-2 px-4 pt-3">
 			<Circle class="size-3 shrink-0 fill-red-500 text-red-500 motion-safe:animate-pulse" />
 			<span class="grow text-xs font-medium">
-				Recording · {steps.length}
-				{steps.length === 1 ? 'step' : 'steps'}
+				{irisT("Recording ·", $irisLocale)} {steps.length}
+				{steps.length === 1 ? irisT("step", $irisLocale) : irisT("steps", $irisLocale)}
 			</span>
 			<Button
 				variant="ghost"
@@ -151,9 +151,9 @@
 		<div class="space-y-3 px-4 pb-4 pt-2">
 			<p class="text-xs text-muted-foreground">
 				{#if picking}
-					Click the element the step is about. <kbd class="font-mono">{irisT("Esc", $irisLocale)}</kbd> cancels.
+					{irisT("Click the element the step is about.", $irisLocale)} <kbd class="font-mono">{irisT("Esc", $irisLocale)}</kbd> {irisT("cancels.", $irisLocale)}
 				{:else}
-					Do it on the real pages: what you save and the pages you open become steps.
+					{irisT("Do it on the real pages: what you save and the pages you open become steps.", $irisLocale)}
 				{/if}
 			</p>
 
@@ -174,7 +174,7 @@
 					<Textarea
 						rows={3}
 						class="text-xs"
-						placeholder="What the learner should know here"
+						placeholder={irisT("What the learner should know here", $irisLocale)}
 						maxlength={4000}
 						bind:value={noteBody}
 					/>
@@ -193,7 +193,7 @@
 						data-testid="tutorial-recorder-pick"
 						onclick={() => (tutorialRecorder.picking = !picking)}
 					>
-						<Crosshair /> Pick element
+						<Crosshair /> {irisT("Pick element", $irisLocale)}
 					</Button>
 					<Button
 						variant="outline"
@@ -201,7 +201,7 @@
 						data-tour="recorder-explain"
 						onclick={() => (noteOpen = true)}
 					>
-						<MessageSquarePlus /> Explain
+						<MessageSquarePlus /> {irisT("Explain", $irisLocale)}
 					</Button>
 					<Button
 						variant="ghost"
@@ -215,7 +215,7 @@
 					</Button>
 					<span class="grow"></span>
 					<Button size="sm" data-testid="tutorial-recorder-stop" onclick={stop}>
-						<Square /> Stop
+						<Square /> {irisT("Stop", $irisLocale)}
 					</Button>
 				</div>
 			{/if}

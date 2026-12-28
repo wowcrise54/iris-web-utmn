@@ -71,7 +71,7 @@
 		</PopoverTrigger>
 		<PopoverContent class="w-64 p-1.5" align="start">
 			{#if offered.length === 0}
-				<p class="p-2 text-2xs text-muted-foreground">This tracker offers no step.</p>
+				<p class="p-2 text-2xs text-muted-foreground">{irisT("This tracker offers no step.", $irisLocale)}</p>
 			{:else}
 				<div class="flex flex-col" role="group" aria-label={irisT("Steps", $irisLocale)}>
 					{#each offered as s (s.id)}

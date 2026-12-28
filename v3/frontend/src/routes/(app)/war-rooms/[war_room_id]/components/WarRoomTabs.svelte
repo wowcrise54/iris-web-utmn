@@ -143,7 +143,7 @@
 			]}
 			aria-current={active ? 'page' : undefined}
 			aria-keyshortcuts="Alt+Shift+ArrowLeft Alt+Shift+ArrowRight"
-			title="Drag (or Alt+Shift+←/→) to reorder"
+			title={irisT("Drag (or Alt+Shift+←/→) to reorder", $irisLocale)}
 			draggable="true"
 			data-tab-key={tab.key}
 			ondragstart={(e) => onDragStart(e, index)}
@@ -176,7 +176,7 @@
 		<button
 			type="button"
 			class="ml-auto flex shrink-0 items-center rounded p-1.5 text-muted-foreground transition-colors hover:bg-muted hover:text-foreground"
-			title="Reset tab order"
+			title={irisT("Reset tab order", $irisLocale)}
 			aria-label={irisT("Reset tab order", $irisLocale)}
 			onclick={() => saveOrder([])}
 		>

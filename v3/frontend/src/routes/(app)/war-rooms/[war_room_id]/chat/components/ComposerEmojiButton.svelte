@@ -45,7 +45,7 @@
 		class="rounded-md text-muted-foreground transition-colors hover:bg-muted hover:text-foreground {className}"
 		onclick={() => (open = !open)}
 		aria-label={irisT("Insert emoji", $irisLocale)}
-		title="Insert emoji"
+		title={irisT("Insert emoji", $irisLocale)}
 	>
 		<Smile {size} />
 	</button>

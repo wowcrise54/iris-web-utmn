@@ -93,7 +93,7 @@
 			<Dialog.Description>
 				{showScope
 					? `Select what you want to ${confirmLabel.toLowerCase()} and which columns to include.`
-					: 'Select the columns to include.'}
+					: irisT("Select the columns to include.", $irisLocale)}
 			</Dialog.Description>
 		</Dialog.Header>
 
@@ -106,18 +106,18 @@
 			<div class="grid gap-4 py-4">
 				{#if showScope}
 					<div class="flex flex-col gap-2">
-						<Label class="font-semibold">{confirmLabel} Scope</Label>
+						<Label class="font-semibold">{confirmLabel} {irisT("Scope", $irisLocale)}</Label>
 						<RadioGroup.Root bind:value={selectedDownloadType} class="flex flex-col gap-2">
 							<div class="flex items-center space-x-2">
 								<RadioGroup.Item value="visible" id="r-visible" />
 								<Label for="r-visible">
-									Visible {itemNounPlural} ({countVisible})
+									{irisT("Visible", $irisLocale)} {itemNounPlural} ({countVisible})
 								</Label>
 							</div>
 							<div class="flex items-center space-x-2">
 								<RadioGroup.Item value="all" id="r-all" />
 								<Label for="r-all">
-									All matching {itemNounPlural} ({countAll})
+									{irisT("All matching", $irisLocale)} {itemNounPlural} ({countAll})
 								</Label>
 							</div>
 						</RadioGroup.Root>

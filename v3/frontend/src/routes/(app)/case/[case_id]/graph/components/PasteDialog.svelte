@@ -95,22 +95,21 @@
 <Dialog.Root bind:open>
 	<Dialog.Content class="sm:max-w-xl">
 		<Dialog.Header>
-			<Dialog.Title>Paste indicators</Dialog.Title>
+			<Dialog.Title>{irisT("Paste indicators", $irisLocale)}</Dialog.Title>
 			<Dialog.Description>
-				IPs, domains, URLs, e-mails and hashes are extracted from the text. Missing IOCs are
-				created; existing ones are reused (at most {MAX_INDICATORS} per paste).
+				{irisT("IPs, domains, URLs, e-mails and hashes are extracted from the text. Missing IOCs are\n\t\t\t\tcreated; existing ones are reused (at most", $irisLocale)} {MAX_INDICATORS} {irisT("per paste).", $irisLocale)}
 			</Dialog.Description>
 		</Dialog.Header>
 		{#if result}
 			<div class="space-y-2 text-sm">
 				<p>
-					<strong>{result.created.length}</strong> IOC(s) created,
-					<strong>{result.existing.length}</strong> already in the case,
-					<strong>{result.edges.length}</strong> relation(s) added.
+					<strong>{result.created.length}</strong> {irisT("IOC(s) created,", $irisLocale)}
+					<strong>{result.existing.length}</strong> {irisT("already in the case,", $irisLocale)}
+					<strong>{result.edges.length}</strong> {irisT("relation(s) added.", $irisLocale)}
 				</p>
 				{#if result.ignored.length}
 					<details class="rounded-md border p-2 text-xs">
-						<summary class="cursor-pointer">{result.ignored.length} ignored</summary>
+						<summary class="cursor-pointer">{result.ignored.length} {irisT("ignored", $irisLocale)}</summary>
 						<ul class="mt-1 max-h-32 overflow-y-auto font-mono">
 							{#each result.ignored as i, idx (idx)}
 								<li class="truncate">{i}</li>
@@ -119,7 +118,7 @@
 					</details>
 				{/if}
 				<Dialog.Footer>
-					<Button size="sm" variant="ghost" onclick={() => (result = null)}>Paste more</Button>
+					<Button size="sm" variant="ghost" onclick={() => (result = null)}>{irisT("Paste more", $irisLocale)}</Button>
 					<Button size="sm" onclick={() => (open = false)}>{irisT("Done", $irisLocale)}</Button>
 				</Dialog.Footer>
 			</div>
@@ -129,12 +128,12 @@
 					bind:value={text}
 					rows={8}
 					class="font-mono text-xs"
-					placeholder={'203.0.113.7\nevil.example.com\nhxxps://evil.example.com/payload\n44d88612fea8a8f36de82e1278abb02f'}
+					placeholder={irisT("203.0.113.7\nevil.example.com\nhxxps://evil.example.com/payload\n44d88612fea8a8f36de82e1278abb02f", $irisLocale)}
 					aria-label={irisT("Text to import", $irisLocale)}
 				/>
 				<div class="grid grid-cols-3 gap-2">
 					<label class="block space-y-1 text-xs font-medium">
-						<span>TLP of new IOCs</span>
+						<span>{irisT("TLP of new IOCs", $irisLocale)}</span>
 						<select class={selectClass} bind:value={tlpId}>
 							{#each refs.tlps as t (t.tlp_id)}
 								<option value={t.tlp_id}>{t.tlp_name}</option>
@@ -142,7 +141,7 @@
 						</select>
 					</label>
 					<label class="col-span-2 block space-y-1 text-xs font-medium">
-						<span>Link each indicator to</span>
+						<span>{irisT("Link each indicator to", $irisLocale)}</span>
 						<select class={selectClass} bind:value={target}>
 							<option value="">— nothing —</option>
 							{#each targets as n (n.key)}
@@ -153,7 +152,7 @@
 				</div>
 				{#if target}
 					<label class="block space-y-1 text-xs font-medium">
-						<span>Relation</span>
+						<span>{irisT("Relation", $irisLocale)}</span>
 						<select class={selectClass} bind:value={relation}>
 							{#each relationTypes as r (r.id)}
 								<option value={r.name}>{r.label}</option>
@@ -166,13 +165,13 @@
 				{/if}
 				<Dialog.Footer>
 					<span class="mr-auto self-center text-xs text-muted-foreground">
-						{lineCount} token(s)
+						{lineCount} {irisT("token(s)", $irisLocale)}
 					</span>
 					<Button type="button" variant="ghost" size="sm" onclick={() => (open = false)}>
 						{irisT("Cancel", $irisLocale)}
 					</Button>
 					<Button type="submit" size="sm" disabled={!text.trim() || saving}>
-						{saving ? 'Importing…' : 'Import'}
+						{saving ? irisT("Importing…", $irisLocale) : irisT("Import", $irisLocale)}
 					</Button>
 				</Dialog.Footer>
 			</form>

@@ -360,7 +360,7 @@
 										<span
 											class="rounded-full border border-primary/40 bg-primary/10 px-1.5 py-0 text-2xs font-medium uppercase tracking-wider text-primary"
 										>
-											Case{event.case_id ? ` #${event.case_id}` : ''}
+											{irisT("Case", $irisLocale)}{event.case_id ? ` #${event.case_id}` : ''}
 										</span>
 									</TooltipTrigger>
 									<TooltipContent>{irisT("Projected from a linked case timeline (read-only)", $irisLocale)}</TooltipContent>
@@ -423,7 +423,7 @@
 									title={irisT("Linked assets", $irisLocale)}
 								>
 									{event.assets.length}
-									{event.assets.length === 1 ? 'asset' : 'assets'}
+									{event.assets.length === 1 ? irisT("asset", $irisLocale) : irisT("assets", $irisLocale)}
 								</span>
 							{/if}
 
@@ -458,10 +458,10 @@
 						>
 							{#if folded}
 								<ChevronRightIcon class="size-3" />
-								{irisT("Show", $irisLocale)} {childCount} {irisT("child", $irisLocale)} {childCount === 1 ? 'event' : 'events'}
+								{irisT("Show", $irisLocale)} {childCount} {irisT("child", $irisLocale)} {childCount === 1 ? irisT("event", $irisLocale) : irisT("events", $irisLocale)}
 							{:else}
 								<ChevronDownIcon class="size-3" />
-								{irisT("Hide child", $irisLocale)} {childCount === 1 ? 'event' : 'events'}
+								{irisT("Hide child", $irisLocale)} {childCount === 1 ? irisT("event", $irisLocale) : irisT("events", $irisLocale)}
 							{/if}
 						</button>
 					{/if}

@@ -114,7 +114,7 @@
 			else {
 				store.steps = previous;
 				toast({
-					title: 'Could not reorder the steps',
+					title: irisT("Could not reorder the steps", $irisLocale),
 					description: apiErrorMessage(res, 'The server refused the request.'),
 					variant: 'destructive'
 				});
@@ -139,7 +139,7 @@
 				onChanged?.();
 			} else if (res.status !== 403) {
 				toast({
-					title: 'Could not delete the step',
+					title: irisT("Could not delete the step", $irisLocale),
 					description: apiErrorMessage(res, 'The server refused the request.'),
 					variant: 'destructive'
 				});
@@ -156,7 +156,7 @@
 		<Dialog.Header>
 			<Dialog.Title>{irisT("Steps", $irisLocale)}</Dialog.Title>
 			<Dialog.Description>
-				Shared by every tracker of this case. A row can carry several steps at once.
+				{irisT("Shared by every tracker of this case. A row can carry several steps at once.", $irisLocale)}
 			</Dialog.Description>
 		</Dialog.Header>
 
@@ -181,7 +181,7 @@
 							id="tracker-step-name"
 							bind:value={name}
 							maxlength={NAME_MAX}
-							placeholder="Email sent"
+							placeholder={irisT("Email sent", $irisLocale)}
 							disabled={busy}
 						/>
 					</div>
@@ -217,7 +217,7 @@
 							id="tracker-step-icon-label"
 							class="text-2xs uppercase tracking-wide text-muted-foreground"
 						>
-							Icon
+							{irisT("Icon", $irisLocale)}
 						</span>
 						<FlagIconPicker
 							bind:value={icon}
@@ -239,13 +239,13 @@
 							{irisT("Cancel", $irisLocale)}
 						</Button>
 						<Button size="sm" type="submit" disabled={busy} data-testid="tracker-step-save">
-							{busy ? 'Saving…' : editing === 'new' ? 'Create step' : 'Save step'}
+							{busy ? irisT("Saving…", $irisLocale) : editing === 'new' ? irisT("Create step", $irisLocale) : irisT("Save step", $irisLocale)}
 						</Button>
 					</div>
 				</form>
 			{:else}
 				{#if store.steps.length === 0}
-					<p class="py-4 text-center text-xs text-muted-foreground">No step yet.</p>
+					<p class="py-4 text-center text-xs text-muted-foreground">{irisT("No step yet.", $irisLocale)}</p>
 				{:else}
 					<ul class="flex flex-col divide-y rounded-md border" data-testid="tracker-steps-list">
 						{#each store.steps as s, index (s.id)}
@@ -258,7 +258,7 @@
 								</div>
 								{#if canWrite}
 									{#if confirmDelete?.id === s.id}
-										<span class="text-2xs text-muted-foreground">Remove from every row?</span>
+										<span class="text-2xs text-muted-foreground">{irisT("Remove from every row?", $irisLocale)}</span>
 										<Button
 											variant="destructive"
 											size="sm"
@@ -274,7 +274,7 @@
 											class="h-7 text-xs"
 											onclick={() => (confirmDelete = null)}
 										>
-											Keep
+											{irisT("Keep", $irisLocale)}
 										</Button>
 									{:else}
 										<Button
@@ -332,7 +332,7 @@
 							onclick={startNew}
 							data-testid="tracker-step-new"
 						>
-							<Plus class="h-3.5 w-3.5" /> New step
+							<Plus class="h-3.5 w-3.5" /> {irisT("New step", $irisLocale)}
 						</Button>
 					</div>
 				{/if}

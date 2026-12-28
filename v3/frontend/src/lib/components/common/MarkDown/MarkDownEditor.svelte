@@ -1,4 +1,7 @@
 <script lang="ts">
+	import { translate as irisT, useLocale } from '$lib/i18n/context';
+	const irisLocale = useLocale();
+
 	import { onMount, onDestroy, tick, untrack } from 'svelte';
 	import { goto } from '$app/navigation';
 	import {
@@ -462,7 +465,7 @@
 				return WarRoomDatastoreService.downloadUrl(Number(warRoomId), res.data.file_id);
 			}
 			toast({
-				title: 'Could not upload image',
+				title: irisT("Could not upload image", $irisLocale),
 				description: typeof res.data === 'string' ? res.data : undefined,
 				variant: 'destructive'
 			});
@@ -1032,9 +1035,9 @@
 							const md = `[${(file?.file_original_name ?? label).replace(/[[\]]/g, '')}](${url})`;
 							try {
 								await navigator.clipboard.writeText(md);
-								toast({ title: 'Markdown link copied', variant: 'success' });
+								toast({ title: irisT("Markdown link copied", $irisLocale), variant: 'success' });
 							} catch {
-								toast({ title: 'Copy failed', variant: 'destructive' });
+								toast({ title: irisT("Copy failed", $irisLocale), variant: 'destructive' });
 							}
 						}
 					: undefined
@@ -1403,15 +1406,14 @@
 			role="alert"
 		>
 			<span class="flex-1">
-				This document was replaced on the server while you were disconnected. Reload the page to
-				keep editing. Changes made since the disconnection can't be saved: copy them first.
+				{irisT("This document was replaced on the server while you were disconnected. Reload the page to\r\n\t\t\t\tkeep editing. Changes made since the disconnection can't be saved: copy them first.", $irisLocale)}
 			</span>
 			<button
 				type="button"
 				class="rounded border border-amber-400 px-2 py-0.5 font-medium hover:bg-amber-100 dark:border-amber-500/60 dark:hover:bg-amber-900/40"
 				onclick={() => location.reload()}
 			>
-				Reload
+				{irisT("Reload", $irisLocale)}
 			</button>
 		</div>
 	{:else if readOnlyFromServer}
@@ -1426,7 +1428,7 @@
 			class="mb-2 rounded-md border border-amber-300 bg-amber-50 px-3 py-2 text-xs text-amber-900 dark:border-amber-500/40 dark:bg-amber-950/40 dark:text-amber-200"
 			role="status"
 		>
-			You don't have permission to edit this document. Changes are read-only.
+			{irisT("You don't have permission to edit this document. Changes are read-only.", $irisLocale)}
 		</div>
 	{/if}
 	{#if viewMode !== 'view'}
@@ -1439,7 +1441,7 @@
 		>
 			<button
 				type="button"
-				title="Bold"
+				title={irisT("Bold", $irisLocale)}
 				class={btn(active.bold)}
 				onclick={() => run((v) => toggleInlineMark(v, '**'))}
 			>
@@ -1448,7 +1450,7 @@
 
 			<button
 				type="button"
-				title="Italic"
+				title={irisT("Italic", $irisLocale)}
 				class={btn(active.italic)}
 				onclick={() => run((v) => toggleInlineMark(v, '*'))}
 			>
@@ -1457,7 +1459,7 @@
 
 			<button
 				type="button"
-				title="Strikethrough"
+				title={irisT("Strikethrough", $irisLocale)}
 				class={btn(active.strike)}
 				onclick={() => run((v) => toggleInlineMark(v, '~~'))}
 			>
@@ -1468,7 +1470,7 @@
 
 			<button
 				type="button"
-				title="Heading 1"
+				title={irisT("Heading 1", $irisLocale)}
 				class={btn(active.heading === 1)}
 				onclick={() => run((v) => toggleHeading(v, 1))}
 			>
@@ -1477,7 +1479,7 @@
 
 			<button
 				type="button"
-				title="Heading 2"
+				title={irisT("Heading 2", $irisLocale)}
 				class={btn(active.heading === 2)}
 				onclick={() => run((v) => toggleHeading(v, 2))}
 			>
@@ -1486,7 +1488,7 @@
 
 			<button
 				type="button"
-				title="Heading 3"
+				title={irisT("Heading 3", $irisLocale)}
 				class={btn(active.heading === 3)}
 				onclick={() => run((v) => toggleHeading(v, 3))}
 			>
@@ -1497,7 +1499,7 @@
 
 			<button
 				type="button"
-				title="Bulleted list"
+				title={irisT("Bulleted list", $irisLocale)}
 				class={btn(active.bulletList)}
 				onclick={() => run((v) => toggleLinePrefix(v, 'bullet'))}
 			>
@@ -1506,7 +1508,7 @@
 
 			<button
 				type="button"
-				title="Numbered list"
+				title={irisT("Numbered list", $irisLocale)}
 				class={btn(active.orderedList)}
 				onclick={() => run((v) => toggleLinePrefix(v, 'ordered'))}
 			>
@@ -1515,7 +1517,7 @@
 
 			<button
 				type="button"
-				title="Quote"
+				title={irisT("Quote", $irisLocale)}
 				class={btn(active.blockquote)}
 				onclick={() => run((v) => toggleLinePrefix(v, 'quote'))}
 			>
@@ -1524,7 +1526,7 @@
 
 			<button
 				type="button"
-				title="Code block"
+				title={irisT("Code block", $irisLocale)}
 				class={btn(active.codeBlock)}
 				onclick={() => run(toggleCodeBlock)}
 			>
@@ -1535,7 +1537,7 @@
 
 			<button
 				type="button"
-				title={active.link ? 'Remove link' : 'Link'}
+				title={active.link ? irisT("Remove link", $irisLocale) : irisT("Link", $irisLocale)}
 				class={btn(active.link)}
 				onclick={() => run((v) => toggleLink(v, askLinkUrl))}
 			>
@@ -1545,7 +1547,7 @@
 			{#if canUploadImages}
 				<button
 					type="button"
-					title="Insert image"
+					title={irisT("Insert image", $irisLocale)}
 					class="rounded p-1 text-muted-foreground hover:bg-muted hover:text-foreground"
 					disabled={uploading}
 					onclick={triggerFileInput}
@@ -1557,7 +1559,7 @@
 			<button
 				type="button"
 				class={btn(active.table)}
-				title="Insert table"
+				title={irisT("Insert table", $irisLocale)}
 				onclick={() => run(insertTable)}
 			>
 				<TableIcon size="12" />
@@ -1569,76 +1571,76 @@
 				<button
 					type="button"
 					class="rounded p-1 text-muted-foreground hover:bg-muted hover:text-foreground"
-					title="Add row below"
+					title={irisT("Add row below", $irisLocale)}
 					onclick={() => run((v) => runTableOp(v, 'addRowAfter'))}
 				>
 					<Rows3Icon size="12" />
-					<span class="sr-only">Add row</span>
+					<span class="sr-only">{irisT("Add row", $irisLocale)}</span>
 				</button>
 
 				<button
 					type="button"
 					class="rounded p-1 text-muted-foreground hover:bg-muted hover:text-foreground"
-					title="Delete row"
+					title={irisT("Delete row", $irisLocale)}
 					onclick={() => run((v) => runTableOp(v, 'deleteRow'))}
 				>
 					<Rows3Icon size="12" class="text-red-500" />
-					<span class="sr-only">Delete row</span>
+					<span class="sr-only">{irisT("Delete row", $irisLocale)}</span>
 				</button>
 
 				<button
 					type="button"
 					class="rounded p-1 text-muted-foreground hover:bg-muted hover:text-foreground"
-					title="Add column after"
+					title={irisT("Add column after", $irisLocale)}
 					onclick={() => run((v) => runTableOp(v, 'addColumnAfter'))}
 				>
 					<Columns3Icon size="12" />
-					<span class="sr-only">Add column</span>
+					<span class="sr-only">{irisT("Add column", $irisLocale)}</span>
 				</button>
 
 				<button
 					type="button"
 					class="rounded p-1 text-muted-foreground hover:bg-muted hover:text-foreground"
-					title="Delete column"
+					title={irisT("Delete column", $irisLocale)}
 					onclick={() => run((v) => runTableOp(v, 'deleteColumn'))}
 				>
 					<Columns3Icon size="12" class="text-red-500" />
-					<span class="sr-only">Delete column</span>
+					<span class="sr-only">{irisT("Delete column", $irisLocale)}</span>
 				</button>
 
 				<button
 					type="button"
 					class="rounded p-1 text-muted-foreground hover:bg-muted hover:text-foreground"
-					title="Delete table"
+					title={irisT("Delete table", $irisLocale)}
 					onclick={() => run(deleteTable)}
 				>
 					<Trash2Icon size="12" class="text-red-500" />
-					<span class="sr-only">Delete table</span>
+					<span class="sr-only">{irisT("Delete table", $irisLocale)}</span>
 				</button>
 			{/if}
 
 			<div class="ml-auto flex items-center gap-0.5">
 				<button
 					class="flex items-center gap-1 rounded p-1 text-2xs text-muted-foreground hover:bg-accent hover:text-accent-foreground"
-					title={viewMode === 'edit-preview' ? 'Back to editing' : 'Preview rendered markdown'}
+					title={viewMode === 'edit-preview' ? irisT("Back to editing", $irisLocale) : irisT("Preview rendered markdown", $irisLocale)}
 					onclick={togglePreview}
 				>
 					{#if viewMode === 'edit-preview'}
 						<PencilIcon size="12" />
-						<span>Edit</span>
+						<span>{irisT("Edit", $irisLocale)}</span>
 					{:else}
 						<EyeIcon size="12" />
-						<span>Preview</span>
+						<span>{irisT("Preview", $irisLocale)}</span>
 					{/if}
 				</button>
 
 				<button
 					class="flex items-center gap-1 rounded p-1 text-2xs text-muted-foreground hover:bg-accent hover:text-accent-foreground"
-					title="Exit edit mode"
+					title={irisT("Exit edit mode", $irisLocale)}
 					onclick={exitEdit}
 				>
 					<CheckIcon size="12" />
-					<span>Done</span>
+					<span>{irisT("Done", $irisLocale)}</span>
 				</button>
 			</div>
 		</div>
@@ -1689,11 +1691,11 @@
 				{:else if viewIsEmpty}
 					<p class="italic text-muted-foreground">
 						{#if viewMode === 'edit-preview'}
-							Nothing to preview yet.
+							{irisT("Nothing to preview yet.", $irisLocale)}
 						{:else if effectiveReadOnly}
-							No content.
+							{irisT("No content.", $irisLocale)}
 						{:else}
-							Double-click to edit…
+							{irisT("Double-click to edit…", $irisLocale)}
 						{/if}
 					</p>
 				{:else}
@@ -1707,7 +1709,7 @@
 
 		{#if uploading}
 			<div class="absolute inset-0 flex items-center justify-center bg-background/60">
-				<span class="text-xs text-muted-foreground">Uploading image…</span>
+				<span class="text-xs text-muted-foreground">{irisT("Uploading image…", $irisLocale)}</span>
 			</div>
 		{/if}
 	</div>

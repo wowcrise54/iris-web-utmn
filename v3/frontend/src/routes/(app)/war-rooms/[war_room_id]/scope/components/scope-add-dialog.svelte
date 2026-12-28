@@ -248,7 +248,7 @@
 
 		if (!res.ok || !res.data || typeof res.data === 'string') {
 			toast({
-				title: isAsset ? 'Could not add the asset' : 'Could not add the IOC',
+				title: isAsset ? irisT("Could not add the asset", $irisLocale) : irisT("Could not add the IOC", $irisLocale),
 				description: errorMessage(res, 'The server refused the request.'),
 				variant: 'destructive'
 			});
@@ -264,7 +264,7 @@
 
 		if (!outcomesFailed(rows)) {
 			toast({
-				title: isAsset ? 'Asset added' : 'IOC added',
+				title: isAsset ? irisT("Asset added", $irisLocale) : irisT("IOC added", $irisLocale),
 				description: summariseOutcomes(rows),
 				variant: 'success'
 			});
@@ -279,7 +279,7 @@
 		const res = await WarRoomScopeService.createRoomIoc(warRoomId, iocFormToInput(iocForm));
 		if (!res.ok || !res.data || typeof res.data === 'string') {
 			toast({
-				title: 'Could not add the IOC',
+				title: irisT("Could not add the IOC", $irisLocale),
 				description: errorMessage(res, 'The server refused the request.'),
 				variant: 'destructive'
 			});
@@ -287,7 +287,7 @@
 		}
 		const created = res.data.status === 'created';
 		toast({
-			title: created ? 'IOC added to the war room' : 'The war room already holds this IOC',
+			title: created ? irisT("IOC added to the war room", $irisLocale) : irisT("The war room already holds this IOC", $irisLocale),
 			description: res.data.room_ioc.ioc_value,
 			variant: created ? 'success' : 'default'
 		});
@@ -314,7 +314,7 @@
 			// A 403 is already reported by the API layer.
 			if (res.status !== 403) {
 				toast({
-					title: 'Could not add the asset',
+					title: irisT("Could not add the asset", $irisLocale),
 					description: refusal(res),
 					variant: 'destructive'
 				});
@@ -326,10 +326,10 @@
 		toast({
 			title:
 				attachment === 'existing'
-					? 'Already in scope'
+					? irisT("Already in scope", $irisLocale)
 					: asset === 'created'
-						? 'Asset created in the Assets Manager'
-						: 'Existing asset attached',
+						? irisT("Asset created in the Assets Manager", $irisLocale)
+						: irisT("Existing asset attached", $irisLocale),
 			description:
 				asset === 'existing'
 					? `${customer} already had ${label} in the Assets Manager.`
@@ -365,13 +365,13 @@
 		submitting = false;
 		if (!res.ok || !res.data || typeof res.data === 'string') {
 			toast({
-				title: 'Could not stage the object',
+				title: irisT("Could not stage the object", $irisLocale),
 				description: errorMessage(res, 'The server refused the request.'),
 				variant: 'destructive'
 			});
 			return;
 		}
-		toast({ title: 'Added to staging', description: label, variant: 'success' });
+		toast({ title: irisT("Added to staging", $irisLocale), description: label, variant: 'success' });
 		open = false;
 		onStaged?.();
 	};
@@ -402,13 +402,11 @@
 			</DialogTitle>
 			<DialogDescription>
 				{#if target === 'room'}
-					Kept by the war room itself, without any case: listed in the IOCs table and exported with
-					the others. Push it to cases when needed.
+					{irisT("Kept by the war room itself, without any case: listed in the IOCs table and exported with\n\t\t\t\t\tthe others. Push it to cases when needed.", $irisLocale)}
 				{:else if target === 'registry'}
-					Created in the Assets Manager for the customer and put in scope, without any case. An
-					asset the customer already has with this name and type is attached instead.
+					{irisT("Created in the Assets Manager for the customer and put in scope, without any case. An\n\t\t\t\t\tasset the customer already has with this name and type is attached instead.", $irisLocale)}
 				{:else}
-					Created in every selected case. Cases that already hold it are skipped.
+					{irisT("Created in every selected case. Cases that already hold it are skipped.", $irisLocale)}
 				{/if}
 			</DialogDescription>
 		</DialogHeader>
@@ -447,21 +445,20 @@
 					{#if target === 'registry'}
 						<div>
 							<span class="text-xs font-medium text-muted-foreground" id="scope-add-customer-label">
-								Customer (required)
+								{irisT("Customer (required)", $irisLocale)}
 							</span>
 							<div class="mt-1" aria-labelledby="scope-add-customer-label">
 								<SearchSelect
 									value={customerId}
 									options={customerOptions}
-									placeholder={loadingCustomers ? 'Loading customers…' : 'Select a customer…'}
-									searchPlaceholder="Search customers…"
+									placeholder={loadingCustomers ? irisT("Loading customers…", $irisLocale) : irisT("Select a customer…", $irisLocale)}
+									searchPlaceholder={irisT("Search customers…", $irisLocale)}
 									onChange={(v) => (customerId = Array.isArray(v) ? (v[0] ?? '') : v)}
 								/>
 							</div>
 							{#if !loadingCustomers && customerOptions.length === 0}
 								<p class="mt-1 text-2xs text-muted-foreground">
-									No customer to offer: attach a case of the customer first, or ask for the
-									customers read permission.
+									{irisT("No customer to offer: attach a case of the customer first, or ask for the\n\t\t\t\t\t\t\t\t\tcustomers read permission.", $irisLocale)}
 								</p>
 							{/if}
 						</div>
@@ -477,7 +474,7 @@
 					{#if inCases && pickableFlags.length}
 						<fieldset>
 							<legend class="text-xs font-medium text-muted-foreground">
-								Initial flags (optional)
+								{irisT("Initial flags (optional)", $irisLocale)}
 							</legend>
 							<div class="mt-1.5 flex flex-wrap gap-1.5" role="group" aria-label={irisT("Initial flags", $irisLocale)}>
 								{#each pickableFlags as f (f.id)}
@@ -503,7 +500,7 @@
 					{#if inCases && pickedFlags.length}
 						<div>
 							<label class="text-xs font-medium text-muted-foreground" for="scope-add-reason">
-								Flag reason {reasonRequired ? '(required)' : '(optional)'}
+								{irisT("Flag reason", $irisLocale)} {reasonRequired ? irisT("(required)", $irisLocale) : irisT("(optional)", $irisLocale)}
 							</label>
 							<Textarea
 								id="scope-add-reason"
@@ -520,7 +517,7 @@
 									{pickedFlags
 										.filter((f) => f.requires_reason)
 										.map((f) => f.name)
-										.join(', ')} requires a reason.
+										.join(', ')} {irisT("requires a reason.", $irisLocale)}
 								</p>
 							{/if}
 						</div>
@@ -529,7 +526,7 @@
 					{#if target === 'registry'}
 						<div>
 							<label class="text-xs font-medium text-muted-foreground" for="scope-add-note">
-								Note (optional)
+								{irisT("Note (optional)", $irisLocale)}
 							</label>
 							<Textarea
 								id="scope-add-note"
@@ -540,7 +537,7 @@
 								aria-invalid={noteTooLong}
 							/>
 							{#if noteTooLong}
-								<p class="mt-1 text-2xs text-destructive">At most {MAX_NOTE} characters.</p>
+								<p class="mt-1 text-2xs text-destructive">{irisT("At most", $irisLocale)} {MAX_NOTE} {irisT("characters.", $irisLocale)}</p>
 							{/if}
 						</div>
 					{/if}
@@ -572,10 +569,10 @@
 					class="gap-1.5"
 					title={tooManyToStage
 						? `A staged object proposes at most ${SCOPE_MAX_TARGET_CASES} target cases`
-						: 'Keep it in the war-room staging inbox and push it later'}
+						: irisT("Keep it in the war-room staging inbox and push it later", $irisLocale)}
 				>
 					<Inbox class="h-3.5 w-3.5" />
-					Stage for later
+					{irisT("Stage for later", $irisLocale)}
 				</Button>
 				<Button
 					onclick={submit}
@@ -589,12 +586,12 @@
 						<Plus class="h-3.5 w-3.5" />
 					{/if}
 					{#if target === 'room'}
-						Add to the war room
+						{irisT("Add to the war room", $irisLocale)}
 					{:else if target === 'registry'}
-						Add to the scope
+						{irisT("Add to the scope", $irisLocale)}
 					{:else}
-						Add to {selected.length}
-						{selected.length === 1 ? 'case' : 'cases'}
+						{irisT("Add to", $irisLocale)} {selected.length}
+						{selected.length === 1 ? irisT("case", $irisLocale) : irisT("cases", $irisLocale)}
 					{/if}
 				</Button>
 			{/if}

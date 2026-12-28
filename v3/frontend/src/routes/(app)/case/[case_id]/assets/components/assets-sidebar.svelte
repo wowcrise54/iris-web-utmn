@@ -678,12 +678,12 @@
 							variant="outline"
 							disabled={!selectedCount || isBulkWorking || !assetFlags.items.length}
 						>
-							Flags <ChevronDownIcon size={12} />
+							{irisT("Flags", $irisLocale)} <ChevronDownIcon size={12} />
 						</Button>
 					</DropdownMenuTrigger>
 					<DropdownMenuContent align="start">
 						<DropdownMenuSub>
-							<DropdownMenuSubTrigger>Set flag</DropdownMenuSubTrigger>
+							<DropdownMenuSubTrigger>{irisT("Set flag", $irisLocale)}</DropdownMenuSubTrigger>
 							<DropdownMenuSubContent>
 								{#each assetFlags.items as f (f.id)}
 									<DropdownMenuItem onclick={() => pickBulkFlag(f, 'set')}>
@@ -694,7 +694,7 @@
 							</DropdownMenuSubContent>
 						</DropdownMenuSub>
 						<DropdownMenuSub>
-							<DropdownMenuSubTrigger>Remove flag</DropdownMenuSubTrigger>
+							<DropdownMenuSubTrigger>{irisT("Remove flag", $irisLocale)}</DropdownMenuSubTrigger>
 							<DropdownMenuSubContent>
 								{#each assetFlags.items as f (f.id)}
 									<DropdownMenuItem onclick={() => pickBulkFlag(f, 'clear')}>
@@ -752,15 +752,15 @@
 							{@const current = assetFlags.items.find((f) => f.id === flagFilter)}
 							<span class="h-1.5 w-1.5 rounded-full {assetFlagDotClass(current?.color)}"></span>
 						{/if}
-						<span class="text-muted-foreground">Flag:</span>
+						<span class="text-muted-foreground">{irisT("Flag:", $irisLocale)}</span>
 						{flagFilterLabel}
 						<ChevronDownIcon size={11} />
 					</Button>
 				{/snippet}
 			</DropdownMenuTrigger>
 			<DropdownMenuContent align="start">
-				<DropdownMenuLabel class="text-2xs">Filter by flag</DropdownMenuLabel>
-				<DropdownMenuItem onclick={() => setFlagFilter('all')}>Any</DropdownMenuItem>
+				<DropdownMenuLabel class="text-2xs">{irisT("Filter by flag", $irisLocale)}</DropdownMenuLabel>
+				<DropdownMenuItem onclick={() => setFlagFilter('all')}>{irisT("Any", $irisLocale)}</DropdownMenuItem>
 				{#if assetFlags.items.length}
 					<DropdownMenuSeparator />
 				{/if}
@@ -778,7 +778,7 @@
 				class="rounded px-1.5 py-0.5 text-2xs text-primary hover:underline"
 				onclick={() => setFlagFilter('all')}
 			>
-				clear
+				{irisT("clear", $irisLocale)}
 			</button>
 		{/if}
 	</div>
@@ -895,6 +895,6 @@
 	message={`${irisT("Delete", $irisLocale)} ${selectedCount} ${irisT(selectedCount === 1
 		? "selected asset? This cannot be undone."
 		: "selected assets? This cannot be undone.", $irisLocale)}`}
-	confirmText="Delete"
+	confirmText={irisT("Delete", $irisLocale)}
 	onConfirm={deleteSelected}
 />

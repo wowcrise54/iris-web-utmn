@@ -215,8 +215,8 @@
 	const save = async () => {
 		if (!form.event_title.trim() || !form.event_date || !form.event_time || !form.event_tz) {
 			toast({
-				title: 'Missing required fields',
-				description: 'Event title, date, time and timezone are required.',
+				title: irisT("Missing required fields", $irisLocale),
+				description: irisT("Event title, date, time and timezone are required.", $irisLocale),
 				variant: 'destructive'
 			});
 			return;
@@ -256,10 +256,10 @@
 			}
 
 			toast({
-				title: event ? 'Event updated' : 'Event created',
+				title: event ? irisT("Event updated", $irisLocale) : irisT("Event created", $irisLocale),
 				description: event
-					? 'Timeline event updated successfully.'
-					: 'Timeline event created successfully.',
+					? irisT("Timeline event updated successfully.", $irisLocale)
+					: irisT("Timeline event created successfully.", $irisLocale),
 				variant: 'success'
 			});
 
@@ -268,7 +268,7 @@
 			const message = error instanceof Error ? error.message : 'Unknown error';
 
 			toast({
-				title: event ? 'Update failed' : 'Create failed',
+				title: event ? irisT("Update failed", $irisLocale) : irisT("Create failed", $irisLocale),
 				description: message,
 				variant: 'destructive'
 			});
@@ -294,7 +294,7 @@
 	>
 		<Dialog.Header class="shrink-0 border-b px-6 py-4">
 			<Dialog.Title class="text-base font-medium">
-				{event ? 'Edit event' : 'Add event'}
+				{event ? irisT("Edit event", $irisLocale) : irisT("Add event", $irisLocale)}
 			</Dialog.Title>
 		</Dialog.Header>
 
@@ -323,7 +323,7 @@
 				{#if isSaving}
 					{irisT("Saving...", $irisLocale)}
 				{:else}
-					{event ? 'Save event' : 'Add event'}
+					{event ? irisT("Save event", $irisLocale) : irisT("Add event", $irisLocale)}
 				{/if}
 			</Button>
 		</div>

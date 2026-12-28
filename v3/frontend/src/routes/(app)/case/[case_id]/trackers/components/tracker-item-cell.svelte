@@ -5,6 +5,9 @@
   given to the row comes first, the item name below it.
 -->
 <script lang="ts">
+	import { translate as irisT, useLocale } from '$lib/i18n/context';
+	const irisLocale = useLocale();
+
 	import { Trash2 } from 'lucide-svelte';
 	import {
 		CASE_TRACKER_ITEM_TYPE_LABEL,
@@ -76,7 +79,7 @@
 	{#if row.restricted}
 		<span
 			class="inline-flex items-center gap-1 italic text-muted-foreground"
-			title="This item was deleted from the case"
+			title={irisT("This item was deleted from the case", $irisLocale)}
 		>
 			<Trash2 class="h-3 w-3" aria-hidden="true" />
 			{custom ? `${custom} (${label})` : label}

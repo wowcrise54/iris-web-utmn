@@ -67,7 +67,7 @@
 				value={userId}
 				options={reviewerOptions}
 				placeholder={irisT("Reviewer", $irisLocale)}
-				searchPlaceholder="Search reviewer..."
+				searchPlaceholder={irisT("Search reviewer...", $irisLocale)}
 				onChange={(value) => (userId = value as string)}
 			/>
 		</div>

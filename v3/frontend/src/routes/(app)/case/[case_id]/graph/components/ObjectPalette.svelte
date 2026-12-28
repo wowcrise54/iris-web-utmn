@@ -47,7 +47,7 @@
 <aside class="flex w-64 shrink-0 flex-col border-r bg-card" aria-label={irisT("Objects off the canvas", $irisLocale)}>
 	<div class="flex items-center gap-2 border-b px-3 py-2">
 		<h2 class="flex-1 text-xs font-semibold uppercase text-muted-foreground">
-			Off canvas ({graph.offCanvas.length})
+			{irisT("Off canvas (", $irisLocale)}{graph.offCanvas.length})
 		</h2>
 		<button
 			type="button"
@@ -90,7 +90,7 @@
 				class="w-full rounded border border-dashed px-2 py-1 text-[11px] text-muted-foreground hover:bg-accent"
 				onclick={() => onAdd(items.slice(0, LIMIT).map((n) => n.key))}
 			>
-				Add the {Math.min(items.length, LIMIT)} listed to the canvas
+				{irisT("Add the", $irisLocale)} {Math.min(items.length, LIMIT)} {irisT("listed to the canvas", $irisLocale)}
 			</button>
 		{/if}
 	</div>
@@ -100,7 +100,7 @@
 				class="group flex cursor-grab items-center gap-2 rounded px-2 py-1 text-xs hover:bg-accent active:cursor-grabbing"
 				draggable="true"
 				ondragstart={(e) => onDragStart(e, n.key)}
-				title="Drag onto the canvas"
+				title={irisT("Drag onto the canvas", $irisLocale)}
 			>
 				<NodeKindIcon kind={n.kind} class="h-3.5 w-3.5" />
 				<span class="min-w-0 flex-1">
@@ -120,12 +120,12 @@
 			</li>
 		{:else}
 			<li class="px-2 py-6 text-center text-xs text-muted-foreground">
-				{graph.offCanvas.length ? 'No match.' : 'Every asset and IOC is on the canvas.'}
+				{graph.offCanvas.length ? irisT("No match.", $irisLocale) : irisT("Every asset and IOC is on the canvas.", $irisLocale)}
 			</li>
 		{/each}
 		{#if items.length > LIMIT}
 			<li class="px-2 py-1 text-[11px] text-muted-foreground">
-				{items.length - LIMIT} more — refine the filter.
+				{items.length - LIMIT} {irisT("more — refine the filter.", $irisLocale)}
 			</li>
 		{/if}
 	</ul>

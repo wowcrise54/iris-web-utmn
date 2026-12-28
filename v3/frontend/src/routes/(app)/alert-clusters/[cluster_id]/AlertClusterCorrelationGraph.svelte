@@ -500,7 +500,7 @@
 				variant="ghost"
 				size="xs"
 				onclick={relayout}
-				title="Re-run layout"
+				title={irisT("Re-run layout", $irisLocale)}
 				disabled={!cy || loading || layoutRunning}
 			>
 				<ShuffleIcon class="h-3.5 w-3.5" />
@@ -569,7 +569,7 @@
 					>
 						{#if contextMenu.node.group === 'alert'}
 							<ArrowRightIcon class="h-3 w-3" />
-							View alert #{graphNodeRawId(contextMenu.node.id)}
+							{irisT("View alert #", $irisLocale)}{graphNodeRawId(contextMenu.node.id)}
 						{:else}
 							<ExternalLinkIcon class="h-3 w-3" />
 							{irisT("Pivot alerts by", $irisLocale)} {contextMenu.node.group}
@@ -745,7 +745,7 @@
 						onclick={() => openOrPivot(selectedNode)}
 					>
 						{#if selectedNode.group === 'alert'}
-							Open alert #{graphNodeRawId(selectedNode.id)}
+							{irisT("Open alert #", $irisLocale)}{graphNodeRawId(selectedNode.id)}
 							<ArrowRightIcon class="h-3 w-3" />
 						{:else}
 							<span>

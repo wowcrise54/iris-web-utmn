@@ -60,9 +60,9 @@
 
 	const SEVERITY_OPTIONS = VULNERABILITY_SEVERITIES.map((value) => ({
 		value,
-		label: SEVERITY_LABELS[value]
+		label: irisT(SEVERITY_LABELS[value], $irisLocale)
 	}));
-	const KIND_OPTIONS = VULNERABILITY_KINDS.map((value) => ({ value, label: KIND_LABELS[value] }));
+	const KIND_OPTIONS = VULNERABILITY_KINDS.map((value) => ({ value, label: irisT(KIND_LABELS[value], $irisLocale) }));
 
 	// Names compare case-insensitively, as the backend matches them.
 	const key = (name: string) => name.toLowerCase();
@@ -123,12 +123,12 @@
 		<Input
 			bind:value={search}
 			onkeydown={onKey}
-			placeholder="Search by identifier, alias, title, tag, vendor or product…"
+			placeholder={irisT("Search by identifier, alias, title, tag, vendor or product…", $irisLocale)}
 			class="flex-1"
 			aria-label={irisT("Search vulnerabilities", $irisLocale)}
 		/>
 		<Button onclick={onSubmit} disabled={loading}>
-			{loading ? 'Searching…' : 'Search'}
+			{loading ? irisT("Searching…", $irisLocale) : irisT("Search", $irisLocale)}
 		</Button>
 	</div>
 
@@ -141,7 +141,7 @@
 					options={SEVERITY_OPTIONS}
 					multiple
 					placeholder={irisT("Any", $irisLocale)}
-					searchPlaceholder="Search severities…"
+					searchPlaceholder={irisT("Search severities…", $irisLocale)}
 					size="sm"
 					onChange={(value) => {
 						severity = many(value) as VulnerabilitySeverity[];
@@ -152,14 +152,14 @@
 		</div>
 
 		<div class="flex items-center gap-2 text-xs">
-			<span class="text-muted-foreground">Kind</span>
+			<span class="text-muted-foreground">{irisT("Kind", $irisLocale)}</span>
 			<div class="w-44">
 				<SearchSelect
 					value={kind}
 					options={KIND_OPTIONS}
 					multiple
 					placeholder={irisT("Any", $irisLocale)}
-					searchPlaceholder="Search kinds…"
+					searchPlaceholder={irisT("Search kinds…", $irisLocale)}
 					size="sm"
 					onChange={(value) => {
 						kind = many(value) as VulnerabilityKind[];
@@ -170,14 +170,14 @@
 		</div>
 
 		<div class="flex items-center gap-2 text-xs">
-			<span class="text-muted-foreground">Vendor</span>
+			<span class="text-muted-foreground">{irisT("Vendor", $irisLocale)}</span>
 			<div class="w-44">
 				<SearchSelect
 					value={vendor}
 					options={vendorOptions}
 					multiple
 					placeholder={irisT("Any", $irisLocale)}
-					searchPlaceholder="Search vendors…"
+					searchPlaceholder={irisT("Search vendors…", $irisLocale)}
 					size="sm"
 					onChange={(value) => {
 						vendor = many(value);
@@ -188,14 +188,14 @@
 		</div>
 
 		<div class="flex items-center gap-2 text-xs">
-			<span class="text-muted-foreground">Product</span>
+			<span class="text-muted-foreground">{irisT("Product", $irisLocale)}</span>
 			<div class="w-52">
 				<SearchSelect
 					value={product}
 					options={productOptions}
 					multiple
 					placeholder={irisT("Any", $irisLocale)}
-					searchPlaceholder="Search products…"
+					searchPlaceholder={irisT("Search products…", $irisLocale)}
 					size="sm"
 					onChange={(value) => {
 						product = many(value);
@@ -230,7 +230,7 @@
 		<button
 			type="button"
 			aria-pressed={affected}
-			title="Only entries with an open finding in a case you can access"
+			title={irisT("Only entries with an open finding in a case you can access", $irisLocale)}
 			onclick={() => {
 				affected = !affected;
 				onSubmit();
@@ -239,7 +239,7 @@
 				? 'border-primary/40 bg-primary/10 text-foreground'
 				: 'border-border bg-card text-muted-foreground hover:bg-muted/50'}"
 		>
-			Affected only
+			{irisT("Affected only", $irisLocale)}
 		</button>
 
 		{#if hasActiveFilters}

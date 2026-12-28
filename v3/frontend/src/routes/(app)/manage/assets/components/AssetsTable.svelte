@@ -126,10 +126,10 @@
 				? all
 						.map(
 							(t) =>
-								`${t.identifier} · ${SEVERITY_LABELS[t.severity] ?? t.severity} · ${labelOf(
+								`${t.identifier} · ${irisT(SEVERITY_LABELS[t.severity], $irisLocale) ?? t.severity} · ${irisT(labelOf(
 									REMEDIATION_STATUS_LABELS,
 									t.remediation_status
-								)}${t.exploited ? ' · exploited' : ''}${t.kev ? ' · KEV' : ''}`
+								), $irisLocale)}${t.exploited ? ' · exploited' : ''}${t.kev ? ' · KEV' : ''}`
 						)
 						.join('\n')
 				: 'No vulnerability finding'
@@ -306,10 +306,10 @@
 										{#if v.open.length === 0}
 											<span class="inline-flex items-center gap-1 text-2xs text-muted-foreground">
 												<ShieldAlertIcon size={12} />
-												{v.total} closed
+												{v.total} {irisT("closed", $irisLocale)}
 											</span>
 										{:else if v.exploitedOpen > 0}
-											<span class="sr-only">{v.exploitedOpen} exploited</span>
+											<span class="sr-only">{v.exploitedOpen} {irisT("exploited", $irisLocale)}</span>
 										{/if}
 									</button>
 								{:else}
@@ -321,7 +321,7 @@
 										class="inline-flex h-5 w-5 items-center justify-center rounded-md border border-dashed text-muted-foreground transition-colors hover:border-solid hover:bg-muted hover:text-foreground"
 										onclick={() => onRecordVulnerability(asset)}
 										aria-label={irisT("Record a vulnerability on {value1}", $irisLocale, { value1: (asset.name) })}
-										title="Record a vulnerability on this asset"
+										title={irisT("Record a vulnerability on this asset", $irisLocale)}
 										data-testid="managed-asset-add-vuln"
 									>
 										<PlusIcon size={12} />
@@ -352,15 +352,15 @@
 								</Button>
 							</DropdownMenu.Trigger>
 							<DropdownMenu.Content align="end" class="w-44">
-								<DropdownMenu.Item onSelect={() => onOpen(asset)}>Details</DropdownMenu.Item>
+								<DropdownMenu.Item onSelect={() => onOpen(asset)}>{irisT("Details", $irisLocale)}</DropdownMenu.Item>
 								{#if showVulnerabilities && onOpenVulnerabilities}
 									<DropdownMenu.Item onSelect={() => onOpenVulnerabilities(asset)}>
-										Vulnerabilities
+										{irisT("Vulnerabilities", $irisLocale)}
 									</DropdownMenu.Item>
 								{/if}
 								{#if onRecordVulnerability}
 									<DropdownMenu.Item onSelect={() => onRecordVulnerability(asset)}>
-										<PlusIcon size={14} class="mr-2" /> Record vulnerability
+										<PlusIcon size={14} class="mr-2" /> {irisT("Record vulnerability", $irisLocale)}
 									</DropdownMenu.Item>
 								{/if}
 								{#if canWrite}

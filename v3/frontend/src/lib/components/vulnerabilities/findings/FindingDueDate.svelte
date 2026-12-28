@@ -1,4 +1,7 @@
 <script lang="ts">
+	import { translate as irisT, useLocale } from '$lib/i18n/context';
+	const irisLocale = useLocale();
+
 	import { AlarmClockIcon } from 'lucide-svelte';
 	import { cn } from '$lib/utils.js';
 
@@ -21,7 +24,7 @@
 			overdue ? 'font-medium text-red-600 dark:text-red-400' : 'text-muted-foreground',
 			className
 		)}
-		title={overdue ? 'Overdue' : 'Due date'}
+		title={overdue ? irisT("Overdue", $irisLocale) : irisT("Due date", $irisLocale)}
 	>
 		{#if overdue}<AlarmClockIcon class="size-3.5" />{/if}
 		{dueDate.slice(0, 10)}

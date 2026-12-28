@@ -81,7 +81,7 @@
 <div class="rounded-md border">
 	<div class="flex items-center justify-between gap-2 border-b bg-muted/30 px-3 py-1.5">
 		<p class="text-2xs font-semibold uppercase tracking-wider text-muted-foreground">
-			Target cases ({selected.length}{max !== undefined ? ` / max ${max}` : ''})
+			{irisT("Target cases (", $irisLocale)}{selected.length}{max !== undefined ? ` / max ${max}` : ''})
 		</p>
 		<div class="flex items-center gap-3">
 			{#if selected.length > 0}
@@ -99,7 +99,7 @@
 					class="text-2xs text-muted-foreground transition-colors hover:text-foreground"
 					onclick={toggleAll}
 				>
-					{search.trim() ? `Select ${selectable.length} matching` : 'Select all'}
+					{search.trim() ? `Select ${selectable.length} matching` : irisT("Select all", $irisLocale)}
 				</button>
 			{/if}
 		</div>
@@ -111,7 +111,7 @@
 			/>
 			<Input
 				bind:value={search}
-				placeholder="Search cases by #id, name or customer…"
+				placeholder={irisT("Search cases by #id, name or customer…", $irisLocale)}
 				class="h-7 pl-7 text-xs"
 				aria-label={irisT("Search target cases", $irisLocale)}
 			/>
@@ -119,10 +119,10 @@
 	{/if}
 	{#if cases.length === 0}
 		<p class="p-3 text-center text-xs text-muted-foreground">
-			No attached case you can access. Attach cases from the Cases tab first.
+			{irisT("No attached case you can access. Attach cases from the Cases tab first.", $irisLocale)}
 		</p>
 	{:else if matching.length === 0}
-		<p class="p-3 text-center text-xs text-muted-foreground">No case matches.</p>
+		<p class="p-3 text-center text-xs text-muted-foreground">{irisT("No case matches.", $irisLocale)}</p>
 	{:else}
 		<ul class="max-h-56 divide-y overflow-y-auto" role="group" aria-label={irisT("Target cases", $irisLocale)}>
 			{#each shown as c (c.case_id)}
@@ -164,14 +164,14 @@
 			{/each}
 			{#if matching.length > shown.length}
 				<li class="px-3 py-2 text-center text-2xs text-muted-foreground">
-					{matching.length - shown.length} more — refine the search to list them.
+					{matching.length - shown.length} {irisT("more — refine the search to list them.", $irisLocale)}
 				</li>
 			{/if}
 		</ul>
 	{/if}
 	{#if atMax}
 		<p class="border-t px-3 py-1.5 text-2xs text-muted-foreground">
-			At most {max} target cases for this action.
+			{irisT("At most", $irisLocale)} {max} {irisT("target cases for this action.", $irisLocale)}
 		</p>
 	{/if}
 </div>

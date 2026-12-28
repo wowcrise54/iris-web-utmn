@@ -108,48 +108,48 @@
 
 	<div class="grid gap-3 p-3 text-xs md:grid-cols-2">
 		<div class="flex flex-col gap-1 md:col-span-2">
-			<label class="font-medium" for={id('body')}>What to do</label>
+			<label class="font-medium" for={id('body')}>{irisT("What to do", $irisLocale)}</label>
 			<Textarea
 				id={id('body')}
 				rows={3}
 				maxlength={4000}
 				class="text-xs"
-				placeholder="Click **New IOC** and paste one domain per line."
+				placeholder={irisT("Click **New IOC** and paste one domain per line.", $irisLocale)}
 				data-tour="tutorial-step-body"
 				bind:value={step.body}
 			/>
 			<p class="text-2xs text-muted-foreground">
-				**bold**, `code`, and values captured earlier as {'{caseId}'}.
+				{irisT("**bold**, `code`, and values captured earlier as", $irisLocale)} {irisT("{caseId}", $irisLocale)}.
 			</p>
 		</div>
 
 		<div class="flex flex-col gap-1" data-tour="tutorial-step-highlight">
-			<label class="font-medium" for={id('anchors')}>Highlight</label>
+			<label class="font-medium" for={id('anchors')}>{irisT("Highlight", $irisLocale)}</label>
 			<Textarea
 				id={id('anchors')}
 				rows={2}
 				class="font-mono text-xs"
-				placeholder={'ioc-form\na[href="/case/{caseId}/iocs"]'}
+				placeholder={irisT("ioc-form\na[href=\"/case/{caseId}/iocs\"]", $irisLocale)}
 				bind:value={step.anchors}
 			/>
 			<p class="text-2xs text-muted-foreground">
-				A data-tour name or a CSS selector per line; the first one on screen is highlighted.
+				{irisT("A data-tour name or a CSS selector per line; the first one on screen is highlighted.", $irisLocale)}
 			</p>
 		</div>
 
 		<div class="flex flex-col gap-1">
-			<label class="font-medium" for={id('goto')}>“Take me there” link</label>
+			<label class="font-medium" for={id('goto')}>{irisT("“Take me there” link", $irisLocale)}</label>
 			<Input
 				id={id('goto')}
 				class="h-8 font-mono text-xs"
-				placeholder="/case/{'{caseId}'}/iocs"
+				placeholder="/case/{irisT("{caseId}", $irisLocale)}/iocs"
 				bind:value={step.goTo}
 			/>
-			<p class="text-2xs text-muted-foreground">Offered when the learner is on another page.</p>
+			<p class="text-2xs text-muted-foreground">{irisT("Offered when the learner is on another page.", $irisLocale)}</p>
 		</div>
 
 		<div class="flex flex-col gap-2 md:col-span-2" data-tour="tutorial-step-wait">
-			<span class="font-medium">Done when</span>
+			<span class="font-medium">{irisT("Done when", $irisLocale)}</span>
 			<Select
 				type="single"
 				value={step.wait}
@@ -183,14 +183,13 @@
 					</Select>
 					<Input
 						class="h-8 grow font-mono text-xs"
-						placeholder="/cases/{'{caseId}'}/iocs"
+						placeholder="/cases/{irisT("{caseId}", $irisLocale)}/iocs"
 						aria-label={irisT("API path", $irisLocale)}
 						bind:value={step.apiPath}
 					/>
 				</div>
 				<p class="text-2xs text-muted-foreground">
-					Path after /api/v2. <code>*</code> matches any one segment; a {'{name}'} not known yet matches
-					any segment and remembers it.
+					{irisT("Path after /api/v2.", $irisLocale)} <code>*</code> {irisT("matches any one segment; a", $irisLocale)} {irisT("{name}", $irisLocale)} {irisT("not known yet matches\n\t\t\t\t\tany segment and remembers it.", $irisLocale)}
 				</p>
 				<div class="flex flex-col gap-1.5">
 					{#each step.captures as capture, i (i)}
@@ -225,13 +224,13 @@
 						class="h-6 self-start px-0 text-xs"
 						onclick={() => (step.captures = [...step.captures, { name: '', field: '' }])}
 					>
-						<PlusIcon size={12} /> Remember a value of the response
+						<PlusIcon size={12} /> {irisT("Remember a value of the response", $irisLocale)}
 					</Button>
 				</div>
 			{:else if step.wait === 'route'}
 				<Input
 					class="h-8 font-mono text-xs"
-					placeholder="/case/{'{caseId}'}/timeline"
+					placeholder="/case/{irisT("{caseId}", $irisLocale)}/timeline"
 					aria-label={irisT("Page path", $irisLocale)}
 					bind:value={step.routePath}
 				/>
@@ -246,7 +245,7 @@
 		</div>
 
 		<div class="flex flex-col gap-1.5 md:col-span-2">
-			<span class="font-medium">Fill buttons</span>
+			<span class="font-medium">{irisT("Fill buttons", $irisLocale)}</span>
 			{#each step.fills as fill, i (i)}
 				<div class="flex flex-wrap items-center gap-2">
 					<Input
@@ -301,7 +300,7 @@
 				onclick={() =>
 					(step.fills = [...step.fills, { label: '', anchor: '', kind: 'text', value: '' }])}
 			>
-				<PlusIcon size={12} /> Add a value the learner can fill in with one click
+				<PlusIcon size={12} /> {irisT("Add a value the learner can fill in with one click", $irisLocale)}
 			</Button>
 		</div>
 

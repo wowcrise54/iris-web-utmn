@@ -49,7 +49,7 @@
 
 	const fail = (e: unknown) =>
 		toast({
-			title: 'Saved views',
+			title: irisT("Saved views", $irisLocale),
 			description: e instanceof Error ? e.message : String(e),
 			variant: 'destructive'
 		});
@@ -93,7 +93,7 @@
 			toast({ title: `View “${truncate(v.name, 40)}” saved`, variant: 'success' });
 		} else if (dialogTarget) {
 			await views.rename(dialogTarget, values.name, values.description);
-			toast({ title: 'View renamed', variant: 'success' });
+			toast({ title: irisT("View renamed", $irisLocale), variant: 'success' });
 		}
 	};
 
@@ -113,11 +113,11 @@
 				size="xs"
 				title={current
 					? `Saved view: ${current.name}${views.dirty ? ' (modified)' : ''}`
-					: 'Saved views'}
+					: irisT("Saved views", $irisLocale)}
 			>
 				<BookmarkIcon class="h-3.5 w-3.5" />
 				<span class="ml-1 max-w-36 truncate {current ? '' : 'hidden @[100rem]:inline'}"
-					>{current ? current.name : 'Views'}</span
+					>{current ? current.name : irisT("Views", $irisLocale)}</span
 				>
 				{#if views.dirty}
 					<span
@@ -138,13 +138,13 @@
 						<span
 							class="rounded bg-amber-500/15 px-1 text-[10px] text-amber-700 dark:text-amber-300"
 						>
-							Modified
+							{irisT("Modified", $irisLocale)}
 						</span>
 					{/if}
 					<button
 						type="button"
 						class="rounded p-0.5 text-muted-foreground hover:bg-accent hover:text-foreground"
-						title="Stop tracking this view (the canvas stays as is)"
+						title={irisT("Stop tracking this view (the canvas stays as is)", $irisLocale)}
 						aria-label={irisT("Detach from the view", $irisLocale)}
 						onclick={() => views.detach()}
 					>
@@ -171,7 +171,7 @@
 						disabled={views.busy}
 						onclick={openSaveAs}
 					>
-						<BookmarkIcon class="mr-1 h-3.5 w-3.5" />{current ? 'Save as…' : 'Save the view…'}
+						<BookmarkIcon class="mr-1 h-3.5 w-3.5" />{current ? irisT("Save as…", $irisLocale) : irisT("Save the view…", $irisLocale)}
 					</Button>
 				{/if}
 			</div>
@@ -186,7 +186,7 @@
 				<p class="p-2 text-xs text-destructive">{views.error}</p>
 			{:else if !views.views.length}
 				<p class="p-2 text-xs text-muted-foreground">
-					No saved view yet. A view keeps the positions, filters and time range of the canvas.
+					{irisT("No saved view yet. A view keeps the positions, filters and time range of the canvas.", $irisLocale)}
 				</p>
 			{/if}
 			{#each [{ label: 'My views', list: views.grouped.own }, { label: 'Shared with me', list: views.grouped.shared }] as group (group.label)}
@@ -243,7 +243,7 @@
 									</DropdownMenu.Trigger>
 									<DropdownMenu.Content align="end" class="w-60">
 										<DropdownMenu.Item onclick={() => openRename(v)}>
-											<PencilIcon class="mr-2 h-3.5 w-3.5" />Rename…
+											<PencilIcon class="mr-2 h-3.5 w-3.5" />{irisT("Rename…", $irisLocale)}
 										</DropdownMenu.Item>
 										{#if perms.share}
 											<DropdownMenu.Item
@@ -254,8 +254,8 @@
 													)}
 											>
 												<Share2Icon class="mr-2 h-3.5 w-3.5" />{v.is_shared
-													? 'Make private'
-													: 'Share with the case team'}
+													? irisT("Make private", $irisLocale)
+													: irisT("Share with the case team", $irisLocale)}
 											</DropdownMenu.Item>
 										{/if}
 										{#if v.is_report_default}
@@ -266,7 +266,7 @@
 														'No longer the report picture'
 													)}
 											>
-												<FileImageIcon class="mr-2 h-3.5 w-3.5" />Unset as report picture
+												<FileImageIcon class="mr-2 h-3.5 w-3.5" />{irisT("Unset as report picture", $irisLocale)}
 											</DropdownMenu.Item>
 										{:else if v.is_shared || perms.share}
 											<DropdownMenu.Item
@@ -278,15 +278,15 @@
 													);
 												}}
 											>
-												<FileImageIcon class="mr-2 h-3.5 w-3.5" />Set as report picture
+												<FileImageIcon class="mr-2 h-3.5 w-3.5" />{irisT("Set as report picture", $irisLocale)}
 												{#if !v.is_shared}
-													<span class="ml-auto text-[10px] text-muted-foreground">shares it</span>
+													<span class="ml-auto text-[10px] text-muted-foreground">{irisT("shares it", $irisLocale)}</span>
 												{/if}
 											</DropdownMenu.Item>
 										{/if}
 										<DropdownMenu.Separator />
 										<DropdownMenu.Item class="text-destructive" onclick={() => askDelete(v)}>
-											<Trash2Icon class="mr-2 h-3.5 w-3.5" />Delete…
+											<Trash2Icon class="mr-2 h-3.5 w-3.5" />{irisT("Delete…", $irisLocale)}
 										</DropdownMenu.Item>
 									</DropdownMenu.Content>
 								</DropdownMenu.Root>
@@ -298,7 +298,7 @@
 		</div>
 		{#if views.reportDefault}
 			<p class="border-t px-2 py-1.5 text-[11px] text-muted-foreground">
-				Report picture: <span class="text-foreground">{views.reportDefault.name}</span>
+				{irisT("Report picture:", $irisLocale)} <span class="text-foreground">{views.reportDefault.name}</span>
 			</p>
 		{/if}
 	</Popover.Content>
@@ -323,11 +323,11 @@
 
 <ConfirmationDialog
 	bind:open={confirmOpen}
-	title="Delete the view"
+	title={irisT("Delete the view", $irisLocale)}
 	message={toDelete
 		? irisT("Delete the saved view “{value1}”?{value2}", $irisLocale, { value1: (toDelete.name), value2: (toDelete.is_shared ? ' It is shared: it disappears for the whole team.' : '') })
 		: ''}
-	confirmText="Delete"
+	confirmText={irisT("Delete", $irisLocale)}
 	onConfirm={() => {
 		confirmOpen = false;
 		const v = toDelete;

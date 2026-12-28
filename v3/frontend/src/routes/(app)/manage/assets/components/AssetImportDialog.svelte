@@ -170,7 +170,7 @@
 						value={clientId === null ? '' : String(clientId)}
 						options={customerOptions}
 						placeholder={irisT("Select a customer…", $irisLocale)}
-						searchPlaceholder="Search customers…"
+						searchPlaceholder={irisT("Search customers…", $irisLocale)}
 						onChange={(value) => {
 							const raw = Array.isArray(value) ? (value[0] ?? '') : value;
 							clientId = raw === '' ? null : Number(raw);
@@ -243,7 +243,7 @@
 								<li>
 									<span class="tabular-nums text-muted-foreground">{irisT("Line", $irisLocale)} {row.row}</span>
 									<span class="mx-1">·</span>
-									<span>{row.name ?? '(no name)'}</span>
+									<span>{row.name ?? irisT("(no name)", $irisLocale)}</span>
 									<span class="mx-1">—</span>
 									<span class="text-destructive">{row.errors.join('; ')}</span>
 								</li>

@@ -4,6 +4,9 @@
   shows the per-case outcome returned by the server.
 -->
 <script lang="ts">
+	import { translate as irisT, useLocale } from '$lib/i18n/context';
+	const irisLocale = useLocale();
+
 	import { caseNameWithoutNumber } from '$lib/utils/case-name';
 	import { untrack } from 'svelte';
 	import { Loader2, Send } from 'lucide-svelte';
@@ -124,17 +127,16 @@
 				/>
 				<ScopeCustomerWarning {customers} />
 				<p class="text-2xs text-muted-foreground">
-					Objects already present in a target case are skipped. Cases where you lack write access
-					are reported as denied.
+					{irisT("Objects already present in a target case are skipped. Cases where you lack write access\n\t\t\t\t\tare reported as denied.", $irisLocale)}
 				</p>
 			{/if}
 		</div>
 
 		<DialogFooter class="border-t px-6 py-3">
 			{#if outcomes}
-				<Button onclick={close}>Done</Button>
+				<Button onclick={close}>{irisT("Done", $irisLocale)}</Button>
 			{:else}
-				<Button variant="ghost" onclick={() => (open = false)} disabled={submitting}>Cancel</Button>
+				<Button variant="ghost" onclick={() => (open = false)} disabled={submitting}>{irisT("Cancel", $irisLocale)}</Button>
 				<Button onclick={submit} disabled={submitting || selected.length === 0} class="gap-1.5">
 					{#if submitting}
 						<Loader2 class="h-3.5 w-3.5 animate-spin" />

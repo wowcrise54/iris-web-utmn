@@ -81,7 +81,7 @@
 								value={formData.task_status_id ? String(formData.task_status_id) : ''}
 								options={statusOptions}
 								placeholder={irisT("Select status", $irisLocale)}
-								searchPlaceholder="Search status..."
+								searchPlaceholder={irisT("Search status...", $irisLocale)}
 								onChange={(value) => updateField('task_status_id', Number(value))}
 							/>
 						</div>
@@ -104,7 +104,7 @@
 								options={userOptions}
 								multiple
 								placeholder={irisT("Select assignees", $irisLocale)}
-								searchPlaceholder="Search users..."
+								searchPlaceholder={irisT("Search users...", $irisLocale)}
 								onChange={(value) =>
 									updateField(
 										'task_assignees_id',

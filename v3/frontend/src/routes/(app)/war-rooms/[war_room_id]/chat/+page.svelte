@@ -700,13 +700,13 @@
 			traceLog = traceLog.filter((t) => t.message_id !== messageId);
 		} else {
 			toast({
-				title: 'Could not delete message',
+				title: irisT("Could not delete message", $irisLocale),
 				description:
 					typeof res.data === 'string'
 						? res.data
 						: ((res.data as { message?: string } | null)?.message ??
 							res.error?.message ??
-							'Unknown error'),
+							irisT("Unknown error", $irisLocale)),
 				variant: 'destructive'
 			});
 		}
@@ -749,13 +749,13 @@
 		editSaving = false;
 		if (!res.ok) {
 			toast({
-				title: 'Could not edit message',
+				title: irisT("Could not edit message", $irisLocale),
 				description:
 					typeof res.data === 'string'
 						? res.data
 						: ((res.data as { message?: string } | null)?.message ??
 							res.error?.message ??
-							'Unknown error'),
+							irisT("Unknown error", $irisLocale)),
 				variant: 'destructive'
 			});
 			return;
@@ -810,8 +810,8 @@
 	const toggleReaction = async (messageId: number, emoji: string) => {
 		if (currentUserId == null) {
 			toast({
-				title: 'Not signed in',
-				description: 'Could not identify the current user.',
+				title: irisT("Not signed in", $irisLocale),
+				description: irisT("Could not identify the current user.", $irisLocale),
 				variant: 'destructive'
 			});
 			return;
@@ -822,13 +822,13 @@
 		const res = await WarRoomChatService.toggleReaction(warRoomId, messageId, emoji);
 		if (!res.ok) {
 			toast({
-				title: 'Could not save reaction',
+				title: irisT("Could not save reaction", $irisLocale),
 				description:
 					typeof res.data === 'string'
 						? res.data
 						: ((res.data as { message?: string } | null)?.message ??
 							res.error?.message ??
-							'Unknown error'),
+							irisT("Unknown error", $irisLocale)),
 				variant: 'destructive'
 			});
 			return;
@@ -910,13 +910,13 @@
 			return true;
 		}
 		toast({
-			title: 'Could not create poll',
+			title: irisT("Could not create poll", $irisLocale),
 			description:
 				typeof res.data === 'string'
 					? res.data
 					: ((res.data as { message?: string } | null)?.message ??
 						res.error?.message ??
-						'Unknown error'),
+						irisT("Unknown error", $irisLocale)),
 			variant: 'destructive'
 		});
 		return false;
@@ -938,13 +938,13 @@
 			messages = messages.map((x, i) => (i === idx ? { ...x, poll: nextPoll } : x));
 		} else {
 			toast({
-				title: 'Could not save vote',
+				title: irisT("Could not save vote", $irisLocale),
 				description:
 					typeof res.data === 'string'
 						? res.data
 						: ((res.data as { message?: string } | null)?.message ??
 							res.error?.message ??
-							'Unknown error'),
+							irisT("Unknown error", $irisLocale)),
 				variant: 'destructive'
 			});
 		}
@@ -961,13 +961,13 @@
 			messages = messages.map((x, i) => (i === idx ? { ...x, poll: nextPoll } : x));
 		} else {
 			toast({
-				title: 'Could not close poll',
+				title: irisT("Could not close poll", $irisLocale),
 				description:
 					typeof res.data === 'string'
 						? res.data
 						: ((res.data as { message?: string } | null)?.message ??
 							res.error?.message ??
-							'Unknown error'),
+							irisT("Unknown error", $irisLocale)),
 				variant: 'destructive'
 			});
 		}
@@ -984,13 +984,13 @@
 		const res = await WarRoomChatService.setMessagePin(warRoomId, m.message_id, next);
 		if (!res.ok) {
 			toast({
-				title: next ? 'Could not pin message' : 'Could not unpin message',
+				title: next ? irisT("Could not pin message", $irisLocale) : irisT("Could not unpin message", $irisLocale),
 				description:
 					typeof res.data === 'string'
 						? res.data
 						: ((res.data as { message?: string } | null)?.message ??
 							res.error?.message ??
-							'Unknown error'),
+							irisT("Unknown error", $irisLocale)),
 				variant: 'destructive'
 			});
 			return;
@@ -1013,8 +1013,8 @@
 		// are already disabled in that case — but guard anyway.
 		if (composerLocked) {
 			toast({
-				title: 'This topic is archived',
-				description: 'Pick a live topic before posting.',
+				title: irisT("This topic is archived", $irisLocale),
+				description: irisT("Pick a live topic before posting.", $irisLocale),
 				variant: 'destructive'
 			});
 			return;
@@ -1026,7 +1026,7 @@
 		if ('failed' in uploaded) {
 			sending = false;
 			toast({
-				title: 'Attachment upload failed',
+				title: irisT("Attachment upload failed", $irisLocale),
 				description: `Could not upload "${uploaded.failed.name}".`,
 				variant: 'destructive'
 			});
@@ -1075,13 +1075,13 @@
 			composerEl?.focus();
 		} else {
 			toast({
-				title: 'Could not send message',
+				title: irisT("Could not send message", $irisLocale),
 				description:
 					typeof res.data === 'string'
 						? res.data
 						: ((res.data as { message?: string } | null)?.message ??
 							res.error?.message ??
-							'Unknown error'),
+							irisT("Unknown error", $irisLocale)),
 				variant: 'destructive'
 			});
 		}
@@ -1277,7 +1277,7 @@
 		const target = streamPrefs.mute(m);
 		if (!target) return;
 		toast({
-			title: 'Muted',
+			title: irisT("Muted", $irisLocale),
 			description: `${target.label.replace(/^Mute /, '').replace(/^Turn off /, '')} — undo it in the Activity settings.`
 		});
 	};
@@ -1322,11 +1322,11 @@
 			return;
 		}
 		toast({
-			title: where === 'off' ? 'Hidden by your settings' : 'Not found',
+			title: where === 'off' ? irisT("Hidden by your settings", $irisLocale) : irisT("Not found", $irisLocale),
 			description:
 				where === 'off'
-					? 'That activity is muted in the Activity settings.'
-					: 'That activity is far back in the stream, or its lane is off in the Activity settings.'
+					? irisT("That activity is muted in the Activity settings.", $irisLocale)
+					: irisT("That activity is far back in the stream, or its lane is off in the Activity settings.", $irisLocale)
 		});
 	};
 
@@ -1429,13 +1429,13 @@
 		creatingTopic = false;
 		if (!res.ok || !res.data || typeof res.data === 'string') {
 			toast({
-				title: 'Could not create topic',
+				title: irisT("Could not create topic", $irisLocale),
 				description:
 					typeof res.data === 'string'
 						? res.data
 						: ((res.data as { message?: string } | null)?.message ??
 							res.error?.message ??
-							'Unknown error'),
+							irisT("Unknown error", $irisLocale)),
 				variant: 'destructive'
 			});
 			return;
@@ -1459,13 +1459,13 @@
 		const res = await WarRoomChatService.archiveTopic(warRoomId, topic.topic_id);
 		if (!res.ok || !res.data || typeof res.data === 'string') {
 			toast({
-				title: 'Could not archive topic',
+				title: irisT("Could not archive topic", $irisLocale),
 				description:
 					typeof res.data === 'string'
 						? res.data
 						: ((res.data as { message?: string } | null)?.message ??
 							res.error?.message ??
-							'Unknown error'),
+							irisT("Unknown error", $irisLocale)),
 				variant: 'destructive'
 			});
 			return;
@@ -1482,13 +1482,13 @@
 		const res = await WarRoomChatService.unarchiveTopic(warRoomId, topic.topic_id);
 		if (!res.ok || !res.data || typeof res.data === 'string') {
 			toast({
-				title: 'Could not unarchive topic',
+				title: irisT("Could not unarchive topic", $irisLocale),
 				description:
 					typeof res.data === 'string'
 						? res.data
 						: ((res.data as { message?: string } | null)?.message ??
 							res.error?.message ??
-							'Unknown error'),
+							irisT("Unknown error", $irisLocale)),
 				variant: 'destructive'
 			});
 			return;
@@ -1588,8 +1588,8 @@
 			// The row isn't currently paged in — nudge the operator to
 			// scroll back. Cheap and honest; no jarring silent no-op.
 			toast({
-				title: 'Message not loaded',
-				description: 'Scroll up in the chat to load older messages and find it.',
+				title: irisT("Message not loaded", $irisLocale),
+				description: irisT("Scroll up in the chat to load older messages and find it.", $irisLocale),
 				variant: 'warning'
 			});
 		}
@@ -1838,16 +1838,16 @@
 				class="flex items-center gap-1.5 text-2xs font-semibold uppercase tracking-wider text-muted-foreground"
 			>
 				<MessageSquare class="h-3 w-3" />
-				Conversation
+				{irisT("Conversation", $irisLocale)}
 			</p>
 			<button
 				type="button"
 				class="inline-flex items-center gap-1 text-2xs text-muted-foreground transition-colors hover:text-foreground"
 				onclick={openRailSettings}
-				title="Stream filters moved to the Activity settings"
+				title={irisT("Stream filters moved to the Activity settings", $irisLocale)}
 			>
 				<SlidersHorizontal class="h-3 w-3" />
-				Activity settings
+				{irisT("Activity settings", $irisLocale)}
 			</button>
 		</div>
 
@@ -1943,7 +1943,7 @@
 									type="button"
 									class="flex min-w-0 flex-1 items-center gap-1 rounded px-1 py-1 text-left"
 									onclick={() => selectOnlyTopic(t)}
-									title={t.is_main ? 'Main topic (cannot be archived)' : 'Show only this topic'}
+									title={t.is_main ? irisT("Main topic (cannot be archived)", $irisLocale) : irisT("Show only this topic", $irisLocale)}
 								>
 									<Hash
 										class={`h-3 w-3 shrink-0 ${selected ? 'text-foreground' : 'text-muted-foreground'}`}
@@ -2079,7 +2079,7 @@
 									<div class="flex items-center gap-2 text-2xs text-muted-foreground">
 										<span>
 											{t.reply_count}
-											{t.reply_count === 1 ? 'reply' : 'replies'}
+											{t.reply_count === 1 ? irisT("reply", $irisLocale) : irisT("replies", $irisLocale)}
 										</span>
 										{#if t.author_name || t.author_login}
 											<span class="truncate">· {t.author_name ?? t.author_login}</span>
@@ -2167,7 +2167,7 @@
 												<span class="uppercase tracking-wider">{meta.label}</span>
 												<span class="opacity-40">·</span>
 												<span class="truncate">
-													{t.author_name ?? t.author_login ?? 'Unknown'}
+													{t.author_name ?? t.author_login ?? irisT("Unknown", $irisLocale)}
 												</span>
 												{#if t.created_at}
 													<span class="opacity-40">·</span>
@@ -2287,7 +2287,7 @@
 				</div>
 				{#if appliedSearch && !loading}
 					<span class="shrink-0 text-2xs text-muted-foreground">
-						{visibleMessages.length} {irisT("match", $irisLocale)}{visibleMessages.length === 1 ? '' : 'es'}
+						{visibleMessages.length} {irisT("match", $irisLocale)}{visibleMessages.length === 1 ? '' : irisT("es", $irisLocale)}
 					</span>
 				{/if}
 				{#if !railShown}
@@ -2296,7 +2296,7 @@
 						size="sm"
 						class="h-8 shrink-0 gap-1.5 text-xs"
 						onclick={toggleRail}
-						title="Show activity  ]"
+						title={irisT("Show activity  ]", $irisLocale)}
 					>
 						<Activity class="h-3.5 w-3.5" />
 						{irisT("Activity", $irisLocale)}
@@ -2341,9 +2341,9 @@
 						>
 							{#if loadingMore}
 								<Loader2 class="mr-1 h-3 w-3 animate-spin" />
-								Loading older messages…
+								{irisT("Loading older messages…", $irisLocale)}
 							{:else if exhausted}
-								Start of the conversation
+								{irisT("Start of the conversation", $irisLocale)}
 							{/if}
 						</div>
 					{/if}
@@ -2355,13 +2355,13 @@
 							<Send class="h-6 w-6 opacity-30" />
 							<p class="text-sm">
 								{#if appliedSearch && messages.length === 0}
-									No messages match “{appliedSearch}”.
+									{irisT("No messages match “", $irisLocale)}{appliedSearch}”.
 								{:else if railItems.length > 0}
-									Nobody has said anything yet. Automatic activity is in the Activity rail.
+									{irisT("Nobody has said anything yet. Automatic activity is in the Activity rail.", $irisLocale)}
 								{:else if messages.length === 0}
 									{irisT("No activity yet. Drop the first message or attach a case.", $irisLocale)}
 								{:else}
-									Nothing to show with your Activity settings.
+									{irisT("Nothing to show with your Activity settings.", $irisLocale)}
 								{/if}
 							</p>
 							{#if appliedSearch && messages.length === 0}
@@ -2370,7 +2370,7 @@
 								</Button>
 							{:else if anyExclusion}
 								<Button size="sm" variant="ghost" class="h-7 text-2xs" onclick={openRailSettings}>
-									Activity settings
+									{irisT("Activity settings", $irisLocale)}
 								</Button>
 							{/if}
 						</div>
@@ -2419,7 +2419,7 @@
 												<div class="min-w-0 flex-1">
 													<div class="flex items-baseline gap-2">
 														<span class="text-sm font-semibold text-foreground">
-															{m.author_name ?? m.author_login ?? 'Unknown'}
+															{m.author_name ?? m.author_login ?? irisT("Unknown", $irisLocale)}
 														</span>
 														<span class="text-2xs text-muted-foreground">
 															{fmtTime(m.created_at)}
@@ -2468,7 +2468,7 @@
 																: 'text-muted-foreground/70 hover:text-foreground'}"
 															onclick={() => void togglePin(m)}
 															aria-label={m.is_pinned ? irisT("Unpin message", $irisLocale) : irisT("Pin message", $irisLocale)}
-															title={m.is_pinned ? 'Unpin' : 'Pin'}
+															title={m.is_pinned ? irisT("Unpin", $irisLocale) : irisT("Pin", $irisLocale)}
 														>
 															{#if m.is_pinned}
 																<PinOff class="h-3.5 w-3.5" />
@@ -2649,7 +2649,7 @@
 															{#if m.thread_title}
 																{m.thread_title}
 															{:else}
-																{replyCount} {replyCount === 1 ? 'reply' : 'replies'}
+																{replyCount} {replyCount === 1 ? irisT("reply", $irisLocale) : irisT("replies", $irisLocale)}
 															{/if}
 														</button>
 													{/if}
@@ -2704,7 +2704,7 @@
 																: 'text-muted-foreground/70 hover:text-foreground'}"
 															onclick={() => void togglePin(m)}
 															aria-label={m.is_pinned ? irisT("Unpin message", $irisLocale) : irisT("Pin message", $irisLocale)}
-															title={m.is_pinned ? 'Unpin' : 'Pin'}
+															title={m.is_pinned ? irisT("Unpin", $irisLocale) : irisT("Pin", $irisLocale)}
 														>
 															{#if m.is_pinned}
 																<PinOff class="h-3.5 w-3.5" />
@@ -2754,7 +2754,7 @@
 												<div class="min-w-0 flex-1">
 													<div class="flex items-baseline gap-2">
 														<span class="text-sm font-semibold text-foreground">
-															{m.author_name ?? m.author_login ?? 'Unknown'}
+															{m.author_name ?? m.author_login ?? irisT("Unknown", $irisLocale)}
 														</span>
 														<span class="text-2xs text-muted-foreground">
 															{fmtTime(m.created_at)}
@@ -2822,7 +2822,7 @@
 															{#if m.thread_title}
 																{m.thread_title}
 															{:else}
-																{replyCount} {replyCount === 1 ? 'reply' : 'replies'}
+																{replyCount} {replyCount === 1 ? irisT("reply", $irisLocale) : irisT("replies", $irisLocale)}
 															{/if}
 														</button>
 													{/if}
@@ -2869,7 +2869,7 @@
 																: 'text-muted-foreground/70 hover:text-foreground'}"
 															onclick={() => void togglePin(m)}
 															aria-label={m.is_pinned ? irisT("Unpin message", $irisLocale) : irisT("Pin message", $irisLocale)}
-															title={m.is_pinned ? 'Unpin' : 'Pin'}
+															title={m.is_pinned ? irisT("Unpin", $irisLocale) : irisT("Pin", $irisLocale)}
 														>
 															{#if m.is_pinned}
 																<PinOff class="h-3.5 w-3.5" />
@@ -2946,7 +2946,7 @@
 						{/if}
 						<p class="line-clamp-2 min-w-0 flex-1 text-muted-foreground">
 							<span class="font-medium text-foreground">
-								{quote.author_name ?? quote.author_login ?? 'IRIS'}
+								{quote.author_name ?? quote.author_login ?? irisT("IRIS", $irisLocale)}
 							</span>
 							{quote.body ?? ''}
 							{#if quoteCaseLabel(quote)}
@@ -2958,7 +2958,7 @@
 							class="shrink-0 rounded p-0.5 text-muted-foreground hover:bg-muted hover:text-foreground"
 							onclick={() => (quote = null)}
 							aria-label={irisT("Remove quoted activity", $irisLocale)}
-							title="Remove quote"
+							title={irisT("Remove quote", $irisLocale)}
 						>
 							<X class="h-3 w-3" />
 						</button>
@@ -2980,14 +2980,14 @@
 								]}
 								disabled={liveTopics.length <= 1}
 								title={composerLocked
-									? 'The selected topic is archived — pick a live one.'
+									? irisT("The selected topic is archived — pick a live one.", $irisLocale)
 									: liveTopics.length <= 1
 										? undefined
-										: 'Change target topic'}
+										: irisT("Change target topic", $irisLocale)}
 							>
 								<Hash class="h-3 w-3" />
 								<span class="font-medium">
-									{effectiveComposerTopic?.name ?? 'No topic'}
+									{effectiveComposerTopic?.name ?? irisT("No topic", $irisLocale)}
 								</span>
 								{#if liveTopics.length > 1}
 									<ChevronDown class="h-3 w-3 opacity-70" />
@@ -3148,7 +3148,7 @@
 						oninput={onInput}
 						onkeydown={onKey}
 						onpaste={composerFiles.onPaste}
-						placeholder="Type a message, /command, @user, #resource or :emoji…"
+						placeholder={irisT("Type a message, /command, @user, #resource or :emoji…", $irisLocale)}
 						rows="1"
 						class="flex-1 resize-none bg-transparent py-1 text-sm leading-relaxed outline-none placeholder:text-muted-foreground"
 					></textarea>
@@ -3185,9 +3185,9 @@
 					<kbd class="rounded border bg-muted px-1 py-0.5 font-mono text-[10px]">{irisT("Shift+Enter", $irisLocale)}</kbd>
 					{irisT("for newline ·", $irisLocale)}
 					<kbd class="rounded border bg-muted px-1 py-0.5 font-mono text-[10px]">/</kbd>
-					for commands ·
+					{irisT("for commands ·", $irisLocale)}
 					<kbd class="rounded border bg-muted px-1 py-0.5 font-mono text-[10px]">]</kbd>
-					activity
+					{irisT("activity", $irisLocale)}
 				</p>
 			</form>
 		</div>

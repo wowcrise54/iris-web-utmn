@@ -253,7 +253,7 @@
 		const res = await WarRoomBoardService.setWidgets(warRoomId, boardWidgetsBody(draft));
 		saving = false;
 		if (!res.ok) return fail('Could not save the board', res);
-		toast({ title: 'Board saved' });
+		toast({ title: irisT("Board saved", $irisLocale) });
 		dirty = false;
 		await onSaved();
 		onClose();
@@ -261,19 +261,19 @@
 
 	const reset = async () => {
 		if (saving) return;
-		if (!confirm("Replace this room's widgets with the default board, for everyone?")) return;
+		if (!confirm(irisT("Replace this room's widgets with the default board, for everyone?", $irisLocale))) return;
 		saving = true;
 		const res = await WarRoomBoardService.setWidgets(warRoomId, null);
 		saving = false;
 		if (!res.ok) return fail('Could not reset the board', res);
-		toast({ title: 'Default board restored' });
+		toast({ title: irisT("Default board restored", $irisLocale) });
 		dirty = false;
 		await onSaved();
 		onClose();
 	};
 
 	const cancel = () => {
-		if (dirty && !confirm('Drop your changes to the board?')) return;
+		if (dirty && !confirm(irisT("Drop your changes to the board?", $irisLocale))) return;
 		onClose();
 	};
 
@@ -297,7 +297,7 @@
 						title={full ? `At most ${BOARD_MAX_WIDGETS} widgets` : undefined}
 						data-testid={`board-editor-add-in-${z.key}`}
 					>
-						<Plus class="h-3.5 w-3.5" /> {irisT("Add", $irisLocale)} {z.zone === 'tile' ? 'an indicator' : 'a widget'}
+						<Plus class="h-3.5 w-3.5" /> {irisT("Add", $irisLocale)} {z.zone === 'tile' ? irisT("an indicator", $irisLocale) : irisT("a widget", $irisLocale)}
 					</button>
 				{/snippet}
 			</DropdownMenu.Trigger>
@@ -317,7 +317,7 @@
 				{/each}
 				{#if offer.builtins.length}
 					{#if offer.configurable.length}<DropdownMenu.Separator />{/if}
-					<DropdownMenu.Label>Put back</DropdownMenu.Label>
+					<DropdownMenu.Label>{irisT("Put back", $irisLocale)}</DropdownMenu.Label>
 					{#each offer.builtins as type (type)}
 						<DropdownMenu.Item onclick={() => add(type, z.column)}>
 							<div class="flex min-w-0 flex-col">
@@ -368,7 +368,7 @@
 			type="button"
 			class={['min-w-0 flex-1 text-left', configurable(w) ? 'cursor-pointer' : 'cursor-grab']}
 			onclick={() => configurable(w) && openSettings(w)}
-			title={configurable(w) ? 'Set it up' : undefined}
+			title={configurable(w) ? irisT("Set it up", $irisLocale) : undefined}
 			tabindex={configurable(w) ? 0 : -1}
 		>
 			<span class="flex items-baseline gap-1.5">
@@ -500,7 +500,7 @@
 	<header class="flex flex-wrap items-center gap-x-3 gap-y-1 border-b px-4 py-2.5">
 		<div class="min-w-0">
 			<h2 id="board-editor-title" class="text-sm font-semibold">
-				Edit the board
+				{irisT("Edit the board", $irisLocale)}
 				{#if dirty}
 					<span class="ml-1 text-2xs font-normal text-amber-700 dark:text-amber-300">
 						{irisT("· unsaved changes", $irisLocale)}
@@ -508,8 +508,7 @@
 				{/if}
 			</h2>
 			<p class="text-2xs text-muted-foreground">
-				For everyone in this war room. Drag a widget to move it, click it to set it up. Each one can
-				still hide or reorder widgets for themselves.
+				{irisT("For everyone in this war room. Drag a widget to move it, click it to set it up. Each one can\n\t\t\t\tstill hide or reorder widgets for themselves.", $irisLocale)}
 			</p>
 		</div>
 		<div class="ml-auto flex flex-wrap items-center gap-2">
@@ -520,7 +519,7 @@
 				disabled={saving || (!customized && !dirty)}
 				data-testid="board-editor-reset"
 			>
-				<RotateCcw class="mr-1 h-3.5 w-3.5" /> Reset to the default board
+				<RotateCcw class="mr-1 h-3.5 w-3.5" /> {irisT("Reset to the default board", $irisLocale)}
 			</Button>
 			<Button size="sm" variant="outline" onclick={cancel} disabled={saving}>{irisT("Cancel", $irisLocale)}</Button>
 			<Button
@@ -529,7 +528,7 @@
 				disabled={saving || !dirty || problems.length > 0}
 				data-testid="board-editor-save"
 			>
-				{saving ? 'Saving…' : 'Save'}
+				{saving ? irisT("Saving…", $irisLocale) : irisT("Save", $irisLocale)}
 			</Button>
 		</div>
 	</header>

@@ -142,7 +142,7 @@
 
 		toast({
 			title: irisT("Could not move task", $irisLocale),
-			description: res.error?.message ?? 'The status change was not saved.',
+			description: res.error?.message ?? irisT("The status change was not saved.", $irisLocale),
 			variant: 'destructive'
 		});
 	};

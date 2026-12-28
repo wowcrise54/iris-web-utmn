@@ -98,13 +98,13 @@
 		const res = await WarRoomScopeService.removeStaged(warRoomId, target.id);
 		if (!res.ok) {
 			toast({
-				title: 'Could not discard the staged object',
+				title: irisT("Could not discard the staged object", $irisLocale),
 				description: errorMessage(res, 'The server refused the request.'),
 				variant: 'destructive'
 			});
 			return;
 		}
-		toast({ title: 'Staged object discarded', description: stagedLabel(target) });
+		toast({ title: irisT("Staged object discarded", $irisLocale), description: stagedLabel(target) });
 		onChanged();
 	};
 
@@ -114,7 +114,7 @@
 		const res = await WarRoomScopeService.pushStaged(warRoomId, current.id, caseIds);
 		if (!res.ok || !res.data || typeof res.data === 'string') {
 			toast({
-				title: 'Could not push the staged object',
+				title: irisT("Could not push the staged object", $irisLocale),
 				description: errorMessage(res, 'The server refused the request.'),
 				variant: 'destructive'
 			});
@@ -133,10 +133,9 @@
 	<div class="flex items-start gap-3 rounded-md border bg-card/40 px-4 py-3">
 		<Inbox class="mt-0.5 h-4 w-4 shrink-0 text-muted-foreground" aria-hidden="true" />
 		<div class="min-w-0 flex-1">
-			<p class="text-sm font-medium">War-room inbox</p>
+			<p class="text-sm font-medium">{irisT("War-room inbox", $irisLocale)}</p>
 			<p class="text-xs text-muted-foreground">
-				Things spotted at war-room level that don't belong to a case yet. Review, adjust targets,
-				push.
+				{irisT("Things spotted at war-room level that don't belong to a case yet. Review, adjust targets,\n\t\t\t\tpush.", $irisLocale)}
 			</p>
 		</div>
 	</div>
@@ -146,8 +145,8 @@
 			class="flex flex-col items-center justify-center gap-2 py-12 text-center text-muted-foreground"
 		>
 			<Inbox class="h-8 w-8 opacity-50" aria-hidden="true" />
-			<p class="text-sm font-medium">Staging is empty</p>
-			<p class="text-xs">Everything spotted in the war room has been pushed to a case.</p>
+			<p class="text-sm font-medium">{irisT("Staging is empty", $irisLocale)}</p>
+			<p class="text-xs">{irisT("Everything spotted in the war room has been pushed to a case.", $irisLocale)}</p>
 		</div>
 	{:else}
 		<ul class="flex flex-col gap-2" data-testid="scope-staging-list">
@@ -170,7 +169,7 @@
 						</p>
 						<p class="flex items-center gap-1 text-2xs text-muted-foreground">
 							<CornerDownRight class="h-3 w-3" aria-hidden="true" />
-							{s.created_by_name ?? 'Unknown'}
+							{s.created_by_name ?? irisT("Unknown", $irisLocale)}
 							{#if s.created_at}
 								· {formatDateTime(s.created_at)}
 							{/if}
@@ -180,7 +179,7 @@
 						</p>
 					</div>
 					<div class="min-w-0 max-w-[18rem] text-xs">
-						<p class="text-2xs uppercase tracking-wider text-muted-foreground">Proposed target</p>
+						<p class="text-2xs uppercase tracking-wider text-muted-foreground">{irisT("Proposed target", $irisLocale)}</p>
 						<p class="truncate" title={targetsLabel(s)}>{targetsLabel(s)}</p>
 					</div>
 					{#if canWrite}
@@ -206,7 +205,7 @@
 								<Pencil class="h-4 w-4" />
 							</Button>
 							<Button variant="outline" size="sm" class="gap-1.5" onclick={() => openPush(s)}>
-								<Send class="h-3.5 w-3.5" /> Push…
+								<Send class="h-3.5 w-3.5" /> {irisT("Push…", $irisLocale)}
 							</Button>
 						</div>
 					{/if}
@@ -231,7 +230,7 @@
 <ScopePushDialog
 	bind:open={pushOpen}
 	title={`Push ${current ? stagedLabel(current) : ''}`}
-	description="Create it in the selected cases. The staged row is removed once every target holds it."
+	description={irisT("Create it in the selected cases. The staged row is removed once every target holds it.", $irisLocale)}
 	{cases}
 	initialCaseIds={(current?.proposed_case_ids ?? []).filter((id) => caseById.has(id))}
 	maxCases={SCOPE_MAX_TARGET_CASES}
@@ -241,9 +240,9 @@
 
 <ConfirmationDialog
 	bind:open={confirmOpen}
-	title="Discard staged object"
+	title={irisT("Discard staged object", $irisLocale)}
 	message={irisT("Discard \"{value1}\" from the staging inbox? It was never pushed to a case.", $irisLocale, { value1: (current ? stagedLabel(current) : '') })}
-	confirmText="Discard"
+	confirmText={irisT("Discard", $irisLocale)}
 	confirmButtonVariant="destructive"
 	onConfirm={remove}
 	showIcon

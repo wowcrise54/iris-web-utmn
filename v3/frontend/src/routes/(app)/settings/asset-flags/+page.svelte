@@ -355,8 +355,7 @@
 			<div class="leading-tight">
 				<h1 class="text-sm font-semibold">{irisT("Asset flags", $irisLocale)}</h1>
 				<p class="text-2xs text-muted-foreground">
-					Status facts set on case assets and in war rooms. Each change is recorded on the case "{ASSET_STATUS_TIMELINE_NAME}"
-					timeline.
+					{irisT("Status facts set on case assets and in war rooms. Each change is recorded on the case \"", $irisLocale)}{ASSET_STATUS_TIMELINE_NAME}{irisT("\"\n\t\t\t\t\ttimeline.", $irisLocale)}
 				</p>
 			</div>
 		</div>
@@ -371,13 +370,13 @@
 					{#snippet child({ props })}
 						<Button {...props} variant="outline" size="sm" class="h-7">
 							<LayersIcon size={12} class="mr-1" />
-							Load preset
+							{irisT("Load preset", $irisLocale)}
 							<ChevronDownIcon size={12} />
 						</Button>
 					{/snippet}
 				</DropdownMenu.Trigger>
 				<DropdownMenu.Content align="end" class="w-72">
-					<DropdownMenu.Label>Replace with preset</DropdownMenu.Label>
+					<DropdownMenu.Label>{irisT("Replace with preset", $irisLocale)}</DropdownMenu.Label>
 					<DropdownMenu.Separator />
 					{#each PRESETS as preset (preset.id)}
 						<DropdownMenu.Item onclick={() => askPreset(preset)}>
@@ -391,7 +390,7 @@
 			</DropdownMenu.Root>
 			<Button size="sm" class="h-7" onclick={openAdd}>
 				<PlusIcon size={12} class="mr-1" />
-				Add flag
+				{irisT("Add flag", $irisLocale)}
 			</Button>
 		</div>
 	</header>
@@ -400,7 +399,7 @@
 		<!-- Ordered list -->
 		<section class="flex min-h-0 flex-1 basis-1/2 flex-col overflow-hidden rounded-md border">
 			<div class="flex items-baseline gap-2 border-b bg-muted/30 px-3 py-2">
-				<h2 class="text-xs font-semibold uppercase tracking-wide text-muted-foreground">Flags</h2>
+				<h2 class="text-xs font-semibold uppercase tracking-wide text-muted-foreground">{irisT("Flags", $irisLocale)}</h2>
 				<span class="text-2xs tabular-nums text-muted-foreground">{flags.length}</span>
 				<span class="ml-auto text-2xs text-muted-foreground">{irisT("Drag to reorder", $irisLocale)}</span>
 			</div>
@@ -414,7 +413,7 @@
 					</div>
 				{:else if flags.length === 0}
 					<p class="px-3 py-6 text-center text-xs text-muted-foreground">
-						No asset flags yet. Add one or load a preset.
+						{irisT("No asset flags yet. Add one or load a preset.", $irisLocale)}
 					</p>
 				{:else}
 					<ul aria-label={irisT("Asset flags", $irisLocale)} data-testid="asset-flags-list">
@@ -464,15 +463,15 @@
 									{KIND_META[flag.kind]?.label ?? flag.kind}
 								</span>
 								{#if flag.requires_reason}
-									<span title="Requires a reason" class="shrink-0">
+									<span title={irisT("Requires a reason", $irisLocale)} class="shrink-0">
 										<MessageSquareTextIcon class="h-3.5 w-3.5 text-muted-foreground" />
-										<span class="sr-only">Requires a reason</span>
+										<span class="sr-only">{irisT("Requires a reason", $irisLocale)}</span>
 									</span>
 								{/if}
 								{#if flag.requires_decision}
-									<span title="Requires a decision" class="shrink-0">
+									<span title={irisT("Requires a decision", $irisLocale)} class="shrink-0">
 										<GavelIcon class="h-3.5 w-3.5 text-amber-600" />
-										<span class="sr-only">Requires a decision</span>
+										<span class="sr-only">{irisT("Requires a decision", $irisLocale)}</span>
 									</span>
 								{/if}
 								<span class="w-16 shrink-0 text-right text-2xs tabular-nums text-muted-foreground">
@@ -546,7 +545,7 @@
 			<div class="flex-1 overflow-y-auto">
 				{#if !selected}
 					<p class="px-3 py-10 text-center text-xs text-muted-foreground">
-						Select a flag on the left to see its details.
+						{irisT("Select a flag on the left to see its details.", $irisLocale)}
 					</p>
 				{:else}
 					<dl class="grid grid-cols-1 gap-3 p-4 text-xs sm:grid-cols-2">
@@ -555,7 +554,7 @@
 							<dd class="mt-0.5"><AssetFlagChip flag={selected} size="sm" /></dd>
 						</div>
 						<div>
-							<dt class="text-2xs uppercase tracking-wide text-muted-foreground">Kind</dt>
+							<dt class="text-2xs uppercase tracking-wide text-muted-foreground">{irisT("Kind", $irisLocale)}</dt>
 							<dd>{KIND_META[selected.kind]?.label ?? selected.kind}</dd>
 						</div>
 						<div class="sm:col-span-2">
@@ -570,27 +569,27 @@
 							</dd>
 						</div>
 						<div>
-							<dt class="text-2xs uppercase tracking-wide text-muted-foreground">Icon</dt>
+							<dt class="text-2xs uppercase tracking-wide text-muted-foreground">{irisT("Icon", $irisLocale)}</dt>
 							<dd class="font-mono text-2xs">{selected.icon ?? '—'}</dd>
 						</div>
 						<div>
 							<dt class="text-2xs uppercase tracking-wide text-muted-foreground">
-								Requires a reason
+								{irisT("Requires a reason", $irisLocale)}
 							</dt>
-							<dd>{selected.requires_reason ? 'Yes' : 'No'}</dd>
+							<dd>{selected.requires_reason ? irisT("Yes", $irisLocale) : irisT("No", $irisLocale)}</dd>
 						</div>
 						<div>
 							<dt class="text-2xs uppercase tracking-wide text-muted-foreground">
-								Requires a decision
+								{irisT("Requires a decision", $irisLocale)}
 							</dt>
-							<dd>{selected.requires_decision ? 'Yes' : 'No'}</dd>
+							<dd>{selected.requires_decision ? irisT("Yes", $irisLocale) : irisT("No", $irisLocale)}</dd>
 						</div>
 						<div>
 							<dt class="text-2xs uppercase tracking-wide text-muted-foreground">{irisT("In use", $irisLocale)}</dt>
 							<dd class="tabular-nums">{plural(selected.in_use_count ?? 0)}</dd>
 						</div>
 						<div>
-							<dt class="text-2xs uppercase tracking-wide text-muted-foreground">Flag ID</dt>
+							<dt class="text-2xs uppercase tracking-wide text-muted-foreground">{irisT("Flag ID", $irisLocale)}</dt>
 							<dd class="font-mono text-2xs">{selected.id}</dd>
 						</div>
 					</dl>
@@ -617,11 +616,11 @@
 <Dialog.Root bind:open={editorOpen}>
 	<Dialog.Content class="sm:max-w-lg">
 		<Dialog.Header>
-			<Dialog.Title>{editorId === null ? 'Add flag' : 'Edit flag'}</Dialog.Title>
+			<Dialog.Title>{editorId === null ? irisT("Add flag", $irisLocale) : irisT("Edit flag", $irisLocale)}</Dialog.Title>
 			<Dialog.Description>
 				{editorId === null
-					? 'Create a new asset flag. It is appended to the end of the list.'
-					: 'Update this asset flag. Assets keep it.'}
+					? irisT("Create a new asset flag. It is appended to the end of the list.", $irisLocale)
+					: irisT("Update this asset flag. Assets keep it.", $irisLocale)}
 			</Dialog.Description>
 		</Dialog.Header>
 
@@ -634,7 +633,7 @@
 					id="flag-name"
 					bind:value={form.name}
 					maxlength={NAME_MAX}
-					placeholder="Isolated"
+					placeholder={irisT("Isolated", $irisLocale)}
 					disabled={editorBusy}
 				/>
 			</div>
@@ -650,7 +649,7 @@
 					id="flag-description"
 					rows={2}
 					bind:value={form.description}
-					placeholder="Shown in the flag menus"
+					placeholder={irisT("Shown in the flag menus", $irisLocale)}
 					disabled={editorBusy}
 				/>
 			</div>
@@ -668,7 +667,7 @@
 
 			<div class="flex flex-col gap-1">
 				<span id="flag-icon-label" class="text-2xs uppercase tracking-wide text-muted-foreground">
-					Icon
+					{irisT("Icon", $irisLocale)}
 				</span>
 				<FlagIconPicker
 					bind:value={form.icon}
@@ -680,7 +679,7 @@
 
 			<div class="flex flex-col gap-1">
 				<span id="flag-kind-label" class="text-2xs uppercase tracking-wide text-muted-foreground">
-					Kind
+					{irisT("Kind", $irisLocale)}
 				</span>
 				<div class="grid grid-cols-3 gap-2" role="radiogroup" aria-labelledby="flag-kind-label">
 					{#each ASSET_FLAG_KINDS as kind (kind)}
@@ -703,9 +702,9 @@
 
 			<div class="flex items-center justify-between gap-3 rounded-md border px-3 py-2">
 				<label for="flag-requires-reason" class="min-w-0">
-					<span class="block text-xs font-medium">Requires a reason</span>
+					<span class="block text-xs font-medium">{irisT("Requires a reason", $irisLocale)}</span>
 					<span class="block text-2xs text-muted-foreground">
-						Setting this flag on an asset asks for a written reason.
+						{irisT("Setting this flag on an asset asks for a written reason.", $irisLocale)}
 					</span>
 				</label>
 				<Switch
@@ -717,9 +716,9 @@
 
 			<div class="flex items-center justify-between gap-3 rounded-md border px-3 py-2">
 				<label for="flag-requires-decision" class="min-w-0">
-					<span class="block text-xs font-medium">Requires a decision</span>
+					<span class="block text-xs font-medium">{irisT("Requires a decision", $irisLocale)}</span>
 					<span class="block text-2xs text-muted-foreground">
-						Setting this flag must reference a war-room decision (e.g. risk acceptance).
+						{irisT("Setting this flag must reference a war-room decision (e.g. risk acceptance).", $irisLocale)}
 					</span>
 				</label>
 				<Switch
@@ -747,7 +746,7 @@
 				{irisT("Cancel", $irisLocale)}
 			</Button>
 			<Button onclick={submitEditor} disabled={editorBusy}>
-				{editorBusy ? 'Saving…' : editorId === null ? 'Create' : 'Save'}
+				{editorBusy ? irisT("Saving…", $irisLocale) : editorId === null ? irisT("Create", $irisLocale) : irisT("Save", $irisLocale)}
 			</Button>
 		</Dialog.Footer>
 	</Dialog.Content>

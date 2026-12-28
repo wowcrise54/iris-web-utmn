@@ -83,11 +83,11 @@
 	<header class="flex items-center gap-2 border-b px-3 py-2">
 		<h2 class="min-w-0 flex-1 truncate text-sm font-semibold">
 			{#if node}
-				{isCaseNode ? (restricted ? 'Restricted case' : 'Case') : KIND_LABEL[node.kind]}
+				{isCaseNode ? (restricted ? irisT("Restricted case", $irisLocale) : irisT("Case", $irisLocale)) : KIND_LABEL[node.kind]}
 			{:else if edges.length > 1}
-				{edges.length} relations
+				{edges.length} {irisT("relations", $irisLocale)}
 			{:else}
-				Relation
+				{irisT("Relation", $irisLocale)}
 			{/if}
 		</h2>
 		<Button variant="ghost" size="icon" class="h-7 w-7" aria-label={irisT("Close", $irisLocale)} onclick={onClose}>
@@ -99,10 +99,9 @@
 		{#if node && restricted}
 			<div class="flex flex-col items-center gap-2 py-6 text-center text-muted-foreground">
 				<LockIcon class="h-8 w-8" />
-				<p class="font-medium text-foreground">You cannot read this case</p>
+				<p class="font-medium text-foreground">{irisT("You cannot read this case", $irisLocale)}</p>
 				<p class="text-xs">
-					It is attached to the war room, but none of its objects are shown. Ask a case
-					administrator for access.
+					{irisT("It is attached to the war room, but none of its objects are shown. Ask a case\n\t\t\t\t\tadministrator for access.", $irisLocale)}
 				</p>
 			</div>
 		{:else if node}
@@ -136,11 +135,11 @@
 					<dd class="min-w-0">{@render caseChip(nodeCase)}</dd>
 				{/if}
 				{#if isCaseNode && nodeCase}
-					<dt class="text-muted-foreground">Objects</dt>
+					<dt class="text-muted-foreground">{irisT("Objects", $irisLocale)}</dt>
 					<dd>{nodeCase.nodeCount}</dd>
 				{/if}
 				{#if dates(node.first_seen, node.last_seen)}
-					<dt class="text-muted-foreground">Seen</dt>
+					<dt class="text-muted-foreground">{irisT("Seen", $irisLocale)}</dt>
 					<dd>{dates(node.first_seen, node.last_seen)}</dd>
 				{/if}
 				{#if node.event_count}
@@ -162,7 +161,7 @@
 			{#if counterparts.length}
 				<section class="space-y-1.5">
 					<h3 class="text-xs font-medium text-muted-foreground">
-						Same {node.kind === 'ioc' ? 'IOC' : 'object'} in other cases
+						{irisT("Same", $irisLocale)} {node.kind === 'ioc' ? irisT("IOC", $irisLocale) : irisT("object", $irisLocale)} {irisT("in other cases", $irisLocale)}
 					</h3>
 					<ul class="space-y-1">
 						{#each counterparts as other (other.key)}
@@ -187,13 +186,13 @@
 				{#if links?.object}
 					<Button href={links.object} size="sm" variant="default" class="justify-start">
 						<ExternalLinkIcon class="mr-2 h-4 w-4" />
-						{irisT("Open", $irisLocale)} {isCaseNode ? 'case' : KIND_LABEL[node.kind].toLowerCase()}
+						{irisT("Open", $irisLocale)} {isCaseNode ? irisT("case", $irisLocale) : KIND_LABEL[node.kind].toLowerCase()}
 					</Button>
 				{/if}
 				{#if links?.caseGraph}
 					<Button href={links.caseGraph} size="sm" variant="outline" class="justify-start">
 						<NetworkIcon class="mr-2 h-4 w-4" />
-						Open in the case graph
+						{irisT("Open in the case graph", $irisLocale)}
 					</Button>
 				{/if}
 			</div>
@@ -213,7 +212,7 @@
 								)}
 							></span>
 							<span class="min-w-0 flex-1 truncate font-medium">
-								{sameAs ? 'Same object' : edge.label || edge.relation?.label || edge.relation?.name}
+								{sameAs ? irisT("Same object", $irisLocale) : edge.label || edge.relation?.label || edge.relation?.name}
 							</span>
 							{#if edge.review_state === 'pending'}
 								<Badge variant="outline">{irisT("Pending", $irisLocale)}</Badge>
@@ -236,7 +235,7 @@
 						</p>
 						{#if sameAs}
 							<p class="text-xs text-muted-foreground">
-								Same IOC value and type, or the same managed asset, in two cases.
+								{irisT("Same IOC value and type, or the same managed asset, in two cases.", $irisLocale)}
 							</p>
 							<div class="space-y-0.5 text-xs">
 								<div>{@render caseChip(caseOf(edge.source))}</div>
@@ -251,11 +250,11 @@
 								<dt class="text-muted-foreground">{irisT("Origin", $irisLocale)}</dt>
 								<dd class="capitalize">{edge.origin.replace(/_/g, ' ')}</dd>
 								{#if edge.confidence !== null && edge.confidence !== undefined}
-									<dt class="text-muted-foreground">Confidence</dt>
+									<dt class="text-muted-foreground">{irisT("Confidence", $irisLocale)}</dt>
 									<dd>{edge.confidence}%</dd>
 								{/if}
 								{#if dates(edge.first_seen, edge.last_seen)}
-									<dt class="text-muted-foreground">Seen</dt>
+									<dt class="text-muted-foreground">{irisT("Seen", $irisLocale)}</dt>
 									<dd>{dates(edge.first_seen, edge.last_seen)}</dd>
 								{/if}
 							</dl>
@@ -267,7 +266,7 @@
 							{#if eventsUrl}
 								<Button href={eventsUrl} size="sm" variant="outline" class="w-full justify-start">
 									<ScrollTextIcon class="mr-2 h-4 w-4" />
-									{edge.event_ids.length} supporting event{edge.event_ids.length === 1 ? '' : 's'}
+									{edge.event_ids.length} {irisT("supporting event", $irisLocale)}{edge.event_ids.length === 1 ? '' : 's'}
 								</Button>
 							{/if}
 						{/if}

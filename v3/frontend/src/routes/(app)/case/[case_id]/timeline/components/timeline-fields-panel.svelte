@@ -76,7 +76,7 @@
 							<ChevronDownIcon class="size-3 shrink-0" />
 						{/if}
 						<span class="flex-1">{field.label}</span>
-						<span class="text-2xs tabular-nums text-muted-foreground" title="Distinct values">
+						<span class="text-2xs tabular-nums text-muted-foreground" title={irisT("Distinct values", $irisLocale)}>
 							{summary?.distinct ?? values.length}
 						</span>
 					</button>
@@ -118,7 +118,7 @@
 			{/if}
 		{/each}
 		{#if !hasAny && !loading}
-			<div class="px-3 py-4 text-center text-2xs text-muted-foreground">No values to show.</div>
+			<div class="px-3 py-4 text-center text-2xs text-muted-foreground">{irisT("No values to show.", $irisLocale)}</div>
 		{/if}
 	</div>
 </section>

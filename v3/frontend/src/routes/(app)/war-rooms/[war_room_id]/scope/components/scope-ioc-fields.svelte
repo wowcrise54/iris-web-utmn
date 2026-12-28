@@ -53,24 +53,24 @@
 
 <div class="grid grid-cols-1 gap-3 sm:grid-cols-2">
 	<div class="sm:col-span-2">
-		<label class={labelClass} for={`${idPrefix}-value`}>Value (required)</label>
+		<label class={labelClass} for={`${idPrefix}-value`}>{irisT("Value (required)", $irisLocale)}</label>
 		<Input
 			id={`${idPrefix}-value`}
 			value={form.ioc_value}
 			oninput={(e) => onValueInput((e.target as HTMLInputElement).value)}
-			placeholder="evil.example.com, 8.8.8.8, a hash, a URL…"
+			placeholder={irisT("evil.example.com, 8.8.8.8, a hash, a URL…", $irisLocale)}
 			class="mt-1 font-mono"
 			aria-required="true"
 		/>
 	</div>
 	<div>
-		<span class={labelClass} id={`${idPrefix}-type-label`}>Type (required)</span>
+		<span class={labelClass} id={`${idPrefix}-type-label`}>{irisT("Type (required)", $irisLocale)}</span>
 		<div class="mt-1" aria-labelledby={`${idPrefix}-type-label`}>
 			<SearchSelect
 				value={form.ioc_type_id}
 				options={typeOptions}
 				placeholder={irisT("Select IOC type", $irisLocale)}
-				searchPlaceholder="Search IOC type..."
+				searchPlaceholder={irisT("Search IOC type...", $irisLocale)}
 				onChange={(v) => {
 					form.ioc_type_id = Array.isArray(v) ? (v[0] ?? '') : v;
 					autoTypeId = null;
@@ -80,11 +80,11 @@
 		{#if typeIsAuto && detected}
 			<p class="mt-1 flex items-center gap-1 text-2xs text-muted-foreground" aria-live="polite">
 				<Sparkles class="h-3 w-3 text-primary" aria-hidden="true" />
-				Detected as <span class="font-medium text-foreground">{detected.type_name}</span>
+				{irisT("Detected as", $irisLocale)} <span class="font-medium text-foreground">{detected.type_name}</span>
 			</p>
 		{:else if form.ioc_value.trim() && form.ioc_type_id === '' && !detected}
 			<p class="mt-1 text-2xs text-muted-foreground" aria-live="polite">
-				Type not recognised, pick one.
+				{irisT("Type not recognised, pick one.", $irisLocale)}
 			</p>
 		{/if}
 	</div>
@@ -103,12 +103,12 @@
 		</select>
 	</div>
 	<div class="sm:col-span-2">
-		<label class={labelClass} for={`${idPrefix}-tags`}>Tags (comma separated)</label>
+		<label class={labelClass} for={`${idPrefix}-tags`}>{irisT("Tags (comma separated)", $irisLocale)}</label>
 		<Input
 			id={`${idPrefix}-tags`}
 			value={form.ioc_tags}
 			oninput={(e) => (form.ioc_tags = (e.target as HTMLInputElement).value)}
-			placeholder="c2, phishing"
+			placeholder={irisT("c2, phishing", $irisLocale)}
 			class="mt-1"
 		/>
 	</div>

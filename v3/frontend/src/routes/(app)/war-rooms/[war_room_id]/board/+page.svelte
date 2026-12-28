@@ -142,7 +142,7 @@
 			board = res.data as WarRoomBoard;
 		} else if (!silent) {
 			toast({
-				title: 'Could not load the board',
+				title: irisT("Could not load the board", $irisLocale),
 				description: errorText(res),
 				variant: 'destructive'
 			});
@@ -193,7 +193,7 @@
 		const res = await UsersService.setMyPreference(boardLayoutPrefKey(warRoomId), value);
 		if (!res.ok && res.status !== 403) {
 			toast({
-				title: 'Could not save the board layout',
+				title: irisT("Could not save the board layout", $irisLocale),
 				description: res.error?.message ?? undefined,
 				variant: 'destructive'
 			});
@@ -451,16 +451,16 @@
 				<p class="text-xs text-muted-foreground">
 					{#if kpis}
 						{kpis.cases}
-						{kpis.cases === 1 ? 'case' : 'cases'}
+						{kpis.cases === 1 ? irisT("case", $irisLocale) : irisT("cases", $irisLocale)}
 						{#if kpis.cases_accessible !== kpis.cases}
-							({kpis.cases_accessible} visible to you)
+							({kpis.cases_accessible} {irisT("visible to you)", $irisLocale)}
 						{/if}
 						·
 					{/if}
 					{#if board?.generated_at}
-						updated {formatTime(board.generated_at)} · refreshes every minute
+						{irisT("updated", $irisLocale)} {formatTime(board.generated_at)} {irisT("· refreshes every minute", $irisLocale)}
 					{:else}
-						refreshes every minute
+						{irisT("refreshes every minute", $irisLocale)}
 					{/if}
 				</p>
 			</div>
@@ -472,10 +472,10 @@
 						variant={editing ? 'secondary' : 'outline'}
 						onclick={() => void openEditor()}
 						disabled={!board || editing || opening}
-						title="Set the widgets of this war room's board, for everyone"
+						title={irisT("Set the widgets of this war room's board, for everyone", $irisLocale)}
 						data-testid="board-edit-toggle"
 					>
-						<Pencil class="mr-1 h-3.5 w-3.5" /> Edit board
+						<Pencil class="mr-1 h-3.5 w-3.5" /> {irisT("Edit board", $irisLocale)}
 					</Button>
 				{/if}
 				<Button
@@ -484,10 +484,10 @@
 					onclick={() => (customizing = !customizing)}
 					disabled={!board || editing}
 					aria-pressed={customizing}
-					title="Hide or reorder widgets, only for you"
+					title={irisT("Hide or reorder widgets, only for you", $irisLocale)}
 					data-testid="board-customize-toggle"
 				>
-					<SlidersHorizontal class="mr-1 h-3.5 w-3.5" /> Customize
+					<SlidersHorizontal class="mr-1 h-3.5 w-3.5" /> {irisT("Customize", $irisLocale)}
 				</Button>
 				<Button
 					size="sm"
@@ -545,7 +545,7 @@
 			<Skeleton class="h-64 w-full" />
 		{:else if !board || !kpis}
 			<div class="flex flex-col items-center justify-center gap-2 py-16 text-center">
-				<p class="text-sm text-muted-foreground">The board could not be loaded.</p>
+				<p class="text-sm text-muted-foreground">{irisT("The board could not be loaded.", $irisLocale)}</p>
 				<Button variant="outline" size="sm" onclick={() => load()}>{irisT("Retry", $irisLocale)}</Button>
 			</div>
 		{:else}
@@ -554,11 +554,11 @@
 					class="flex flex-col items-center justify-center gap-2 rounded-xl border border-dashed py-16 text-center"
 				>
 					<p class="text-sm text-muted-foreground">
-						{widgets.length ? 'Every widget is hidden.' : 'The board has no widget.'}
+						{widgets.length ? irisT("Every widget is hidden.", $irisLocale) : irisT("The board has no widget.", $irisLocale)}
 					</p>
 					{#if widgets.length && !customizing && !editing}
 						<Button variant="outline" size="sm" onclick={() => (customizing = true)}>
-							<SlidersHorizontal class="mr-1 h-3.5 w-3.5" /> Customize
+							<SlidersHorizontal class="mr-1 h-3.5 w-3.5" /> {irisT("Customize", $irisLocale)}
 						</Button>
 					{/if}
 				</div>
@@ -647,8 +647,8 @@
 	{:else if w.type === 'flags'}
 		<div class="shadow-elevation-1 rounded-xl border border-border/60 bg-card p-4 sm:col-span-2">
 			<div class="flex items-center justify-between text-xs font-medium text-muted-foreground">
-				Flags · {k.assets}
-				{k.assets === 1 ? 'asset' : 'assets'}
+				{irisT("Flags ·", $irisLocale)} {k.assets}
+				{k.assets === 1 ? irisT("asset", $irisLocale) : irisT("assets", $irisLocale)}
 				<a
 					href={section('scope', 'view=board')}
 					class="inline-flex items-center gap-1 text-primary hover:underline"
@@ -658,7 +658,7 @@
 			</div>
 			<div class="mt-1.5 flex items-baseline gap-2">
 				<span class="text-2xl font-semibold tabular-nums">{donePct}%</span>
-				<span class="text-2xs text-muted-foreground">done</span>
+				<span class="text-2xs text-muted-foreground">{irisT("done", $irisLocale)}</span>
 			</div>
 			<div class="mt-2">{@render doneBar(k.done, k.assets, 'h-2')}</div>
 			{#if flagTotals.length}
@@ -767,11 +767,11 @@
 			<header class="flex items-center gap-2 border-b px-4 py-2.5">
 				<LayoutDashboard class="h-4 w-4 text-muted-foreground" />
 				<h3 id={`board-${w.id}-title`} class="text-sm font-semibold">{boardWidgetTitle(w)}</h3>
-				<span class="ml-auto text-2xs text-muted-foreground">Assets by flag</span>
+				<span class="ml-auto text-2xs text-muted-foreground">{irisT("Assets by flag", $irisLocale)}</span>
 			</header>
 			{#if sortedCases.length === 0}
 				<p class="py-8 text-center text-xs text-muted-foreground">
-					No case attached to this war room yet.
+					{irisT("No case attached to this war room yet.", $irisLocale)}
 				</p>
 			{:else}
 				<div class={['grid gap-2 p-3', wide && 'md:grid-cols-2 2xl:grid-cols-3']}>
@@ -783,7 +783,7 @@
 							>
 								<Lock class="h-4 w-4 shrink-0" />
 								<span class="font-mono text-xs">#{c.case_id}</span>
-								<span class="truncate">Restricted case — you don't have access</span>
+								<span class="truncate">{irisT("Restricted case — you don't have access", $irisLocale)}</span>
 							</article>
 						{:else}
 							{@const caseFlags = boardFlagCounts(c.by_flag, flags, c.assets_total ?? 0)}
@@ -838,7 +838,7 @@
 											<span class="font-medium tabular-nums text-foreground"
 												>{c.by_kind?.done ?? 0}/{c.assets_total ?? 0}</span
 											>
-											done
+											{irisT("done", $irisLocale)}
 										</span>
 										<span>{c.assets_compromised ?? 0} {irisT("compromised", $irisLocale)}</span>
 									</div>
@@ -851,13 +851,13 @@
 									>
 										<Server class="h-3 w-3" />{c.assets_total ?? 0}
 									</a>
-									<span class="inline-flex items-center gap-1" title="Open tasks">
+									<span class="inline-flex items-center gap-1" title={irisT("Open tasks", $irisLocale)}>
 										<ListChecks class="h-3 w-3" />{c.tasks_open ?? 0} {irisT("open", $irisLocale)}
 									</span>
 									{#if (c.tasks_in_progress ?? 0) > 0}
 										<span
 											class="inline-flex items-center gap-1 text-sky-700 dark:text-sky-300"
-											title="Tasks in progress"
+											title={irisT("Tasks in progress", $irisLocale)}
 										>
 											<Activity class="h-3 w-3" />{c.tasks_in_progress} {irisT("in progress", $irisLocale)}
 										</span>
@@ -865,7 +865,7 @@
 									{#if (c.by_kind?.exception ?? 0) > 0}
 										<span
 											class="inline-flex items-center gap-1 text-amber-700 dark:text-amber-300"
-											title="Assets with an exception flag"
+											title={irisT("Assets with an exception flag", $irisLocale)}
 										>
 											<ShieldOff class="h-3 w-3" />{c.by_kind?.exception}
 										</span>
@@ -951,7 +951,7 @@
 				<p class="px-4 py-6 text-center text-xs text-muted-foreground">{unavailable(w)}</p>
 			{:else if data.tasks.length === 0}
 				<p class="py-6 text-center text-xs text-muted-foreground">
-					{w.config.in_progress_only ? 'No task in progress.' : 'No open task.'}
+					{w.config.in_progress_only ? irisT("No task in progress.", $irisLocale) : irisT("No open task.", $irisLocale)}
 				</p>
 			{:else}
 				<ul class="max-h-96 divide-y overflow-y-auto">
@@ -979,7 +979,7 @@
 			{#if w.config.text?.trim()}
 				<MarkDownPreview markdown={w.config.text} class="px-4 py-3 text-sm" />
 			{:else}
-				<p class="px-4 py-6 text-center text-xs text-muted-foreground">Empty note.</p>
+				<p class="px-4 py-6 text-center text-xs text-muted-foreground">{irisT("Empty note.", $irisLocale)}</p>
 			{/if}
 		</section>
 	{:else if w.type === 'decisions'}
@@ -990,7 +990,7 @@
 		>
 			<header class="flex items-center gap-2 border-b px-4 py-2.5">
 				<Gavel class="h-4 w-4 text-muted-foreground" />
-				<h3 id="board-decisions-title" class="text-sm font-semibold">Open decisions</h3>
+				<h3 id="board-decisions-title" class="text-sm font-semibold">{irisT("Open decisions", $irisLocale)}</h3>
 				<span
 					class="rounded-full bg-amber-500/15 px-1.5 text-2xs font-medium tabular-nums text-amber-700 dark:text-amber-300"
 					>{decisions.length}</span
@@ -999,11 +999,11 @@
 					href={section('decisions')}
 					class="ml-auto inline-flex items-center gap-1 text-2xs text-primary hover:underline"
 				>
-					All decisions <ArrowRight class="h-3 w-3" />
+					{irisT("All decisions", $irisLocale)} <ArrowRight class="h-3 w-3" />
 				</a>
 			</header>
 			{#if decisions.length === 0}
-				<p class="py-6 text-center text-xs text-muted-foreground">No open decision.</p>
+				<p class="py-6 text-center text-xs text-muted-foreground">{irisT("No open decision.", $irisLocale)}</p>
 			{:else}
 				<ul class="max-h-80 divide-y overflow-y-auto">
 					{#each decisions as d (d.decision_id)}
@@ -1030,10 +1030,10 @@
 												<Timer class="h-3 w-3" />{formatDecisionTarget(d.target_at, now)}
 											</span>
 										{:else}
-											<span>No target date</span>
+											<span>{irisT("No target date", $irisLocale)}</span>
 										{/if}
 										{#if d.status === 'proposed' && d.pending_approvers > 0}
-											<span>· {d.pending_approvers} vote(s) pending</span>
+											<span>· {d.pending_approvers} {irisT("vote(s) pending", $irisLocale)}</span>
 										{/if}
 									</p>
 								</div>
@@ -1057,14 +1057,14 @@
 		>
 			<header class="flex items-center gap-2 border-b px-4 py-2.5">
 				<Siren class="h-4 w-4 text-muted-foreground" />
-				<h3 id="board-attention-title" class="text-sm font-semibold">Needs attention</h3>
+				<h3 id="board-attention-title" class="text-sm font-semibold">{irisT("Needs attention", $irisLocale)}</h3>
 				<span
 					class="ml-auto rounded-full bg-red-500/15 px-1.5 text-2xs font-medium tabular-nums text-red-700 dark:text-red-300"
 					>{b.attention.length}</span
 				>
 			</header>
 			{#if b.attention.length === 0}
-				<p class="py-8 text-center text-xs text-muted-foreground">Nothing needs attention.</p>
+				<p class="py-8 text-center text-xs text-muted-foreground">{irisT("Nothing needs attention.", $irisLocale)}</p>
 			{:else}
 				<ul class="divide-y">
 					{#each b.attention as a, i (`${a.type}:${a.case_id ?? ''}:${a.asset_id ?? ''}:${a.decision_id ?? ''}:${a.task_id ?? ''}:${i}`)}
@@ -1100,7 +1100,7 @@
 			{/if}
 			{#if b.generated_at}
 				<p class="border-t px-4 py-2 text-2xs text-muted-foreground">
-					Computed {formatDateTime(b.generated_at)}
+					{irisT("Computed", $irisLocale)} {formatDateTime(b.generated_at)}
 				</p>
 			{/if}
 		</section>
@@ -1145,7 +1145,7 @@
 		{@const total = `${data.rows_total}${data.truncated ? '+' : ''}`}
 		<div class="p-3" data-testid="board-tracker-steps">
 			{#if data.rows_total === 0}
-				<p class="py-3 text-center text-xs text-muted-foreground">No row yet.</p>
+				<p class="py-3 text-center text-xs text-muted-foreground">{irisT("No row yet.", $irisLocale)}</p>
 			{:else if display === 'donut'}
 				{@const values = [...bars.map((bar) => bar.count), data.rows_without_step]}
 				{@const arcs = boardDonutArcs(values, DONUT_C)}
@@ -1182,7 +1182,7 @@
 						</svg>
 						<div class="absolute inset-0 flex flex-col items-center justify-center">
 							<span class="text-xl font-semibold tabular-nums">{total}</span>
-							<span class="text-2xs text-muted-foreground">rows</span>
+							<span class="text-2xs text-muted-foreground">{irisT("rows", $irisLocale)}</span>
 						</div>
 					</div>
 					<ul class="flex min-w-0 flex-1 flex-col gap-1.5">
@@ -1196,7 +1196,7 @@
 						{/each}
 						{#if data.rows_without_step > 0}
 							<li class="flex items-center gap-2 text-2xs text-muted-foreground">
-								<span class="h-2 w-2 rounded-full bg-slate-400"></span> No step yet
+								<span class="h-2 w-2 rounded-full bg-slate-400"></span> {irisT("No step yet", $irisLocale)}
 								<span class="ml-auto tabular-nums">{data.rows_without_step}/{total}</span>
 							</li>
 						{/if}
@@ -1235,7 +1235,7 @@
 						<li
 							class="grid grid-cols-[minmax(0,9rem)_1fr_auto] items-center gap-2 text-2xs text-muted-foreground"
 						>
-							<span class="truncate">No step yet</span>
+							<span class="truncate">{irisT("No step yet", $irisLocale)}</span>
 							<div class="flex h-1.5 overflow-hidden rounded-full bg-muted">
 								<span
 									class="h-full bg-muted-foreground/30"
@@ -1256,7 +1256,7 @@
 	{@const ref = widgetTracker(w)}
 	{#if data && ref}
 		{#if data.rows.length === 0}
-			<p class="py-6 text-center text-xs text-muted-foreground">No row.</p>
+			<p class="py-6 text-center text-xs text-muted-foreground">{irisT("No row.", $irisLocale)}</p>
 		{:else}
 			<ul class="max-h-96 divide-y overflow-y-auto" data-testid="board-tracker-rows">
 				{#each data.rows as row (row.key)}
@@ -1264,7 +1264,7 @@
 						{#if row.restricted}
 							<Lock class="h-3 w-3 shrink-0 text-muted-foreground" />
 							<span class="min-w-0 flex-1 truncate italic text-muted-foreground"
-								>Restricted item</span
+								>{irisT("Restricted item", $irisLocale)}</span
 							>
 						{:else}
 							{@const name = row.label ?? `#${row.row_id ?? row.item_id}`}
@@ -1287,7 +1287,7 @@
 						</span>
 						{#if row.case_ids.length > 1}
 							<span class="shrink-0 text-2xs text-muted-foreground"
-								>{row.case_ids.length} cases</span
+								>{row.case_ids.length} {irisT("cases", $irisLocale)}</span
 							>
 						{/if}
 					</li>
@@ -1312,7 +1312,7 @@
 			.map((id, i) => ({ step: stepById.get(id), i }))
 			.filter((c): c is { step: TrackerStep; i: number } => !!c.step)}
 		{#if data.groups.length === 0}
-			<p class="py-6 text-center text-xs text-muted-foreground">No row yet.</p>
+			<p class="py-6 text-center text-xs text-muted-foreground">{irisT("No row yet.", $irisLocale)}</p>
 		{:else}
 			<div class="overflow-x-auto">
 				<table class="w-full text-xs" data-testid="board-tracker-breakdown">
@@ -1353,7 +1353,7 @@
 			</div>
 			{#if data.truncated}
 				<p class="border-t px-4 py-1.5 text-2xs text-muted-foreground">
-					Too many rows: the figures cover the first {data.rows_total}.
+					{irisT("Too many rows: the figures cover the first", $irisLocale)} {data.rows_total}.
 				</p>
 			{/if}
 		{/if}
@@ -1398,7 +1398,7 @@
 							]}
 							title={formatDateTime(t.due_at)}
 						>
-							<Timer class="h-3 w-3" />{t.overdue ? 'Overdue · ' : 'Due '}{formatDateTime(t.due_at)}
+							<Timer class="h-3 w-3" />{t.overdue ? irisT("Overdue · ", $irisLocale) : irisT("Due ", $irisLocale)}{formatDateTime(t.due_at)}
 						</span>
 					{/if}
 				</p>

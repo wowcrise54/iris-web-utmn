@@ -575,6 +575,6 @@
 	message={`${irisT("Delete", $irisLocale)} ${selectedCount} ${irisT(selectedCount === 1
 		? "selected evidence item? This cannot be undone."
 		: "selected evidence items? This cannot be undone.", $irisLocale)}`}
-	confirmText="Delete"
+	confirmText={irisT("Delete", $irisLocale)}
 	onConfirm={deleteSelected}
 />

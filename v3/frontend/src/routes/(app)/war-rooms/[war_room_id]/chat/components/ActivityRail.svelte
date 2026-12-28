@@ -340,7 +340,7 @@
 			class="rounded p-1 text-muted-foreground hover:bg-muted hover:text-foreground"
 			onclick={() => onDiscuss(m)}
 			aria-label={irisT("Discuss in chat", $irisLocale)}
-			title="Discuss in chat"
+			title={irisT("Discuss in chat", $irisLocale)}
 		>
 			<MessageSquareQuote class="h-3.5 w-3.5" />
 		</button>
@@ -389,7 +389,7 @@
 			type="button"
 			class="absolute inset-y-0 -left-1 z-20 w-2 cursor-col-resize transition-colors hover:bg-primary/30 focus-visible:bg-primary/30 focus-visible:outline-none"
 			aria-label={irisT("Resize activity — arrow keys to resize", $irisLocale)}
-			title="Drag to resize"
+			title={irisT("Drag to resize", $irisLocale)}
 			onpointerdown={startResize}
 			onkeydown={nudgeWidth}
 		></button>
@@ -416,7 +416,7 @@
 					class="rounded-md p-1.5 text-muted-foreground hover:bg-muted hover:text-foreground"
 					onclick={togglePause}
 					aria-label={pausedAfter == null ? irisT("Pause activity", $irisLocale) : irisT("Resume activity", $irisLocale)}
-					title={pausedAfter == null ? 'Pause' : 'Resume'}
+					title={pausedAfter == null ? irisT("Pause", $irisLocale) : irisT("Resume", $irisLocale)}
 				>
 					{#if pausedAfter == null}
 						<Pause class="h-4 w-4" />
@@ -435,7 +435,7 @@
 					onclick={() => (settingsOpen = !settingsOpen)}
 					aria-pressed={settingsOpen}
 					aria-label={irisT("Activity settings", $irisLocale)}
-					title="Activity settings"
+					title={irisT("Activity settings", $irisLocale)}
 				>
 					<SlidersHorizontal class="h-4 w-4" />
 				</button>
@@ -444,7 +444,7 @@
 					class="rounded-md p-1.5 text-muted-foreground hover:bg-muted hover:text-foreground"
 					onclick={onToggle}
 					aria-label={irisT("Hide activity", $irisLocale)}
-					title="Hide activity  ]"
+					title={irisT("Hide activity  ]", $irisLocale)}
 				>
 					<PanelRightClose class="h-4 w-4" />
 				</button>
@@ -463,7 +463,7 @@
 						onkeydown={(e) => {
 							if (e.key === 'Escape') query = '';
 						}}
-						placeholder="Filter activity…"
+						placeholder={irisT("Filter activity…", $irisLocale)}
 						aria-label={irisT("Filter activity", $irisLocale)}
 						class="h-7 w-full rounded-md border bg-background pl-7 pr-7 text-xs outline-none placeholder:text-muted-foreground focus:ring-1 focus:ring-ring"
 					/>
@@ -522,10 +522,10 @@
 				>
 					{#if loading}
 						<Loader2 class="h-5 w-5 animate-spin" />
-						Loading activity…
+						{irisT("Loading activity…", $irisLocale)}
 					{:else}
 						<Inbox class="h-6 w-6" />
-						{items.length === 0 ? 'No activity yet.' : 'Nothing here with the current filters.'}
+						{items.length === 0 ? irisT("No activity yet.", $irisLocale) : irisT("Nothing here with the current filters.", $irisLocale)}
 					{/if}
 				</div>
 			{:else}
@@ -536,9 +536,9 @@
 				>
 					{#if loadingOlder}
 						<Loader2 class="mr-1 h-3 w-3 animate-spin" />
-						Loading older activity…
+						{irisT("Loading older activity…", $irisLocale)}
 					{:else if exhausted}
-						Start of the activity
+						{irisT("Start of the activity", $irisLocale)}
 					{/if}
 				</div>
 				<ul class="space-y-0.5">
@@ -620,7 +620,7 @@
 												onclick={() => toggleExpanded(first.message_id)}
 												aria-expanded={isOpen}
 											>
-												{isOpen ? 'Hide' : 'Show all'}
+												{isOpen ? irisT("Hide", $irisLocale) : irisT("Show all", $irisLocale)}
 												{#if isOpen}
 													<ChevronUp class="h-3 w-3" />
 												{:else}
@@ -651,7 +651,7 @@
 													class="invisible shrink-0 rounded p-0.5 text-muted-foreground hover:bg-muted focus:visible group-hover/sub:visible"
 													onclick={() => onDiscuss(m)}
 													aria-label={irisT("Discuss in chat", $irisLocale)}
-													title="Discuss in chat"
+													title={irisT("Discuss in chat", $irisLocale)}
 												>
 													<MessageSquareQuote class="h-3 w-3" />
 												</button>
@@ -674,7 +674,7 @@
 				onclick={togglePause}
 			>
 				<ArrowDown class="h-3 w-3" />
-				{pending} new event{pending === 1 ? '' : 's'} · resume
+				{pending} {irisT("new event", $irisLocale)}{pending === 1 ? '' : 's'} {irisT("· resume", $irisLocale)}
 			</button>
 		{/if}
 
@@ -682,10 +682,10 @@
 			<div class="shrink-0 border-t px-3 py-1.5 text-2xs text-muted-foreground">
 				<EyeOff class="mr-1 inline h-3 w-3" />
 				{#if hiddenCount > 0}
-					{hiddenCount} {irisT("event", $irisLocale)}{hiddenCount === 1 ? '' : 's'} muted ·
+					{hiddenCount} {irisT("event", $irisLocale)}{hiddenCount === 1 ? '' : 's'} {irisT("muted ·", $irisLocale)}
 				{/if}
 				{#if offLanes > 0}
-					{offLanes} lane{offLanes === 1 ? '' : 's'} off ·
+					{offLanes} {irisT("lane", $irisLocale)}{offLanes === 1 ? '' : 's'} {irisT("off ·", $irisLocale)}
 				{/if}
 				<button
 					type="button"
@@ -703,7 +703,7 @@
 		class="flex h-full w-11 shrink-0 flex-col items-center gap-3 border-l bg-card/40 py-2 transition-colors hover:bg-muted/40"
 		onclick={onToggle}
 		aria-label={irisT("Show activity{value1}", $irisLocale, { value1: (unseen.length ? `, ${unseen.length} new` : '') })}
-		title="Show activity  ]"
+		title={irisT("Show activity  ]", $irisLocale)}
 	>
 		<span class="rounded-md p-1.5 text-muted-foreground">
 			<PanelRightOpen class="h-4 w-4" />

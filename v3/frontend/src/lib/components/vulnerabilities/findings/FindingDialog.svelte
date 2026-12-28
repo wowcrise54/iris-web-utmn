@@ -108,7 +108,7 @@
 				{#if mode === 'create'}
 					<section class="flex flex-col gap-2">
 						<h3 class="text-xs font-semibold uppercase tracking-wide text-muted-foreground">
-							Vulnerability
+							{irisT("Vulnerability", $irisLocale)}
 						</h3>
 						<VulnerabilityPicker
 							bind:choice
@@ -122,7 +122,7 @@
 
 				<section class="flex flex-col gap-2">
 					<h3 class="text-xs font-semibold uppercase tracking-wide text-muted-foreground">
-						{mode === 'create' ? 'Initial status' : 'Status'}
+						{mode === 'create' ? irisT("Initial status", $irisLocale) : irisT("Status", $irisLocale)}
 					</h3>
 					<FindingFormFields
 						bind:form
@@ -139,13 +139,13 @@
 				{#if attempted && extraError}
 					<p class="mr-auto text-xs text-destructive">{extraError}</p>
 				{:else if attempted && blocked}
-					<p class="mr-auto text-xs text-destructive">Fix the highlighted fields.</p>
+					<p class="mr-auto text-xs text-destructive">{irisT("Fix the highlighted fields.", $irisLocale)}</p>
 				{/if}
 				<Button type="button" variant="outline" size="sm" onclick={() => (open = false)}>
 					{irisT("Cancel", $irisLocale)}
 				</Button>
 				<Button type="submit" size="sm" disabled={saving || (attempted && blocked)}>
-					{saving ? 'Saving…' : (submitLabel ?? (mode === 'create' ? 'Add' : 'Save'))}
+					{saving ? irisT("Saving…", $irisLocale) : (submitLabel ?? (mode === 'create' ? irisT("Add", $irisLocale) : irisT("Save", $irisLocale)))}
 				</Button>
 			</Dialog.Footer>
 		</form>

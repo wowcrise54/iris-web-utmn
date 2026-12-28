@@ -58,10 +58,9 @@
 <div class="flex flex-col gap-2 rounded-md border px-3 py-2" data-testid="tracker-timeline-editor">
 	<div class="flex items-center justify-between gap-3">
 		<label for={`${idPrefix}-on`} class="min-w-0">
-			<span class="block text-xs font-medium">Write to the timelines</span>
+			<span class="block text-xs font-medium">{irisT("Write to the timelines", $irisLocale)}</span>
 			<span class="block text-2xs text-muted-foreground">
-				Turn row changes into timeline events. Case timelines are only written where you have full
-				access to the case.
+				{irisT("Turn row changes into timeline events. Case timelines are only written where you have full\n\t\t\t\taccess to the case.", $irisLocale)}
 			</span>
 		</label>
 		<Switch
@@ -119,7 +118,7 @@
 
 		<div class="flex flex-wrap items-center gap-3">
 			<label class="flex items-center gap-2 text-xs" for={`${idPrefix}-date`}>
-				Event date
+				{irisT("Event date", $irisLocale)}
 				<select
 					id={`${idPrefix}-date`}
 					class="h-8 rounded-md border bg-background px-2 text-xs"
@@ -157,7 +156,7 @@
 		</div>
 		{#if value.date !== TRACKER_TIMELINE_CHANGED_AT}
 			<p class="text-2xs text-muted-foreground">
-				Rows without a date in this column are dated by the time of the change.
+				{irisT("Rows without a date in this column are dated by the time of the change.", $irisLocale)}
 			</p>
 		{/if}
 	{/if}

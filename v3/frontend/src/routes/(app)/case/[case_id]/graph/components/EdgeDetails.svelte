@@ -112,7 +112,7 @@
 			{/if}
 		</div>
 		{#if edge.label && edge.label !== edge.relation.label}
-			<p class="text-xs text-muted-foreground">Relation: {edge.relation.label}</p>
+			<p class="text-xs text-muted-foreground">{irisT("Relation:", $irisLocale)} {edge.relation.label}</p>
 		{/if}
 		<div class="flex items-center gap-1.5 rounded-md border bg-muted/40 p-1.5 text-xs">
 			{#each [source, target] as end, i (i)}
@@ -146,7 +146,7 @@
 		<span class="{badge} {REVIEW_CLASS[edge.review_state] ?? ''}">{edge.review_state}</span>
 		<span class={badge}>{ORIGIN_LABEL[edge.origin] ?? edge.origin}</span>
 		{#if edge.confidence !== null}
-			<span class={badge}>{edge.confidence}% confidence</span>
+			<span class={badge}>{edge.confidence}{irisT("% confidence", $irisLocale)}</span>
 		{/if}
 		{#if edge.tlp}
 			<span class={badge}>{irisT("TLP:", $irisLocale)}{edge.tlp.toUpperCase()}</span>
@@ -178,7 +178,7 @@
 					class="flex-1"
 					onclick={() => actions.run(() => graph.reviewEdge(edge, 'accept'), 'Relation accepted.')}
 				>
-					<CheckIcon class="mr-1 h-3 w-3" />Accept
+					<CheckIcon class="mr-1 h-3 w-3" />{irisT("Accept", $irisLocale)}
 				</Button>
 				{#if edge.review_state !== 'rejected'}
 					<Button
@@ -188,7 +188,7 @@
 						onclick={() =>
 							actions.run(() => graph.reviewEdge(edge, 'reject'), 'Relation rejected.')}
 					>
-						<XIcon class="mr-1 h-3 w-3" />Reject
+						<XIcon class="mr-1 h-3 w-3" />{irisT("Reject", $irisLocale)}
 					</Button>
 				{/if}
 			</div>
@@ -222,10 +222,10 @@
 						size="xs"
 						variant="outline"
 						disabled={!edge.directed}
-						title={edge.directed ? 'Swap source and target' : 'Undirected relation'}
+						title={edge.directed ? irisT("Swap source and target", $irisLocale) : irisT("Undirected relation", $irisLocale)}
 						onclick={() => actions.run(() => graph.reverseEdge(edge))}
 					>
-						<ArrowLeftRightIcon class="mr-1 h-3 w-3" />Reverse
+						<ArrowLeftRightIcon class="mr-1 h-3 w-3" />{irisT("Reverse", $irisLocale)}
 					</Button>
 					<Button size="xs" variant="destructive" onclick={() => actions.deleteEdges([edge])}>
 						<Trash2Icon class="mr-1 h-3 w-3" />{irisT("Delete", $irisLocale)}
@@ -244,11 +244,10 @@
 							graph.rail = { type: 'edge', key: created.key };
 						}, 'Relation stored.')}
 				>
-					<DatabaseIcon class="mr-1 h-3 w-3" />Materialise as stored edge
+					<DatabaseIcon class="mr-1 h-3 w-3" />{irisT("Materialise as stored edge", $irisLocale)}
 				</Button>
 				<p class="text-[11px] text-muted-foreground">
-					Derived relations follow the timeline. Materialising keeps this one (and its events) even
-					if the events change, and makes it editable.
+					{irisT("Derived relations follow the timeline. Materialising keeps this one (and its events) even\n\t\t\t\t\tif the events change, and makes it editable.", $irisLocale)}
 				</p>
 			</div>
 		{/if}
@@ -256,7 +255,7 @@
 
 	<section class="space-y-1">
 		<h3 class="text-xs font-semibold uppercase text-muted-foreground">
-			Supporting events ({edge.event_ids.length})
+			{irisT("Supporting events (", $irisLocale)}{edge.event_ids.length})
 		</h3>
 		<EventList caseId={graph.caseId} {events} {missing} />
 	</section>

@@ -77,10 +77,9 @@
 <Dialog.Root bind:open>
 	<Dialog.Content class="sm:max-w-md">
 		<Dialog.Header>
-			<Dialog.Title>Promote “{node?.label ?? ''}”</Dialog.Title>
+			<Dialog.Title>{irisT("Promote “", $irisLocale)}{node?.label ?? ''}”</Dialog.Title>
 			<Dialog.Description>
-				Creates a case asset or IOC from this node and moves its relations onto it. This cannot be
-				undone from the graph.
+				{irisT("Creates a case asset or IOC from this node and moves its relations onto it. This cannot be\n\t\t\t\tundone from the graph.", $irisLocale)}
 			</Dialog.Description>
 		</Dialog.Header>
 		<form class="space-y-3" onsubmit={submit}>
@@ -112,7 +111,7 @@
 			{:else}
 				<div class="grid grid-cols-2 gap-2">
 					<label class="block space-y-1 text-xs font-medium">
-						<span>IOC type</span>
+						<span>{irisT("IOC type", $irisLocale)}</span>
 						<select class={selectClass} bind:value={iocTypeId} required>
 							<option value={null} disabled>Select…</option>
 							{#each refs.iocTypes as t (t.type_id)}
@@ -138,7 +137,7 @@
 					{irisT("Cancel", $irisLocale)}
 				</Button>
 				<Button type="submit" size="sm" disabled={!valid || saving}>
-					{saving ? 'Promoting…' : 'Promote'}
+					{saving ? irisT("Promoting…", $irisLocale) : irisT("Promote", $irisLocale)}
 				</Button>
 			</Dialog.Footer>
 		</form>

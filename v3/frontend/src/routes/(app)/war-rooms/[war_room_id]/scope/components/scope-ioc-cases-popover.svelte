@@ -71,7 +71,7 @@
 			<div class="border-b px-3 py-2">
 				<p class="truncate font-mono text-xs" title={row.first.ioc_value}>{row.first.ioc_value}</p>
 				<p class="text-2xs text-muted-foreground">
-					{irisT("In", $irisLocale)} {presentCount} {irisT("of", $irisLocale)} {cases.length} cases
+					{irisT("In", $irisLocale)} {presentCount} {irisT("of", $irisLocale)} {cases.length} {irisT("cases", $irisLocale)}
 				</p>
 				{#if cases.length > 8}
 					<Input
@@ -86,7 +86,7 @@
 				<p
 					class="sticky top-0 bg-popover px-3 pb-1 pt-2 text-2xs font-semibold uppercase tracking-wider text-muted-foreground"
 				>
-					Present ({lists.present.length})
+					{irisT("Present (", $irisLocale)}{lists.present.length})
 				</p>
 				<ul>
 					{#each lists.present.slice(0, LIST_LIMIT) as c (c.case_id)}
@@ -98,13 +98,13 @@
 				</ul>
 				{#if lists.present.length > LIST_LIMIT}
 					<p class="px-3 py-1 text-2xs text-muted-foreground">
-						{lists.present.length - LIST_LIMIT} more — refine the search.
+						{lists.present.length - LIST_LIMIT} {irisT("more — refine the search.", $irisLocale)}
 					</p>
 				{/if}
 				<p
 					class="sticky top-0 bg-popover px-3 pb-1 pt-2 text-2xs font-semibold uppercase tracking-wider text-muted-foreground"
 				>
-					Missing ({lists.missing.length})
+					{irisT("Missing (", $irisLocale)}{lists.missing.length})
 				</p>
 				<ul>
 					{#each lists.missing.slice(0, LIST_LIMIT) as c (c.case_id)}
@@ -129,7 +129,7 @@
 				</ul>
 				{#if lists.missing.length > LIST_LIMIT}
 					<p class="px-3 py-1 text-2xs text-muted-foreground">
-						{lists.missing.length - LIST_LIMIT} more — refine the search.
+						{lists.missing.length - LIST_LIMIT} {irisT("more — refine the search.", $irisLocale)}
 					</p>
 				{/if}
 			</div>
@@ -141,7 +141,7 @@
 						class="h-7 w-full gap-1.5 text-xs"
 						onclick={pushMissing}
 					>
-						<Send class="h-3.5 w-3.5" /> Push to the {cases.length - presentCount} missing
+						<Send class="h-3.5 w-3.5" /> {irisT("Push to the", $irisLocale)} {cases.length - presentCount} {irisT("missing", $irisLocale)}
 					</Button>
 				</div>
 			{/if}

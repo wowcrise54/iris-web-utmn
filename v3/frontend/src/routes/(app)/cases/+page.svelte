@@ -628,7 +628,7 @@
 		if (!(await cases.removeSavedFilter(id))) {
 			toast({
 				title: irisT("Failed to delete saved filter", $irisLocale),
-				description: cases.mutation.error ?? 'The filter is still available.',
+				description: cases.mutation.error ?? irisT("The filter is still available.", $irisLocale),
 				variant: 'destructive'
 			});
 
@@ -1275,7 +1275,7 @@
 									</span>
 									<span class="d-step-lbl" title={s}>{s}</span>
 									<span class="sr-only">
-										{i < stage ? 'completed' : i === stage ? irisT("current stage", $irisLocale) : irisT("not started", $irisLocale)}
+										{i < stage ? irisT("completed", $irisLocale) : i === stage ? irisT("current stage", $irisLocale) : irisT("not started", $irisLocale)}
 									</span>
 								</li>
 							{/each}

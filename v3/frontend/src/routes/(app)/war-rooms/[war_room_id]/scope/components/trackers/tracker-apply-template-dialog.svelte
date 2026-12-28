@@ -57,7 +57,7 @@
 			if (!(res.ok && res.data && typeof res.data === 'object')) {
 				if (res.status !== 403) {
 					toast({
-						title: 'Could not apply the template',
+						title: irisT("Could not apply the template", $irisLocale),
 						description: errorMessage(res, 'The server refused the request.'),
 						variant: 'destructive'
 					});
@@ -82,10 +82,9 @@
 <Dialog.Root bind:open>
 	<Dialog.Content class="sm:max-w-lg">
 		<Dialog.Header>
-			<Dialog.Title>Apply a template</Dialog.Title>
+			<Dialog.Title>{irisT("Apply a template", $irisLocale)}</Dialog.Title>
 			<Dialog.Description>
-				Adds the template's steps (an existing step of the same name is reused) and creates its
-				trackers.
+				{irisT("Adds the template's steps (an existing step of the same name is reused) and creates its\n\t\t\t\ttrackers.", $irisLocale)}
 			</Dialog.Description>
 		</Dialog.Header>
 
@@ -96,7 +95,7 @@
 				</div>
 			{:else if templates.length === 0}
 				<p class="py-6 text-center text-xs text-muted-foreground">
-					No tracker template yet. Administrators manage them in Settings &gt; Tracker templates.
+					{irisT("No tracker template yet. Administrators manage them in Settings > Tracker templates.", $irisLocale)}
 				</p>
 			{:else}
 				<div class="flex flex-col gap-1.5" role="radiogroup" aria-label={irisT("Template", $irisLocale)}>
@@ -138,7 +137,7 @@
 		<Dialog.Footer class="pt-3">
 			<Button variant="outline" onclick={() => (open = false)} disabled={busy}>{irisT("Cancel", $irisLocale)}</Button>
 			<Button onclick={apply} disabled={!selected || busy} data-testid="tracker-template-apply">
-				{busy ? 'Applying…' : 'Apply'}
+				{busy ? irisT("Applying…", $irisLocale) : irisT("Apply", $irisLocale)}
 			</Button>
 		</Dialog.Footer>
 	</Dialog.Content>

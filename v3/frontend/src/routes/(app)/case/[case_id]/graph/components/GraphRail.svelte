@@ -84,10 +84,10 @@
 				role="tab"
 				aria-selected={tab === 'paths'}
 				class={tabClass(tab === 'paths')}
-				title="Paths"
+				title={irisT("Paths", $irisLocale)}
 				onclick={() => (graph.rail = { type: 'paths' })}
 			>
-				<RouteIcon class="h-3.5 w-3.5" />{#if tab === 'paths'}Paths{/if}
+				<RouteIcon class="h-3.5 w-3.5" />{#if tab === 'paths'}{irisT("Paths", $irisLocale)}{/if}
 			</button>
 			{#each panels as p (p.id)}
 				<button
@@ -131,8 +131,7 @@
 			<SelectionDetails {graph} {canEdit} {actions} />
 		{:else}
 			<p class="p-4 text-xs text-muted-foreground">
-				Select a node or a relation to see its details. Drag on the background with Shift held to
-				select several.
+				{irisT("Select a node or a relation to see its details. Drag on the background with Shift held to\n\t\t\t\tselect several.", $irisLocale)}
 			</p>
 		{/if}
 	</div>

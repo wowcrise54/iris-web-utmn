@@ -220,7 +220,7 @@
 		{#if lastSaved && lastSaved.date > entered}
 			<div class="flex items-center text-xs opacity-50">
 				{irisT("Last Saved:", $irisLocale)} {mediumDateTimeFormatter(lastSaved.date)} {irisT("by", $irisLocale)} {lastSaved.user === $username
-					? 'you'
+					? irisT("you", $irisLocale)
 					: lastSaved.user}
 			</div>
 		{/if}
@@ -369,7 +369,7 @@
 		{#if canEdit}
 			<BulkHooksMenu hookType="note" caseId={caseIdFromRoute} targets={[note.note_id]} align="end">
 				{#snippet trigger({ props, disabled })}
-					<Button {...props} variant="link" size="xs" title="Run on this note" {disabled}>
+					<Button {...props} variant="link" size="xs" title={irisT("Run on this note", $irisLocale)} {disabled}>
 						<ZapIcon />
 					</Button>
 				{/snippet}

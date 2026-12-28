@@ -3,6 +3,9 @@
   events or IOCs to link as evidence.
 -->
 <script lang="ts">
+	import { translate as irisT, useLocale } from '$lib/i18n/context';
+	const irisLocale = useLocale();
+
 	import { Checkbox } from '$lib/components/ui/checkbox';
 	import { Input } from '$lib/components/ui/input';
 
@@ -75,13 +78,13 @@
 				onclick={toggleAll}
 				{disabled}
 			>
-				{allVisibleSelected ? 'Clear' : 'Select all'}
+				{allVisibleSelected ? irisT("Clear", $irisLocale) : irisT("Select all", $irisLocale)}
 			</button>
 		{/if}
 	</div>
 	<div class="max-h-44 overflow-y-auto rounded-md border">
 		{#if loading}
-			<p class="px-3 py-3 text-center text-xs text-muted-foreground">Loading…</p>
+			<p class="px-3 py-3 text-center text-xs text-muted-foreground">{irisT("Loading…", $irisLocale)}</p>
 		{:else}
 			{#each visible as item (item.id)}
 				<label
@@ -102,5 +105,5 @@
 			{/each}
 		{/if}
 	</div>
-	<p class="text-2xs text-muted-foreground">{selected.length} selected</p>
+	<p class="text-2xs text-muted-foreground">{selected.length} {irisT("selected", $irisLocale)}</p>
 </div>

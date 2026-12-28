@@ -12,7 +12,7 @@
 
 	const title = $derived(
 		counts
-			? `${counts.open} open (worst: ${SEVERITY_LABELS[counts.severity]})${
+			? `${counts.open} open (worst: ${irisT(SEVERITY_LABELS[counts.severity], $irisLocale)})${
 					counts.exploitedOpen ? `, ${counts.exploitedOpen} exploited` : ''
 				}`
 			: 'No open vulnerability'

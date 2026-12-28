@@ -163,7 +163,7 @@
 			class="h-6 w-6"
 			onclick={() => setCollapsed(false)}
 			aria-label={irisT("Show the timelines panel", $irisLocale)}
-			title="Show the timelines panel"
+			title={irisT("Show the timelines panel", $irisLocale)}
 		>
 			<PanelLeftOpen size={14} />
 		</Button>
@@ -204,7 +204,7 @@
 					class="h-6 w-6"
 					onclick={() => setCollapsed(true)}
 					aria-label={irisT("Hide the timelines panel", $irisLocale)}
-					title="Hide the timelines panel"
+					title={irisT("Hide the timelines panel", $irisLocale)}
 				>
 					<PanelLeftClose size={12} />
 				</Button>
@@ -244,7 +244,7 @@
 				class="text-2xs text-muted-foreground transition-colors hover:text-foreground"
 				onclick={onSelectAll}
 			>
-				{selectedIds.size === 0 ? 'Showing all' : 'Show all'}
+				{selectedIds.size === 0 ? irisT("Showing all", $irisLocale) : irisT("Show all", $irisLocale)}
 			</button>
 		</div>
 
@@ -319,7 +319,7 @@
 									<span class="min-w-0 flex-1 truncate" title={t.name}>{t.name}</span>
 									{#if dropTargetId === t.timeline_id}
 										<span class="shrink-0 text-[9px] uppercase tracking-wider text-primary">
-											{dropMode === 'add' ? 'Add' : 'Move'}
+											{dropMode === 'add' ? irisT("Add", $irisLocale) : irisT("Move", $irisLocale)}
 										</span>
 									{/if}
 									{#if t.is_default}
@@ -363,7 +363,7 @@
 
 		{#if onDropEvents && canEdit && timelines.length}
 			<p class="border-t px-3 py-1.5 text-[10px] leading-snug text-muted-foreground">
-				Drop events on a timeline to move them, hold Alt to add them.
+				{irisT("Drop events on a timeline to move them, hold Alt to add them.", $irisLocale)}
 			</p>
 		{/if}
 

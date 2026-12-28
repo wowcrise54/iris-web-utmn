@@ -543,7 +543,7 @@
 				expanded.add(next.parent_task_id);
 				expanded = new Set(expanded);
 			}
-			toast({ title: wasNew ? 'Task created' : 'Task updated' });
+			toast({ title: wasNew ? irisT("Task created", $irisLocale) : irisT("Task updated", $irisLocale) });
 			dialogOpen = false;
 			loadUsedTags();
 		} else {
@@ -635,7 +635,7 @@
 			x.task_id === task.task_id ? { ...x, status_id: previous } : x
 		);
 		toast({
-			title: typeof res.error === 'string' ? res.error : 'Could not move task',
+			title: typeof res.error === 'string' ? res.error : irisT("Could not move task", $irisLocale),
 			variant: 'destructive'
 		});
 	};
@@ -724,7 +724,7 @@
 				expanded = new Set(expanded);
 				loadChildren(newParent, true);
 			}
-			toast({ title: newParent == null ? 'Promoted to top-level' : 'Moved under parent' });
+			toast({ title: newParent == null ? irisT("Promoted to top-level", $irisLocale) : irisT("Moved under parent", $irisLocale) });
 		} else {
 			const msg = typeof res.error === 'string' ? res.error : 'Could not reparent';
 			toast({ title: msg, variant: 'destructive' });
@@ -970,10 +970,10 @@
 			class="gap-1"
 			onclick={() => (mine = !mine)}
 			aria-pressed={mine}
-			title="Only tasks assigned to me or to one of my teams"
+			title={irisT("Only tasks assigned to me or to one of my teams", $irisLocale)}
 		>
 			<UserCheck class="h-3.5 w-3.5" />
-			Mine
+			{irisT("Mine", $irisLocale)}
 		</Button>
 
 		<Popover bind:open={filtersOpen}>
@@ -1071,7 +1071,7 @@
 
 					<div>
 						<p class="mb-1 text-2xs font-semibold uppercase tracking-wide text-muted-foreground">
-							Team
+							{irisT("Team", $irisLocale)}
 						</p>
 						<div class="flex max-h-40 flex-col gap-0.5 overflow-y-auto">
 							<button
@@ -1079,7 +1079,7 @@
 								class="flex items-center justify-between rounded px-2 py-1 text-left text-xs hover:bg-muted"
 								onclick={() => (selectedTeams = toggleFilterInSet(selectedTeams, null))}
 							>
-								<span class="italic">No team</span>
+								<span class="italic">{irisT("No team", $irisLocale)}</span>
 								{#if selectedTeams.includes(null)}
 									<Check class="h-3.5 w-3.5" />
 								{/if}
@@ -1105,14 +1105,14 @@
 								</button>
 							{/each}
 							{#if teams.length === 0}
-								<span class="px-2 text-2xs text-muted-foreground">No teams in this war room.</span>
+								<span class="px-2 text-2xs text-muted-foreground">{irisT("No teams in this war room.", $irisLocale)}</span>
 							{/if}
 						</div>
 					</div>
 
 					<div>
 						<p class="mb-1 text-2xs font-semibold uppercase tracking-wide text-muted-foreground">
-							<CalendarIcon class="mr-0.5 inline h-3 w-3" /> Due date
+							<CalendarIcon class="mr-0.5 inline h-3 w-3" /> {irisT("Due date", $irisLocale)}
 						</p>
 						<div class="flex items-center gap-2">
 							<Input
@@ -1206,7 +1206,7 @@
 					onclick={() => (mine = false)}
 				>
 					<UserCheck class="h-3 w-3" />
-					Mine (me + my teams)
+					{irisT("Mine (me + my teams)", $irisLocale)}
 					<X class="h-3 w-3" />
 				</button>
 			{/if}
@@ -1445,7 +1445,7 @@
 				class="h-6 w-6"
 				onclick={() => openFanOut(t)}
 				aria-label={irisT("Fan out to cases", $irisLocale)}
-				title="Fan out to cases"
+				title={irisT("Fan out to cases", $irisLocale)}
 			>
 				<Network class="h-3.5 w-3.5" />
 			</Button>
@@ -1491,7 +1491,7 @@
 	{#if t.assignee_name}
 		<span class="font-medium text-foreground">{t.assignee_name}</span>
 	{:else if !t.teams?.length}
-		<span class="italic">Unassigned</span>
+		<span class="italic">{irisT("Unassigned", $irisLocale)}</span>
 	{/if}
 	<TaskTeamChips teams={t.teams} />
 {/snippet}
@@ -1516,12 +1516,12 @@
 		aria-label={irisT("{value1} of {value2} cases done — {value3} case tasks", $irisLocale, { value1: (sum.done), value2: (sum.total), value3: (open ? 'hide' : 'show') })}
 		title={sum.accessible_total < sum.total
 			? `${sum.total - sum.accessible_total} case(s) you cannot access`
-			: 'Show case tasks'}
+			: irisT("Show case tasks", $irisLocale)}
 	>
 		<span class="h-1.5 w-8 overflow-hidden rounded-full bg-muted" aria-hidden="true">
 			<span class="block h-full rounded-full bg-emerald-500" style="width: {pct}%"></span>
 		</span>
-		{sum.done}/{sum.total} cases done
+		{sum.done}/{sum.total} {irisT("cases done", $irisLocale)}
 	</button>
 {/snippet}
 
@@ -1653,7 +1653,7 @@
 			{#if t.assignee_name}
 				<span class="truncate font-medium text-foreground">{t.assignee_name}</span>
 			{:else if !t.teams?.length}
-				<span class="italic">Unassigned</span>
+				<span class="italic">{irisT("Unassigned", $irisLocale)}</span>
 			{/if}
 			<TaskTeamChips teams={t.teams} />
 		</span>
@@ -1836,7 +1836,7 @@
 
 			<div>
 				<span class="text-xs font-medium text-muted-foreground">
-					<UsersIcon class="mr-1 inline h-3 w-3" /> Teams
+					<UsersIcon class="mr-1 inline h-3 w-3" /> {irisT("Teams", $irisLocale)}
 				</span>
 				<Popover bind:open={teamsOpen}>
 					<PopoverTrigger class="mt-1 w-full">
@@ -1846,7 +1846,7 @@
 							<span class="truncate {form.teamIds.length ? '' : 'text-muted-foreground'}">
 								{form.teamIds.length
 									? `${form.teamIds.length} team${form.teamIds.length === 1 ? '' : 's'} selected`
-									: 'No team'}
+									: irisT("No team", $irisLocale)}
 							</span>
 							<ChevronDown class="h-4 w-4 shrink-0 opacity-50" />
 						</span>
@@ -1857,7 +1857,7 @@
 							<Input
 								value={teamSearch}
 								oninput={(e) => (teamSearch = (e.target as HTMLInputElement).value)}
-								placeholder="Search teams…"
+								placeholder={irisT("Search teams…", $irisLocale)}
 								class="h-9 border-0 shadow-none focus-visible:ring-0"
 							/>
 						</div>
@@ -1887,13 +1887,13 @@
 									<span class="truncate">@{tm.name}</span>
 									{#if tm.member_ids}
 										<span class="ml-auto shrink-0 text-2xs text-muted-foreground">
-											{tm.member_ids.length} member{tm.member_ids.length === 1 ? '' : 's'}
+											{tm.member_ids.length} {irisT("member", $irisLocale)}{tm.member_ids.length === 1 ? '' : 's'}
 										</span>
 									{/if}
 								</button>
 							{:else}
 								<p class="px-3 py-2 text-xs text-muted-foreground">
-									{teams.length ? 'No teams match.' : 'No teams in this war room yet.'}
+									{teams.length ? irisT("No teams match.", $irisLocale) : irisT("No teams in this war room yet.", $irisLocale)}
 								</p>
 							{/each}
 						</div>
@@ -1927,7 +1927,7 @@
 
 			<div>
 				<span class="text-xs font-medium text-muted-foreground">
-					<TagIcon class="mr-1 inline h-3 w-3" /> Tags
+					<TagIcon class="mr-1 inline h-3 w-3" /> {irisT("Tags", $irisLocale)}
 				</span>
 				<div
 					class="mt-1 flex min-h-9 flex-wrap items-center gap-1 rounded-md border border-input bg-transparent px-2 py-1.5 focus-within:ring-2 focus-within:ring-ring focus-within:ring-offset-2"

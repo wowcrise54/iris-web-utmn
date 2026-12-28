@@ -81,10 +81,10 @@
 		<Fact>
 			<CompromiseStatus status={asset.asset_compromise_status_id || 3} />
 		</Fact>
-		<Fact label="Type" value={asset.asset_type?.asset_name} />
-		<Fact label="Analysis" value={asset.analysis_status?.name} />
-		<Fact label="IP" value={asset.asset_ip} mono copyable />
-		<Fact label="Domain" value={asset.asset_domain} mono copyable />
+		<Fact label={irisT("Type", $irisLocale)} value={asset.asset_type?.asset_name} />
+		<Fact label={irisT("Analysis", $irisLocale)} value={asset.analysis_status?.name} />
+		<Fact label={irisT("IP", $irisLocale)} value={asset.asset_ip} mono copyable />
+		<Fact label={irisT("Domain", $irisLocale)} value={asset.asset_domain} mono copyable />
 	</FactBar>
 
 	<AssetFlagsStrip {asset} />

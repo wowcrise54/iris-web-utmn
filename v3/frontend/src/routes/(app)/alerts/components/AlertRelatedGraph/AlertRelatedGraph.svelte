@@ -267,7 +267,7 @@
 				{#if contextMenu.node.group === 'case' || contextMenu.node.group === 'alert'}
 					<Button variant="link" size="xs" onclick={() => handleNodeAction()}>
 						<EyeIcon class="size-4" />
-						View {contextMenu.node.group}
+						{irisT("View", $irisLocale)} {contextMenu.node.group}
 						#{graphNodeRawId(contextMenu.node.id)}
 					</Button>
 				{:else}
@@ -278,9 +278,9 @@
 						onclick={() => handleNodeAction()}
 					>
 						<ExternalLinkIcon class="size-4" />
-						Pivot on {contextMenu.node.group}
+						{irisT("Pivot on", $irisLocale)} {contextMenu.node.group}
 						{contextMenu.node.label}
-						<span class="sr-only">(opens in a new tab)</span>
+						<span class="sr-only">{irisT("(opens in a new tab)", $irisLocale)}</span>
 					</Button>
 				{/if}
 			</div>
@@ -288,7 +288,7 @@
 
 		{#if loading}
 			<div class="absolute inset-0 flex items-center justify-center text-sm opacity-70">
-				Loading relationships...
+				{irisT("Loading relationships...", $irisLocale)}
 			</div>
 		{:else if error}
 			<div class="absolute inset-0 flex items-center justify-center text-sm text-red-500">
@@ -296,7 +296,7 @@
 			</div>
 		{:else if !graph.nodes.length}
 			<div class="absolute inset-0 flex items-center justify-center text-sm opacity-70">
-				No related entities found.
+				{irisT("No related entities found.", $irisLocale)}
 			</div>
 		{/if}
 	</div>

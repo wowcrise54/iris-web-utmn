@@ -111,7 +111,7 @@
 			class="border-t px-2 py-1 text-2xs text-destructive"
 			data-testid="ai-suggestion-action-error"
 		>
-			Last attempt failed: {action.error}
+			{irisT("Last attempt failed:", $irisLocale)} {action.error}
 		</p>
 	{/if}
 
@@ -143,7 +143,7 @@
 									{#if !unfolded[f.key]}
 										<span class="truncate">{f.preview}</span>
 									{:else}
-										<span class="text-muted-foreground">{f.text.length} characters</span>
+										<span class="text-muted-foreground">{f.text.length} {irisT("characters", $irisLocale)}</span>
 									{/if}
 								</button>
 								{#if unfolded[f.key]}
@@ -165,7 +165,7 @@
 					{/each}
 				</dl>
 			{:else}
-				<p class="italic text-muted-foreground">No arguments.</p>
+				<p class="italic text-muted-foreground">{irisT("No arguments.", $irisLocale)}</p>
 			{/if}
 			<button
 				type="button"
@@ -174,7 +174,7 @@
 				aria-expanded={showRaw}
 			>
 				<CodeIcon size={11} />
-				{showRaw ? 'Hide' : 'Show'} the raw tool call
+				{showRaw ? irisT("Hide", $irisLocale) : irisT("Show", $irisLocale)} {irisT("the raw tool call", $irisLocale)}
 			</button>
 			{#if showRaw}
 				<pre

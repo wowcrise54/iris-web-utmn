@@ -85,7 +85,7 @@
 				selectedFile
 			);
 			if (!created) throw new Error('Upload failed');
-			toast({ title: 'File uploaded', variant: 'success' });
+			toast({ title: irisT("File uploaded", $irisLocale), variant: 'success' });
 			close();
 		} catch (err) {
 			const message = err instanceof Error ? err.message : 'Unknown error';
@@ -147,11 +147,11 @@
 				</div>
 				{#if isCase}
 					<div>
-						<label for="ds-file-password" class="text-sm font-medium">Encryption password</label>
+						<label for="ds-file-password" class="text-sm font-medium">{irisT("Encryption password", $irisLocale)}</label>
 						<Input
 							id="ds-file-password"
 							bind:value={password}
-							placeholder="(optional)"
+							placeholder={irisT("(optional)", $irisLocale)}
 							type="text"
 							class="mt-1"
 						/>
@@ -165,14 +165,14 @@
 						<Checkbox bind:checked={isIoc} />
 						<span>
 							<FileIcon size={12} class="mr-1 inline opacity-60" />
-							Mark as IOC (auto-encrypted)
+							{irisT("Mark as IOC (auto-encrypted)", $irisLocale)}
 						</span>
 					</label>
 					<label class="flex items-center gap-2 text-sm">
 						<Checkbox bind:checked={isEvidence} />
 						<span>
 							<FileIcon size={12} class="mr-1 inline opacity-60" />
-							Mark as Evidence
+							{irisT("Mark as Evidence", $irisLocale)}
 						</span>
 					</label>
 				</div>

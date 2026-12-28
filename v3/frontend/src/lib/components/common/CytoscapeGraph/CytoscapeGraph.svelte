@@ -364,7 +364,7 @@
 			class="pointer-events-none absolute bottom-2 left-1/2 z-10 -translate-x-1/2 whitespace-nowrap rounded-full border bg-background px-2 py-0.5 text-2xs text-muted-foreground opacity-0 transition-opacity duration-150 group-hover/cy:opacity-100"
 			data-testid="cytoscape-click-to-use"
 		>
-			Click to zoom
+			{irisT("Click to zoom", $irisLocale)}
 		</div>
 	{/if}
 	{#if nodeTooltip && tip}

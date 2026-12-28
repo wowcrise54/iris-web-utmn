@@ -259,8 +259,7 @@
 			<div class="leading-tight">
 				<h1 class="text-sm font-semibold">{irisT("Graph relations", $irisLocale)}</h1>
 				<p class="text-2xs text-muted-foreground">
-					Relation types analysts draw between objects on the case investigation graph, with how
-					they look and how they export to STIX.
+					{irisT("Relation types analysts draw between objects on the case investigation graph, with how\n\t\t\t\t\tthey look and how they export to STIX.", $irisLocale)}
 				</p>
 			</div>
 		</div>
@@ -442,9 +441,9 @@
 							<dt class="text-2xs uppercase tracking-wide text-muted-foreground">{irisT("Direction", $irisLocale)}</dt>
 							<dd class="flex items-center gap-1">
 								{#if selected.directed}
-									<MoveRightIcon class="h-3.5 w-3.5" />Directed (source → target)
+									<MoveRightIcon class="h-3.5 w-3.5" />{irisT("Directed (source → target)", $irisLocale)}
 								{:else}
-									<MinusIcon class="h-3.5 w-3.5" />Undirected
+									<MinusIcon class="h-3.5 w-3.5" />{irisT("Undirected", $irisLocale)}
 								{/if}
 							</dd>
 						</div>
@@ -467,7 +466,7 @@
 						</div>
 						<div>
 							<dt class="text-2xs uppercase tracking-wide text-muted-foreground">{irisT("Origin", $irisLocale)}</dt>
-							<dd>{selected.is_system ? 'Built-in' : 'Custom'}</dd>
+							<dd>{selected.is_system ? irisT("Built-in", $irisLocale) : irisT("Custom", $irisLocale)}</dd>
 						</div>
 						<div>
 							<dt class="text-2xs uppercase tracking-wide text-muted-foreground">{irisT("Type ID", $irisLocale)}</dt>
@@ -476,7 +475,7 @@
 					</dl>
 					{#if deleteBlocker}
 						<p class="mx-4 mb-4 text-2xs text-muted-foreground">
-							Cannot be deleted: {deleteBlocker.toLowerCase()}.
+							{irisT("Cannot be deleted:", $irisLocale)} {deleteBlocker.toLowerCase()}.
 						</p>
 					{/if}
 				{/if}
@@ -489,11 +488,11 @@
 <Dialog.Root bind:open={editorOpen}>
 	<Dialog.Content class="sm:max-w-lg">
 		<Dialog.Header>
-			<Dialog.Title>{editing ? 'Edit relation type' : 'Add relation type'}</Dialog.Title>
+			<Dialog.Title>{editing ? irisT("Edit relation type", $irisLocale) : irisT("Add relation type", $irisLocale)}</Dialog.Title>
 			<Dialog.Description>
 				{editing
-					? 'Relations already drawn with this type follow the change.'
-					: 'Appended to the end of the list, so last in the relation pickers.'}
+					? irisT("Relations already drawn with this type follow the change.", $irisLocale)
+					: irisT("Appended to the end of the list, so last in the relation pickers.", $irisLocale)}
 			</Dialog.Description>
 		</Dialog.Header>
 
@@ -530,8 +529,8 @@
 				/>
 				<span class="text-2xs text-muted-foreground">
 					{editing?.is_system
-						? 'Built-in types keep their name.'
-						: 'Identifier used by the API, exports and imports: lower case letters, digits and underscores.'}
+						? irisT("Built-in types keep their name.", $irisLocale)
+						: irisT("Identifier used by the API, exports and imports: lower case letters, digits and underscores.", $irisLocale)}
 				</span>
 			</div>
 
@@ -616,7 +615,7 @@
 					disabled={editorBusy}
 				/>
 				<span class="text-2xs text-muted-foreground">
-					<code>relationship_type</code> of the STIX 2.1 export (e.g.
+					<code>relationship_type</code> {irisT("of the STIX 2.1 export (e.g.", $irisLocale)}
 					<code>communicates-with</code>,
 					<code>uses</code>).
 				</span>
@@ -638,7 +637,7 @@
 						{/if}
 					</span>
 					B
-					<span class="ml-1 text-muted-foreground">{form.label.trim() || 'Relation'}</span>
+					<span class="ml-1 text-muted-foreground">{form.label.trim() || irisT("Relation", $irisLocale)}</span>
 				</span>
 			</div>
 
@@ -652,7 +651,7 @@
 				{irisT("Cancel", $irisLocale)}
 			</Button>
 			<Button onclick={submitEditor} disabled={editorBusy}>
-				{editorBusy ? 'Saving…' : editing ? 'Save' : 'Create'}
+				{editorBusy ? irisT("Saving…", $irisLocale) : editing ? irisT("Save", $irisLocale) : irisT("Create", $irisLocale)}
 			</Button>
 		</Dialog.Footer>
 	</Dialog.Content>
@@ -662,6 +661,6 @@
 	bind:open={confirmOpen}
 	title={`Delete relation type "${confirmTarget?.label ?? ''}"?`}
 	message={irisT("No stored relation uses it, so it only disappears from the relation pickers. This cannot be undone.", $irisLocale)}
-	confirmText="Delete"
+	confirmText={irisT("Delete", $irisLocale)}
 	onConfirm={runRemove}
 />

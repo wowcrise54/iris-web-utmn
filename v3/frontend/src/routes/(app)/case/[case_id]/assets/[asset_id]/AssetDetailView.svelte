@@ -110,8 +110,11 @@
 	// `?tab=<value>` opens the view on that tab (e.g. links to an asset's
 	// vulnerabilities). Mounted as a dialog the URL never carries `tab`.
 	const URL_TABS = ['details', 'ioc', 'timeline', 'vulnerabilities', 'history', 'comments'];
-	const urlTab = page.url.searchParams.get('tab');
-	let activeTab = $state(urlTab !== null && URL_TABS.includes(urlTab) ? urlTab : 'details');
+	const requestedTab = $derived(page.url.searchParams.get('tab'));
+    let activeTab = $state('details');
+    $effect(() => {
+        activeTab = requestedTab !== null && URL_TABS.includes(requestedTab) ? requestedTab : 'details';
+    });
 
 	type TabDef = {
 		value: string;
@@ -348,7 +351,7 @@
 		if (!(await caseAssets.removeAsset(assetId, { fetch }))) {
 			toast({
 				title: irisT("Failed to delete asset", $irisLocale),
-				description: caseAssets.mutation.error ?? 'The asset is still in this case.',
+				description: caseAssets.mutation.error ?? irisT("The asset is still in this case.", $irisLocale),
 				variant: 'destructive'
 			});
 
@@ -465,7 +468,7 @@
 										activeInOverflow && 'border-b-2 border-primary text-foreground'
 									)}
 									aria-label={irisT("More tabs", $irisLocale)}
-									title="More tabs"
+									title={irisT("More tabs", $irisLocale)}
 									data-testid="asset-tabs-more"
 								>
 									{#if activeInOverflow}

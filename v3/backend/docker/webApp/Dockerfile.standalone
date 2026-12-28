@@ -2,8 +2,21 @@ FROM python:3.12-bookworm AS dependencies
 RUN python -m venv /opt/venv
 ENV PATH="/opt/venv/bin:$PATH"
 COPY source/dependencies /dependencies
+COPY source/requirements-nodeps.txt /requirements-nodeps.txt
 COPY source/requirements.txt /requirements.txt
-RUN cd / && pip install --no-cache-dir -r requirements.txt
+RUN cd / && pip install --no-cache-dir -r requirements.txt && pip3 install --no-deps -r /requirements-nodeps.txt
+
+# CI runs this stage with --network none. No database or live env file is needed.
+FROM dependencies AS unit-tests
+RUN pip install --no-cache-dir pytest==8.4.2 httpx==0.28.1
+WORKDIR /iriswebapp
+COPY source .
+ENV POSTGRES_SERVER=127.0.0.1 POSTGRES_PORT=5432 POSTGRES_DB=iris_db \
+    POSTGRES_USER=unit POSTGRES_PASSWORD=unit POSTGRES_ADMIN_USER=unit \
+    POSTGRES_ADMIN_PASSWORD=unit IRIS_AUTHENTICATION_TYPE=local \
+    CELERY_BROKER=amqp://127.0.0.1 IRIS_SECRET_KEY=isolated-test-only \
+    IRIS_SECURITY_PASSWORD_SALT=isolated-test-only DOCKERIZED=1
+CMD ["python", "-m", "pytest", "tests", "-q", "-p", "no:cacheprovider"]
 
 FROM python:3.12-slim-bookworm
 ENV PATH="/opt/venv/bin:$PATH" PYTHONUNBUFFERED=1 DOCKERIZED=1

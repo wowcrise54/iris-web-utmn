@@ -22,7 +22,7 @@ from unittest.mock import patch
 import jwt
 from cryptography.hazmat.primitives import serialization
 from cryptography.hazmat.primitives.asymmetric import rsa
-from flask import request
+from app.web import request
 
 from app import app
 from app.blueprints.access_controls import _oidc_proxy_authentication_process

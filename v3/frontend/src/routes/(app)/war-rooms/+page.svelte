@@ -155,9 +155,9 @@
 			});
 		} else {
 			toast({
-				title: 'Could not move war room',
+				title: irisT("Could not move war room", $irisLocale),
 				description:
-					typeof res.data === 'string' ? res.data : (res.error?.message ?? 'Unknown error'),
+					typeof res.data === 'string' ? res.data : (res.error?.message ?? irisT("Unknown error", $irisLocale)),
 				variant: 'destructive'
 			});
 		}
@@ -188,7 +188,7 @@
 		} else {
 			toast({
 				title: irisT("Could not archive war room", $irisLocale),
-				description: res.error?.message ?? 'Unknown error',
+				description: res.error?.message ?? irisT("Unknown error", $irisLocale),
 				variant: 'destructive'
 			});
 		}
@@ -204,7 +204,7 @@
 		} else {
 			toast({
 				title: irisT("Could not unarchive war room", $irisLocale),
-				description: res.error?.message ?? 'Unknown error',
+				description: res.error?.message ?? irisT("Unknown error", $irisLocale),
 				variant: 'destructive'
 			});
 		}
@@ -238,7 +238,7 @@
 			toast({
 				title: irisT("Could not create war room", $irisLocale),
 				description:
-					typeof res.data === 'string' ? res.data : res.error ? res.error.message : 'Unknown error',
+					typeof res.data === 'string' ? res.data : res.error ? res.error.message : irisT("Unknown error", $irisLocale),
 				variant: 'destructive'
 			});
 		}
@@ -322,7 +322,7 @@
 			onclick={(e) => doUnarchive(room, e)}
 			title={irisT("Move back to the live list", $irisLocale)}
 		>
-			Restore
+			{irisT("Restore", $irisLocale)}
 		</button>
 	{:else}
 		<button
@@ -332,7 +332,7 @@
 			title={irisT("File this room away — state is preserved", $irisLocale)}
 		>
 			<Archive class="h-3 w-3" />
-			Archive
+			{irisT("Archive", $irisLocale)}
 		</button>
 	{/if}
 {/snippet}
@@ -371,13 +371,13 @@
 			class="mt-auto flex items-center justify-between gap-3 pt-1 text-2xs text-muted-foreground"
 		>
 			<span class="flex min-w-0 items-center gap-2">
-				<span class="font-mono">WR#{room.war_room_id}</span>
+				<span class="font-mono">{irisT("WR#", $irisLocale)}{room.war_room_id}</span>
 				<span class="opacity-40">·</span>
 				<span class="shrink-0">
 					{#if isArchived && room.archived_at}
-						Archived {formatDate(room.archived_at)}
+						{irisT("Archived", $irisLocale)} {formatDate(room.archived_at)}
 					{:else if room.created_at}
-						Created {formatDate(room.created_at)}
+						{irisT("Created", $irisLocale)} {formatDate(room.created_at)}
 					{/if}
 				</span>
 				{@render categoryLabel(room)}
@@ -433,7 +433,7 @@
 								{room.name}
 							</a>
 							<div class="flex items-center gap-2 text-2xs text-muted-foreground">
-								<span class="font-mono">WR#{room.war_room_id}</span>
+								<span class="font-mono">{irisT("WR#", $irisLocale)}{room.war_room_id}</span>
 								{@render categoryLabel(room)}
 							</div>
 						</td>
@@ -501,7 +501,7 @@
 			</div>
 			{#if canCreate}
 				<Button class="h-9" onclick={openCreate} data-tour="war-room-new">
-					<Plus class="mr-1 h-4 w-4" /> New war room
+					<Plus class="mr-1 h-4 w-4" /> {irisT("New war room", $irisLocale)}
 				</Button>
 			{/if}
 		</div>
@@ -534,7 +534,7 @@
 						onclick={() => (stateFilter = '')}
 					>
 						<Layers class="h-3 w-3" />
-						All
+						{irisT("All", $irisLocale)}
 						<span class="tabular-nums opacity-70">{liveRooms.length}</span>
 					</button>
 					{#each STATES as chip (chip.value)}
@@ -572,9 +572,9 @@
 						]}
 						onclick={() => setView('cards')}
 						aria-pressed={view === 'cards'}
-						title="Card view"
+						title={irisT("Card view", $irisLocale)}
 					>
-						<LayoutGrid class="h-3.5 w-3.5" /> Cards
+						<LayoutGrid class="h-3.5 w-3.5" /> {irisT("Cards", $irisLocale)}
 					</button>
 					<button
 						type="button"
@@ -586,9 +586,9 @@
 						]}
 						onclick={() => setView('list')}
 						aria-pressed={view === 'list'}
-						title="Compact list view"
+						title={irisT("Compact list view", $irisLocale)}
 					>
-						<List class="h-3.5 w-3.5" /> List
+						<List class="h-3.5 w-3.5" /> {irisT("List", $irisLocale)}
 					</button>
 				</div>
 			</div>
@@ -603,10 +603,10 @@
 				{:else if rooms.length === 0}
 					<div class="flex h-full flex-col items-center justify-center gap-2 text-center">
 						<ShieldAlert class="h-10 w-10 text-muted-foreground/50" />
-						<p class="text-sm text-muted-foreground">No war rooms yet.</p>
+						<p class="text-sm text-muted-foreground">{irisT("No war rooms yet.", $irisLocale)}</p>
 						{#if canCreate}
 							<Button variant="outline" onclick={openCreate} data-tour="war-room-new">
-								<Plus class="mr-1 h-4 w-4" /> Create your first war room
+								<Plus class="mr-1 h-4 w-4" /> {irisT("Create your first war room", $irisLocale)}
 							</Button>
 						{/if}
 					</div>
@@ -614,7 +614,7 @@
 					<div class="flex flex-col gap-6">
 						{#if groups.length === 0}
 							<p class="text-sm text-muted-foreground">
-								No live war rooms match the current filters.
+								{irisT("No live war rooms match the current filters.", $irisLocale)}
 							</p>
 						{/if}
 
@@ -666,7 +666,7 @@
 										<ChevronRight class="h-3 w-3" />
 									{/if}
 									<Archive class="h-3.5 w-3.5" />
-									Archived
+									{irisT("Archived", $irisLocale)}
 									<span class="font-normal tabular-nums">({archivedRooms.length})</span>
 								</button>
 								{#if archivedOpen}
@@ -716,16 +716,16 @@
 				/>
 			</div>
 			<div>
-				<span class="text-xs font-medium text-muted-foreground">Accent color</span>
+				<span class="text-xs font-medium text-muted-foreground">{irisT("Accent color", $irisLocale)}</span>
 				<p class="mb-1.5 text-2xs text-muted-foreground">
-					You can change it later from the room's header.
+					{irisT("You can change it later from the room's header.", $irisLocale)}
 				</p>
 				<WarRoomColorPicker value={newColor} onchange={(c) => (newColor = c)} allowNone />
 			</div>
 			{#if categories.categories.length > 0}
 				<div>
 					<label class="text-xs font-medium text-muted-foreground" for="war-room-category">
-						Category (optional)
+						{irisT("Category (optional)", $irisLocale)}
 					</label>
 					<select
 						id="war-room-category"

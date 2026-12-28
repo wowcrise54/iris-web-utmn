@@ -168,7 +168,7 @@
 		if (!res.ok || !res.data || typeof res.data === 'string') {
 			toast({
 				title: irisT("Failed to load attribute", $irisLocale),
-				description: res.error?.message ?? 'Please try again.',
+				description: res.error?.message ?? irisT("Please try again.", $irisLocale),
 				variant: 'destructive'
 			});
 			return;
@@ -260,7 +260,7 @@
 		if (!jsonValid) {
 			toast({
 				title: irisT("Fix the JSON first", $irisLocale),
-				description: jsonError ?? 'Editor contains invalid JSON.',
+				description: jsonError ?? irisT("Editor contains invalid JSON.", $irisLocale),
 				variant: 'destructive'
 			});
 			return;
@@ -291,7 +291,7 @@
 			toast({
 				title: irisT("Save failed", $irisLocale),
 				description:
-					(logs && logs.length ? logs.join('\n') : res.error?.message) ?? 'Please try again.',
+					(logs && logs.length ? logs.join('\n') : res.error?.message) ?? irisT("Please try again.", $irisLocale),
 				variant: 'destructive'
 			});
 			return;
@@ -313,10 +313,10 @@
 		toast({
 			title: irisT("Custom attribute saved", $irisLocale),
 			description: opts.complete_overwrite
-				? 'Schema saved and every existing record was overwritten.'
+				? irisT("Schema saved and every existing record was overwritten.", $irisLocale)
 				: opts.partial_overwrite
-					? 'Schema saved and existing records were back-filled (removed fields dropped).'
-					: 'Schema saved and existing records were back-filled additively.',
+					? irisT("Schema saved and existing records were back-filled (removed fields dropped).", $irisLocale)
+					: irisT("Schema saved and existing records were back-filled additively.", $irisLocale),
 			variant: 'success'
 		});
 	};
@@ -574,7 +574,7 @@
 										{irisT("Invalid JSON", $irisLocale)}{:else if validationLogs.length > 0}
 										<AlertTriangleIcon size={11} class="text-destructive" />
 										{validationLogs.length} {irisT("schema", $irisLocale)}
-										{validationLogs.length === 1 ? 'error' : 'errors'}
+										{validationLogs.length === 1 ? irisT("error", $irisLocale) : irisT("errors", $irisLocale)}
 									{:else}
 										<CheckCircle2Icon size={11} class="text-emerald-600" />
 										{irisT("Valid schema", $irisLocale)}{/if}
@@ -665,6 +665,6 @@
 	bind:open={confirmOpen}
 	title={confirmTitle}
 	message={confirmMessage}
-	confirmText="Continue"
+	confirmText={irisT("Continue", $irisLocale)}
 	onConfirm={runConfirmed}
 />

@@ -194,7 +194,7 @@
 						<FileTextIcon size={14} class="shrink-0 text-muted-foreground" />
 					{/if}
 					<div class="flex min-w-0 flex-col">
-						<span class="truncate">{p.file.name || 'Pasted file'}</span>
+						<span class="truncate">{p.file.name || irisT("Pasted file", $irisLocale)}</span>
 						<span class="text-muted-foreground">{formatSize(p.file.size)}</span>
 					</div>
 					<button
@@ -218,7 +218,7 @@
 		<Textarea
 			bind:value={text}
 			placeholder={streaming
-				? 'Add details or redirect — Yuki reads this at its next step'
+				? irisT("Add details or redirect — Yuki reads this at its next step", $irisLocale)
 				: placeholder}
 			disabled={disabled || sending}
 			rows={2}
@@ -253,7 +253,7 @@
 						variant="outline"
 						class="h-7 w-7"
 						onclick={onStop}
-						title="Stop Yuki (Esc)"
+						title={irisT("Stop Yuki (Esc)", $irisLocale)}
 						aria-label={irisT("Stop Yuki", $irisLocale)}
 					>
 						<SquareIcon size={12} />
@@ -264,7 +264,7 @@
 					class="h-7 w-7"
 					onclick={submit}
 					disabled={disabled || sending}
-					title="Send (Enter)"
+					title={irisT("Send (Enter)", $irisLocale)}
 					aria-label={irisT("Send", $irisLocale)}
 				>
 					<SendIcon size={14} />

@@ -79,7 +79,7 @@
 		if (form.owner_id !== null && !items.some((i) => i.value === String(form.owner_id))) {
 			items.unshift({ value: String(form.owner_id), label: ownerName ?? `User #${form.owner_id}` });
 		}
-		return [{ value: '', label: 'No owner' }, ...items];
+		return [{ value: '', label: irisT('No owner', $irisLocale) }, ...items];
 	});
 
 	const needsReason = $derived(remediationNeedsReason(form.remediation_status));
@@ -99,7 +99,7 @@
 
 <div class="grid grid-cols-1 gap-3 sm:grid-cols-2">
 	<div class="flex flex-col gap-1.5">
-		<Label for={id('remediation')} class="text-xs">Remediation status</Label>
+		<Label for={id('remediation')} class="text-xs">{irisT("Remediation status", $irisLocale)}</Label>
 		<Select
 			type="single"
 			value={form.remediation_status}
@@ -107,14 +107,14 @@
 			{disabled}
 		>
 			<SelectTrigger id={id('remediation')} class="h-9">
-				{labelOf(REMEDIATION_STATUS_LABELS, form.remediation_status)}
+				{irisT(labelOf(REMEDIATION_STATUS_LABELS, form.remediation_status), $irisLocale)}
 			</SelectTrigger>
 			<SelectContent>
 				{#each STATUS_GROUPS as group (group.label)}
 					<SelectGroup>
-						<SelectGroupHeading>{group.label}</SelectGroupHeading>
+						<SelectGroupHeading>{irisT(group.label, $irisLocale)}</SelectGroupHeading>
 						{#each group.statuses as status (status)}
-							<SelectItem value={status} label={REMEDIATION_STATUS_LABELS[status]} />
+							<SelectItem value={status} label={irisT(REMEDIATION_STATUS_LABELS[status], $irisLocale)} />
 						{/each}
 					</SelectGroup>
 				{/each}
@@ -123,7 +123,7 @@
 	</div>
 
 	<div class="flex flex-col gap-1.5">
-		<Label for={id('exploitation')} class="text-xs">Exploitation status</Label>
+		<Label for={id('exploitation')} class="text-xs">{irisT("Exploitation status", $irisLocale)}</Label>
 		<Select
 			type="single"
 			value={form.exploitation_status}
@@ -131,11 +131,11 @@
 			{disabled}
 		>
 			<SelectTrigger id={id('exploitation')} class="h-9">
-				{labelOf(EXPLOITATION_STATUS_LABELS, form.exploitation_status)}
+				{irisT(labelOf(EXPLOITATION_STATUS_LABELS, form.exploitation_status), $irisLocale)}
 			</SelectTrigger>
 			<SelectContent>
 				{#each FINDING_EXPLOITATION_STATUSES as status (status)}
-					<SelectItem value={status} label={EXPLOITATION_STATUS_LABELS[status]} />
+					<SelectItem value={status} label={irisT(EXPLOITATION_STATUS_LABELS[status], $irisLocale)} />
 				{/each}
 			</SelectContent>
 		</Select>
@@ -144,7 +144,7 @@
 	{#if notAffected}
 		<div class="flex flex-col gap-1.5 sm:col-span-2">
 			<Label for={id('justification')} class="text-xs">
-				Justification (VEX) <span class="text-muted-foreground">— or give a reason below</span>
+				{irisT("Justification (VEX)", $irisLocale)} <span class="text-muted-foreground">{irisT("— or give a reason below", $irisLocale)}</span>
 			</Label>
 			<Select
 				type="single"
@@ -159,15 +159,15 @@
 					aria-invalid={errors.not_affected_justification ? 'true' : undefined}
 				>
 					{form.not_affected_justification
-						? NOT_AFFECTED_JUSTIFICATION_LABELS[form.not_affected_justification]
-						: 'No justification'}
+						? irisT(NOT_AFFECTED_JUSTIFICATION_LABELS[form.not_affected_justification], $irisLocale)
+						: irisT("No justification", $irisLocale)}
 				</SelectTrigger>
 				<SelectContent>
-					<SelectItem value="" label="No justification" />
+					<SelectItem value="" label={irisT("No justification", $irisLocale)} />
 					{#each NOT_AFFECTED_JUSTIFICATIONS as justification (justification)}
 						<SelectItem
 							value={justification}
-							label={NOT_AFFECTED_JUSTIFICATION_LABELS[justification]}
+							label={irisT(NOT_AFFECTED_JUSTIFICATION_LABELS[justification], $irisLocale)}
 						/>
 					{/each}
 				</SelectContent>
@@ -178,7 +178,7 @@
 
 	<div class="flex flex-col gap-1.5 sm:col-span-2">
 		<Label for={id('reason')} class="text-xs">
-			Status reason
+			{irisT("Status reason", $irisLocale)}
 			{#if needsReason}<span class="text-destructive">*</span>{/if}
 		</Label>
 		<Textarea
@@ -186,8 +186,8 @@
 			rows={2}
 			bind:value={form.status_reason}
 			placeholder={needsReason
-				? 'Why is this accepted / a false positive?'
-				: 'Optional context for the status'}
+				? irisT("Why is this accepted / a false positive?", $irisLocale)
+				: irisT("Optional context for the status", $irisLocale)}
 			aria-invalid={errors.status_reason ? 'true' : undefined}
 			{disabled}
 		/>
@@ -196,7 +196,7 @@
 
 	{#if showExploitedAt}
 		<div class="flex flex-col gap-1.5">
-			<Label for={id('exploited-at')} class="text-xs">Exploited at (UTC)</Label>
+			<Label for={id('exploited-at')} class="text-xs">{irisT("Exploited at (UTC)", $irisLocale)}</Label>
 			<Input
 				id={id('exploited-at')}
 				type="datetime-local"
@@ -215,7 +215,7 @@
 	</div>
 
 	<div class="flex flex-col gap-1.5">
-		<Label for={id('detected-at')} class="text-xs">Detected at (UTC)</Label>
+		<Label for={id('detected-at')} class="text-xs">{irisT("Detected at (UTC)", $irisLocale)}</Label>
 		<Input
 			id={id('detected-at')}
 			type="datetime-local"
@@ -227,11 +227,11 @@
 	</div>
 
 	<div class="flex flex-col gap-1.5">
-		<Label for={id('detection-source')} class="text-xs">Detection source</Label>
+		<Label for={id('detection-source')} class="text-xs">{irisT("Detection source", $irisLocale)}</Label>
 		<Input
 			id={id('detection-source')}
 			class="h-9"
-			placeholder="Scanner, EDR, analyst…"
+			placeholder={irisT("Scanner, EDR, analyst…", $irisLocale)}
 			bind:value={form.detection_source}
 			{disabled}
 		/>
@@ -244,19 +244,19 @@
 			id={id('owner')}
 			items={ownerItems}
 			value={form.owner_id === null ? '' : String(form.owner_id)}
-			placeholder="No owner"
-			searchPlaceholder="Search users…"
+			placeholder={irisT("No owner", $irisLocale)}
+			searchPlaceholder={irisT("Search users…", $irisLocale)}
 			onValueChange={(v) => (form.owner_id = v ? Number(v) : null)}
 			{disabled}
 		/>
 	</div>
 
 	<div class="flex flex-col gap-1.5 sm:col-span-2">
-		<Label for={id('component')} class="text-xs">Component</Label>
+		<Label for={id('component')} class="text-xs">{irisT("Component", $irisLocale)}</Label>
 		<Input
 			id={id('component')}
 			class="h-9"
-			placeholder="Affected package, service or product"
+			placeholder={irisT("Affected package, service or product", $irisLocale)}
 			bind:value={form.component}
 			{disabled}
 		/>
@@ -264,7 +264,7 @@
 	</div>
 
 	<div class="flex flex-col gap-1.5">
-		<Label for={id('installed-version')} class="text-xs">Installed version</Label>
+		<Label for={id('installed-version')} class="text-xs">{irisT("Installed version", $irisLocale)}</Label>
 		<Input
 			id={id('installed-version')}
 			class="h-9"
@@ -275,18 +275,18 @@
 	</div>
 
 	<div class="flex flex-col gap-1.5">
-		<Label for={id('fixed-version')} class="text-xs">Fixed version</Label>
+		<Label for={id('fixed-version')} class="text-xs">{irisT("Fixed version", $irisLocale)}</Label>
 		<Input id={id('fixed-version')} class="h-9" bind:value={form.fixed_version} {disabled} />
 		{@render fieldError(errors.fixed_version)}
 	</div>
 
 	{#if showVerification}
 		<div class="flex flex-col gap-1.5 sm:col-span-2">
-			<Label for={id('verification')} class="text-xs">Verification method</Label>
+			<Label for={id('verification')} class="text-xs">{irisT("Verification method", $irisLocale)}</Label>
 			<Textarea
 				id={id('verification')}
 				rows={2}
-				placeholder="How the fix was confirmed (rescan, manual check…)"
+				placeholder={irisT("How the fix was confirmed (rescan, manual check…)", $irisLocale)}
 				bind:value={form.verification_method}
 				{disabled}
 			/>

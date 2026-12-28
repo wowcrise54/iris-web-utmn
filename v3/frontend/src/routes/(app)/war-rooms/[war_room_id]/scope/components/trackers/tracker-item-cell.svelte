@@ -5,6 +5,9 @@
   given to the row comes first, the item below it.
 -->
 <script lang="ts">
+	import { translate as irisT, useLocale } from '$lib/i18n/context';
+	const irisLocale = useLocale();
+
 	import { Lock } from 'lucide-svelte';
 	import {
 		TRACKER_ITEM_TYPE_LABEL,
@@ -60,10 +63,10 @@
 		{#if row.restricted}
 			<span
 				class="inline-flex items-center gap-1 italic text-muted-foreground"
-				title="This item belongs to a case you cannot read"
+				title={irisT("This item belongs to a case you cannot read", $irisLocale)}
 			>
 				<Lock class="h-3 w-3" aria-hidden="true" />
-				Restricted item
+				{irisT("Restricted item", $irisLocale)}
 			</span>
 		{:else if asset}
 			<div class="min-w-0">
@@ -106,7 +109,7 @@
 				<span class="block truncate font-medium">{customer.customer_name}</span>
 				<span class="block text-2xs text-muted-foreground">
 					{customer.case_count}
-					{customer.case_count === 1 ? 'case' : 'cases'}
+					{customer.case_count === 1 ? irisT("case", $irisLocale) : irisT("cases", $irisLocale)}
 				</span>
 			</div>
 		{:else if kase}

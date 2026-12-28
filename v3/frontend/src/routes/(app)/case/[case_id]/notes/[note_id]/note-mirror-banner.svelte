@@ -5,6 +5,9 @@
   create-note API.
 -->
 <script lang="ts">
+	import { translate as irisT, useLocale } from '$lib/i18n/context';
+	const irisLocale = useLocale();
+
 	import { CopyIcon, ExternalLinkIcon, LockIcon } from 'lucide-svelte';
 	import { Button } from '$lib/components/ui/button';
 
@@ -28,7 +31,7 @@
 >
 	<LockIcon class="size-3.5 shrink-0" aria-hidden="true" />
 	<span class="min-w-0 flex-1">
-		Mirrored from war room
+		{irisT("Mirrored from war room", $irisLocale)}
 		{#if sourceUrl}
 			<a href={sourceUrl} class="inline-flex items-center gap-0.5 font-semibold hover:underline">
 				{warRoomName}<ExternalLinkIcon class="size-3" aria-hidden="true" />
@@ -36,7 +39,7 @@
 		{:else}
 			<b>{warRoomName}</b>
 		{/if}
-		— read-only
+		{irisT("— read-only", $irisLocale)}
 	</span>
 	{#if canCopy}
 		<Button
@@ -47,7 +50,7 @@
 			onclick={() => onMakeCopy?.()}
 		>
 			<CopyIcon class="size-3" />
-			{copying ? 'Copying…' : 'Make a local copy'}
+			{copying ? irisT("Copying…", $irisLocale) : irisT("Make a local copy", $irisLocale)}
 		</Button>
 	{/if}
 </div>

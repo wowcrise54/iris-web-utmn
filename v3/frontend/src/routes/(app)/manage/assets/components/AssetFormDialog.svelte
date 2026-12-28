@@ -186,7 +186,7 @@
 						value={clientId === null ? '' : String(clientId)}
 						options={customerOptions}
 						placeholder={irisT("Select a customer…", $irisLocale)}
-						searchPlaceholder="Search customers…"
+						searchPlaceholder={irisT("Search customers…", $irisLocale)}
 						disabled={editing}
 						onChange={(value) => {
 							const raw = single(value);
@@ -201,7 +201,7 @@
 						value={assetTypeId === null ? '' : String(assetTypeId)}
 						options={assetTypeOptions}
 						placeholder={irisT("Select a type…", $irisLocale)}
-						searchPlaceholder="Search asset types…"
+						searchPlaceholder={irisT("Search asset types…", $irisLocale)}
 						disabled={editing}
 						onChange={(value) => {
 							const raw = single(value);
@@ -228,7 +228,7 @@
 						value={criticality}
 						options={CRITICALITY_OPTIONS}
 						placeholder={irisT("Select a criticality…", $irisLocale)}
-						searchPlaceholder="Search criticalities…"
+						searchPlaceholder={irisT("Search criticalities…", $irisLocale)}
 						onChange={(value) => (criticality = single(value) as AssetCriticality)}
 					/>
 				</div>
@@ -239,7 +239,7 @@
 						value={environment}
 						options={ENVIRONMENT_OPTIONS}
 						placeholder={irisT("Not set", $irisLocale)}
-						searchPlaceholder="Search environments…"
+						searchPlaceholder={irisT("Search environments…", $irisLocale)}
 						onChange={(value) => (environment = single(value) as AssetEnvironment | '')}
 					/>
 				</div>

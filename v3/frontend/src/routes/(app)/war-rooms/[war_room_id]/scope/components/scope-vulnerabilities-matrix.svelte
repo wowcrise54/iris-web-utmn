@@ -185,8 +185,8 @@
 		<ShieldCheck class="h-8 w-8 text-muted-foreground/60" aria-hidden="true" />
 		<p class="text-sm text-muted-foreground">
 			{filtered
-				? 'No vulnerability matches the filters.'
-				: 'No vulnerability tracked by the war room nor recorded in the attached cases you can access.'}
+				? irisT("No vulnerability matches the filters.", $irisLocale)
+				: irisT("No vulnerability tracked by the war room nor recorded in the attached cases you can access.", $irisLocale)}
 		</p>
 	</div>
 {:else}
@@ -194,9 +194,9 @@
 		<table class="w-full caption-bottom text-sm" data-testid="scope-vulns-matrix">
 			<thead class="sticky top-0 z-10 bg-background [&_tr]:border-b">
 				<tr class="border-b">
-					<th class={TH}>Vulnerability</th>
+					<th class={TH}>{irisT("Vulnerability", $irisLocale)}</th>
 					<th class={TH}>{irisT("Severity", $irisLocale)}</th>
-					<th class={`${TH} text-right`} title="Open findings over every case">{irisT("Open", $irisLocale)}</th>
+					<th class={`${TH} text-right`} title={irisT("Open findings over every case", $irisLocale)}>{irisT("Open", $irisLocale)}</th>
 					{#if columns}
 						{#each cases as c (c.case_id)}
 							<th class={`${TH} text-center`} title={caseNumberedName(c.case_id, c.case_name)}>
@@ -232,7 +232,7 @@
 										title={trackedTitle(row)}
 										data-testid="scope-vuln-tracked"
 									>
-										<Pin class="h-2.5 w-2.5" aria-hidden="true" />Tracked
+										<Pin class="h-2.5 w-2.5" aria-hidden="true" />{irisT("Tracked", $irisLocale)}
 									</span>
 								{/if}
 								{#if row.totals.exploited > 0 && row.totals.open > 0}
@@ -250,7 +250,7 @@
 									class="text-2xs italic text-muted-foreground"
 									data-testid="scope-vuln-unobserved"
 								>
-									Not observed on any asset yet
+									{irisT("Not observed on any asset yet", $irisLocale)}
 								</p>
 							{/if}
 							{#if row.tracked?.note}
@@ -293,7 +293,7 @@
 													data-testid="scope-vuln-cases"
 												>
 													{row.totals.cases}
-													{row.totals.cases === 1 ? 'case' : 'cases'}
+													{row.totals.cases === 1 ? irisT("case", $irisLocale) : irisT("cases", $irisLocale)}
 												</button>
 											{/snippet}
 										</PopoverTrigger>
@@ -330,7 +330,7 @@
 														</li>
 													{:else}
 														<li class="px-3 py-1 text-muted-foreground">
-															No finding in the cases you can read.
+															{irisT("No finding in the cases you can read.", $irisLocale)}
 														</li>
 													{/each}
 												</ul>
@@ -407,7 +407,7 @@
 														variant="ghost"
 														size="icon"
 														class="h-7 w-7"
-														title="Edit the note"
+														title={irisT("Edit the note", $irisLocale)}
 														aria-label={irisT("Edit the note of {value1}", $irisLocale, { value1: (v.identifier) })}
 														data-testid="scope-vuln-note-edit"
 													>
@@ -422,7 +422,7 @@
 														bind:value={noteDraft}
 														rows={3}
 														maxlength={2000}
-														placeholder="Why the war room tracks it"
+														placeholder={irisT("Why the war room tracks it", $irisLocale)}
 													/>
 													<div class="flex justify-end gap-2">
 														<Button variant="outline" size="sm" onclick={() => (noteRow = null)}>
@@ -434,7 +434,7 @@
 															onclick={() => void saveNote(row)}
 															data-testid="scope-vuln-note-save"
 														>
-															{noteSaving ? 'Saving…' : 'Save'}
+															{noteSaving ? irisT("Saving…", $irisLocale) : irisT("Save", $irisLocale)}
 														</Button>
 													</div>
 												{/if}
@@ -444,7 +444,7 @@
 											variant="ghost"
 											size="icon"
 											class="h-7 w-7"
-											title="Stop tracking (findings are kept)"
+											title={irisT("Stop tracking (findings are kept)", $irisLocale)}
 											aria-label={irisT("Stop tracking {value1}", $irisLocale, { value1: (v.identifier) })}
 											onclick={() => onUntrack?.(row)}
 											data-testid="scope-vuln-untrack"
@@ -456,7 +456,7 @@
 											variant="ghost"
 											size="icon"
 											class="h-7 w-7"
-											title="Track on the war room"
+											title={irisT("Track on the war room", $irisLocale)}
 											aria-label={irisT("Track {value1} on the war room", $irisLocale, { value1: (v.identifier) })}
 											onclick={() => onTrack?.(row)}
 											data-testid="scope-vuln-track"
@@ -474,7 +474,7 @@
 				<tfoot class="border-t bg-muted/30">
 					<tr>
 						<td class={`${TD} text-xs font-medium text-muted-foreground`} colspan="3">
-							Open per case
+							{irisT("Open per case", $irisLocale)}
 						</td>
 						{#each cases as c (c.case_id)}
 							{@const t = totals.get(c.case_id)}
@@ -506,7 +506,7 @@
 	<ScopePager {page} {perPage} {total} noun="vulnerabilities" {onPage} testId="scope-vulns-pager" />
 	{#if !columns && byOpen.length > 0}
 		<div class="flex flex-wrap items-center gap-1.5 text-2xs" data-testid="scope-vulns-case-totals">
-			<span class="font-medium text-muted-foreground">Open per case:</span>
+			<span class="font-medium text-muted-foreground">{irisT("Open per case:", $irisLocale)}</span>
 			{#each showAllCases ? byOpen : byOpen.slice(0, TOP_CASES) as e (e.case.case_id)}
 				<a
 					href={`/case/${e.case.case_id}/assets`}
@@ -525,24 +525,23 @@
 					class="text-primary hover:underline"
 					onclick={() => (showAllCases = !showAllCases)}
 				>
-					{showAllCases ? 'Show fewer' : `Show all ${byOpen.length}`}
+					{showAllCases ? irisT("Show fewer", $irisLocale) : `Show all ${byOpen.length}`}
 				</button>
 			{/if}
 		</div>
 	{/if}
 	<p class="flex flex-wrap items-center gap-x-3 gap-y-1 text-2xs text-muted-foreground">
-		<span>Cells: open findings, <Check class="inline h-3 w-3" aria-hidden="true" /> fixed.</span>
+		<span>{irisT("Cells: open findings,", $irisLocale)} <Check class="inline h-3 w-3" aria-hidden="true" /> {irisT("fixed.", $irisLocale)}</span>
 		<span class="inline-flex items-center gap-1">
-			<Flame class="h-3 w-3 text-red-600 dark:text-red-400" aria-hidden="true" /> exploited and still
-			open
+			<Flame class="h-3 w-3 text-red-600 dark:text-red-400" aria-hidden="true" /> {irisT("exploited and still\n\t\t\topen", $irisLocale)}
 		</span>
 		<span class="inline-flex items-center gap-1">
-			Heat
+			{irisT("Heat", $irisLocale)}
 			<span class="h-2.5 w-4 rounded-sm bg-orange-100 dark:bg-orange-500/20"></span>
 			<span class="h-2.5 w-4 rounded-sm bg-orange-300 dark:bg-orange-500/40"></span>
 			<span class="h-2.5 w-4 rounded-sm bg-red-400 dark:bg-red-600/60"></span>
 			<span class="h-2.5 w-4 rounded-sm bg-red-600 dark:bg-red-700"></span>
-			1 → 10+ open
+			{irisT("1 → 10+ open", $irisLocale)}
 		</span>
 	</p>
 {/if}

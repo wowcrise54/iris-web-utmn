@@ -88,7 +88,7 @@
 				<WorkflowIcon size={14} /> {irisT("Run a workflow", $irisLocale)}
 			</Dialog.Title>
 			<Dialog.Description class="text-xs">
-				Active workflows with a manual trigger that you can run.
+				{irisT("Active workflows with a manual trigger that you can run.", $irisLocale)}
 			</Dialog.Description>
 		</Dialog.Header>
 		<div class="flex min-w-0 flex-col gap-3" data-testid="topbar-run-workflow">
@@ -97,18 +97,18 @@
 					size={14}
 					class="pointer-events-none absolute left-2.5 top-1/2 -translate-y-1/2 opacity-60"
 				/>
-				<Input class="h-9 w-full pl-8 text-sm" placeholder="Filter workflows" bind:value={search} />
+				<Input class="h-9 w-full pl-8 text-sm" placeholder={irisT("Filter workflows", $irisLocale)} bind:value={search} />
 			</div>
 			<div class="max-h-80 min-h-[160px] overflow-auto rounded-md border bg-background">
 				{#if loading}
-					<p class="p-3 text-sm opacity-70">Loading workflows…</p>
+					<p class="p-3 text-sm opacity-70">{irisT("Loading workflows…", $irisLocale)}</p>
 				{:else if loadError}
 					<p class="p-3 text-sm text-destructive">{loadError}</p>
 				{:else if filtered.length === 0}
 					<p class="p-3 text-sm opacity-70">
 						{workflows.length === 0
-							? 'No workflow can be run manually.'
-							: 'No workflow matches the filter.'}
+							? irisT("No workflow can be run manually.", $irisLocale)
+							: irisT("No workflow matches the filter.", $irisLocale)}
 					</p>
 				{:else}
 					<ul class="py-1">

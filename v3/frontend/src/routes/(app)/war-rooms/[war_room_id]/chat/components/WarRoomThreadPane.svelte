@@ -275,7 +275,7 @@
 		if ('failed' in uploaded) {
 			sending = false;
 			toast({
-				title: 'Attachment upload failed',
+				title: irisT("Attachment upload failed", $irisLocale),
 				description: `Could not upload "${uploaded.failed.name}".`,
 				variant: 'destructive'
 			});
@@ -554,13 +554,13 @@
 					title={irisT("Click to rename", $irisLocale)}
 				>
 					<span class="truncate text-sm font-semibold">
-						{root.thread_title ?? 'Thread'}
+						{root.thread_title ?? irisT("Thread", $irisLocale)}
 					</span>
 					<Pencil class="hidden h-3 w-3 text-muted-foreground group-hover:inline" />
 				</button>
 				<p class="truncate text-2xs text-muted-foreground">
 					{root.reply_count}
-					{root.reply_count === 1 ? 'reply' : 'replies'}
+					{root.reply_count === 1 ? irisT("reply", $irisLocale) : irisT("replies", $irisLocale)}
 				</p>
 			{/if}
 		</div>
@@ -594,7 +594,7 @@
 					size="size-6"
 				/>
 				<span class="text-xs font-semibold">
-					{root.author_name ?? root.author_login ?? 'Unknown'}
+					{root.author_name ?? root.author_login ?? irisT("Unknown", $irisLocale)}
 				</span>
 				<span class="text-2xs text-muted-foreground">{fmtTime(root.created_at)}</span>
 			</div>
@@ -605,14 +605,14 @@
 
 		<div class="my-3 flex items-center gap-2 text-2xs text-muted-foreground">
 			<div class="h-px flex-1 bg-border"></div>
-			<span>{root.reply_count} {root.reply_count === 1 ? 'reply' : 'replies'}</span>
+			<span>{root.reply_count} {root.reply_count === 1 ? irisT("reply", $irisLocale) : irisT("replies", $irisLocale)}</span>
 			<div class="h-px flex-1 bg-border"></div>
 		</div>
 
 		{#if loading}
-			<p class="text-center text-xs text-muted-foreground">Loading replies…</p>
+			<p class="text-center text-xs text-muted-foreground">{irisT("Loading replies…", $irisLocale)}</p>
 		{:else if visibleReplies.length === 0}
-			<p class="text-center text-xs text-muted-foreground">No replies yet — be the first.</p>
+			<p class="text-center text-xs text-muted-foreground">{irisT("No replies yet — be the first.", $irisLocale)}</p>
 		{:else}
 			<ul class="flex flex-col gap-3">
 				{#each visibleReplies as r (r.message_id)}
@@ -634,7 +634,7 @@
 										{r.kind}
 									</span>
 									<span class="text-xs font-semibold text-foreground">
-										{r.author_name ?? r.author_login ?? 'Unknown'}
+										{r.author_name ?? r.author_login ?? irisT("Unknown", $irisLocale)}
 									</span>
 									<span class="text-2xs text-muted-foreground">{fmtTime(r.created_at)}</span>
 									{#if r.edited_at}
@@ -671,7 +671,7 @@
 							<div class="min-w-0 flex-1">
 								<div class="flex items-baseline gap-2">
 									<span class="text-xs font-semibold">
-										{r.author_name ?? r.author_login ?? 'Unknown'}
+										{r.author_name ?? r.author_login ?? irisT("Unknown", $irisLocale)}
 									</span>
 									<span class="text-2xs text-muted-foreground">{fmtTime(r.created_at)}</span>
 									{#if r.edited_at}
@@ -762,7 +762,7 @@
 			<div
 				class="pointer-events-none absolute inset-2 flex items-center justify-center rounded-md border-2 border-dashed border-primary/60 bg-primary/5 text-xs font-medium text-primary"
 			>
-				Drop files to attach
+				{irisT("Drop files to attach", $irisLocale)}
 			</div>
 		{/if}
 
@@ -922,7 +922,7 @@
 	bind:open={confirmOpen}
 	title={confirmTitle}
 	message={confirmMessage}
-	confirmText="Delete"
+	confirmText={irisT("Delete", $irisLocale)}
 	confirmButtonVariant="destructive"
 	onConfirm={runDelete}
 />

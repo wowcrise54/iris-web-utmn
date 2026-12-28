@@ -107,7 +107,7 @@
 				<span
 					class="inline-flex h-5 items-center rounded-md border border-dashed px-1.5 text-[11px] font-medium text-muted-foreground"
 				>
-					No flag
+					{irisT("No flag", $irisLocale)}
 				</span>
 			{/if}
 			<span
@@ -169,7 +169,7 @@
 					</button>
 				</li>
 			{:else}
-				<li class="py-3 text-center text-2xs text-muted-foreground">Empty</li>
+				<li class="py-3 text-center text-2xs text-muted-foreground">{irisT("Empty", $irisLocale)}</li>
 			{/each}
 		</ul>
 	</section>
@@ -184,7 +184,7 @@
 			<span
 				class="text-2xs font-semibold uppercase tracking-wider text-muted-foreground [writing-mode:vertical-rl]"
 			>
-				Exceptions
+				{irisT("Exceptions", $irisLocale)}
 			</span>
 		</div>
 		{#each columns.exceptions as col (col.key)}

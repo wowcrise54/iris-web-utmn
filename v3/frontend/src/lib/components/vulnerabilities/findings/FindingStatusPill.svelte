@@ -1,4 +1,7 @@
 <script lang="ts">
+	import { translate as irisT, useLocale } from '$lib/i18n/context';
+	const irisLocale = useLocale();
+
 	import { Badge } from '$lib/components/ui/badge';
 	import { cn } from '$lib/utils.js';
 	import {
@@ -20,5 +23,5 @@
 </script>
 
 <Badge class={cn('whitespace-nowrap', STATUS_GROUP_CLASSES[group], className)}>
-	{labelOf(REMEDIATION_STATUS_LABELS, status)}
+	{irisT(labelOf(REMEDIATION_STATUS_LABELS, status), $irisLocale)}
 </Badge>

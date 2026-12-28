@@ -181,14 +181,14 @@
 				size="icon"
 				class="h-7 w-7"
 				href="/settings/ai-workflows"
-				title="Back to the workflows"
+				title={irisT("Back to the workflows", $irisLocale)}
 			>
 				<ArrowLeftIcon size={14} />
 			</Button>
 			<div class="leading-tight">
-				<h1 class="text-sm font-semibold">Workflow runs</h1>
+				<h1 class="text-sm font-semibold">{irisT("Workflow runs", $irisLocale)}</h1>
 				<p class="text-xs text-muted-foreground">
-					What each workflow did, step by step, and what reached the webhook endpoint.
+					{irisT("What each workflow did, step by step, and what reached the webhook endpoint.", $irisLocale)}
 				</p>
 			</div>
 		</div>
@@ -209,7 +209,7 @@
 					onclick={() => setTab('runs')}
 					data-testid="wf-runs-tab"
 				>
-					Runs
+					{irisT("Runs", $irisLocale)}
 				</button>
 				<button
 					type="button"
@@ -219,7 +219,7 @@
 					onclick={() => setTab('inbound')}
 					data-testid="wf-inbound-tab"
 				>
-					Inbound events
+					{irisT("Inbound events", $irisLocale)}
 				</button>
 			</div>
 
@@ -267,7 +267,7 @@
 						</select>
 					</label>
 					<label class="flex w-36 flex-col gap-1">
-						<span class="text-2xs text-muted-foreground">Entity</span>
+						<span class="text-2xs text-muted-foreground">{irisT("Entity", $irisLocale)}</span>
 						<select class={SELECT_CLASS} bind:value={entityType} onchange={applyFilters}>
 							<option value="">{irisT("Any", $irisLocale)}</option>
 							{#each ENTITY_TYPES as t (t)}
@@ -276,7 +276,7 @@
 						</select>
 					</label>
 					<label class="flex w-28 flex-col gap-1">
-						<span class="text-2xs text-muted-foreground">Entity id</span>
+						<span class="text-2xs text-muted-foreground">{irisT("Entity id", $irisLocale)}</span>
 						<Input
 							class="h-8 text-xs"
 							inputmode="numeric"
@@ -300,11 +300,11 @@
 								<th class="w-24 px-3 py-2">{irisT("Status", $irisLocale)}</th>
 								<th class="px-3 py-2">{irisT("Workflow", $irisLocale)}</th>
 								<th class="w-24 px-3 py-2">{irisT("Trigger", $irisLocale)}</th>
-								<th class="px-3 py-2">Entity</th>
-								<th class="w-36 px-3 py-2">Acting as</th>
+								<th class="px-3 py-2">{irisT("Entity", $irisLocale)}</th>
+								<th class="w-36 px-3 py-2">{irisT("Acting as", $irisLocale)}</th>
 								<th class="w-40 px-3 py-2">{irisT("Started", $irisLocale)}</th>
 								<th class="w-20 px-3 py-2">{irisT("Duration", $irisLocale)}</th>
-								<th class="w-20 px-3 py-2 text-right">Tokens</th>
+								<th class="w-20 px-3 py-2 text-right">{irisT("Tokens", $irisLocale)}</th>
 							</tr>
 						</thead>
 						<tbody>
@@ -318,7 +318,7 @@
 											</span>
 										</a>
 										{#if run.is_dry_run}
-											<span class="ml-1 text-2xs text-muted-foreground">dry</span>
+											<span class="ml-1 text-2xs text-muted-foreground">{irisT("dry", $irisLocale)}</span>
 										{/if}
 									</td>
 									<td class="max-w-0 px-3 py-2">
@@ -369,7 +369,7 @@
 							{:else}
 								<tr>
 									<td colspan="8" class="px-3 py-8 text-center text-muted-foreground">
-										{loading ? 'Loading…' : 'No runs match these filters.'}
+										{loading ? irisT("Loading…", $irisLocale) : irisT("No runs match these filters.", $irisLocale)}
 									</td>
 								</tr>
 							{/each}
@@ -378,7 +378,7 @@
 				</div>
 				{#if lastPage > 1}
 					<div class="mt-2 flex items-center justify-end gap-2 text-xs">
-						<span class="text-muted-foreground">{total} runs · page {pageNo} / {lastPage}</span>
+						<span class="text-muted-foreground">{total} {irisT("runs · page", $irisLocale)} {pageNo} / {lastPage}</span>
 						<Button
 							variant="outline"
 							size="icon"
@@ -408,13 +408,13 @@
 							class="bg-muted/40 text-left text-2xs uppercase tracking-wide text-muted-foreground"
 						>
 							<tr>
-								<th class="w-40 px-3 py-2">Received</th>
-								<th class="w-20 px-3 py-2">Kind</th>
+								<th class="w-40 px-3 py-2">{irisT("Received", $irisLocale)}</th>
+								<th class="w-20 px-3 py-2">{irisT("Kind", $irisLocale)}</th>
 								<th class="px-3 py-2">{irisT("Workflow", $irisLocale)}</th>
 								<th class="w-24 px-3 py-2">{irisT("Status", $irisLocale)}</th>
-								<th class="px-3 py-2">Reason</th>
-								<th class="w-32 px-3 py-2">Source IP</th>
-								<th class="w-20 px-3 py-2 text-right">Bytes</th>
+								<th class="px-3 py-2">{irisT("Reason", $irisLocale)}</th>
+								<th class="w-32 px-3 py-2">{irisT("Source IP", $irisLocale)}</th>
+								<th class="w-20 px-3 py-2 text-right">{irisT("Bytes", $irisLocale)}</th>
 								<th class="w-24 px-3 py-2">{irisT("Run", $irisLocale)}</th>
 							</tr>
 						</thead>
@@ -458,7 +458,7 @@
 							{:else}
 								<tr>
 									<td colspan="8" class="px-3 py-8 text-center text-muted-foreground">
-										{loading ? 'Loading…' : 'No inbound events.'}
+										{loading ? irisT("Loading…", $irisLocale) : irisT("No inbound events.", $irisLocale)}
 									</td>
 								</tr>
 							{/each}

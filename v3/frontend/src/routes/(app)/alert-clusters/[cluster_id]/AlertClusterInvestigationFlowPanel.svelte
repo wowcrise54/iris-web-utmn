@@ -216,7 +216,7 @@
 									<span class="text-muted-foreground">
 										{irisT("Completed by", $irisLocale)}
 										<span class="font-medium text-foreground">
-											{progress?.completed_by?.user_name ?? 'unknown'}
+											{progress?.completed_by?.user_name ?? irisT("unknown", $irisLocale)}
 										</span>
 										·
 										{formatDateTime(progress?.completed_at ?? '')}

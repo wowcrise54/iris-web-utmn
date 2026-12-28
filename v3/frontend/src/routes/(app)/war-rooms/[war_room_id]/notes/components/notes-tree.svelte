@@ -3,6 +3,9 @@
 </script>
 
 <script lang="ts">
+	import { translate as irisT, useLocale } from '$lib/i18n/context';
+	const irisLocale = useLocale();
+
 	import {
 		FileTextIcon,
 		FolderIcon,
@@ -87,9 +90,9 @@
 			? 'text-amber-600 dark:text-amber-400'
 			: 'text-primary'}"
 		title={indicator.pending
-			? 'Shared with cases — sync pending'
+			? irisT("Shared with cases — sync pending", $irisLocale)
 			: indicator.all
-				? 'Shared with all attached cases'
+				? irisT("Shared with all attached cases", $irisLocale)
 				: `Shared with ${indicator.cases} case${indicator.cases === 1 ? '' : 's'}`}
 		data-testid="note-share-badge"
 	>

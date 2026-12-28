@@ -138,7 +138,7 @@
 							value={form.ioc_type_id != null ? String(form.ioc_type_id) : ''}
 							options={iocTypeOptions}
 							placeholder={irisT("Select type", $irisLocale)}
-							searchPlaceholder="Search type..."
+							searchPlaceholder={irisT("Search type...", $irisLocale)}
 							onChange={(value) => (form.ioc_type_id = value ? Number(value) : null)}
 						/>
 					</div>
@@ -150,7 +150,7 @@
 							value={form.ioc_tlp_id != null ? String(form.ioc_tlp_id) : ''}
 							options={tlpOptions}
 							placeholder={irisT("Select TLP", $irisLocale)}
-							searchPlaceholder="Search TLP..."
+							searchPlaceholder={irisT("Search TLP...", $irisLocale)}
 							onChange={(value) => (form.ioc_tlp_id = value ? Number(value) : null)}
 						/>
 					</div>
@@ -188,7 +188,7 @@
 					<Textarea
 						id="alert-ioc-enrichment"
 						class="min-h-32 w-full font-mono text-xs"
-						placeholder={'{\n  "source": "value"\n}'}
+						placeholder={irisT("{\n  \"source\": \"value\"\n}", $irisLocale)}
 						aria-invalid={!enrichment.ok}
 						bind:value={form.ioc_enrichment}
 					/>

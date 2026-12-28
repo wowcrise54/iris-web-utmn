@@ -143,7 +143,7 @@
 						{irisT("Loading…", $irisLocale)}
 					{:else}
 						{quickSearchMatchCount === 0
-							? 'No matches'
+							? irisT("No matches", $irisLocale)
 							: `${quickSearchMatchIndex + 1}/${quickSearchMatchCount}`}
 					{/if}
 				</span>
@@ -245,7 +245,7 @@
 
 				<DropdownMenuContent align="end">
 					<DropdownMenuItem onclick={onDownloadCsv}>{irisT("Download as CSV…", $irisLocale)}</DropdownMenuItem>
-					<DropdownMenuItem onclick={onExportImage}>Export as image (PNG, SVG)…</DropdownMenuItem>
+					<DropdownMenuItem onclick={onExportImage}>{irisT("Export as image (PNG, SVG)…", $irisLocale)}</DropdownMenuItem>
 
 					{#if canEdit}
 						<Separator class="my-2" />

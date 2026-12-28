@@ -185,7 +185,7 @@
 			if (!body) {
 				if (res.status !== 403) {
 					toast({
-						title: 'Could not add the rows',
+						title: irisT("Could not add the rows", $irisLocale),
 						description: apiErrorMessage(res, 'The server refused the request.'),
 						variant: 'destructive'
 					});
@@ -210,9 +210,9 @@
 <Dialog.Root bind:open>
 	<Dialog.Content class="sm:max-w-2xl">
 		<Dialog.Header>
-			<Dialog.Title>Add rows to {tracker.name}</Dialog.Title>
+			<Dialog.Title>{irisT("Add rows to", $irisLocale)} {tracker.name}</Dialog.Title>
 			<Dialog.Description>
-				Type free-text rows (one per line) and / or pick items of the case.
+				{irisT("Type free-text rows (one per line) and / or pick items of the case.", $irisLocale)}
 			</Dialog.Description>
 		</Dialog.Header>
 
@@ -222,20 +222,20 @@
 					for="tracker-add-text"
 					class="text-2xs uppercase tracking-wide text-muted-foreground"
 				>
-					Free-text rows
+					{irisT("Free-text rows", $irisLocale)}
 				</label>
 				<Textarea
 					id="tracker-add-text"
 					rows={3}
 					bind:value={text}
-					placeholder={'Collect THOR on the DMZ\nWait for the firewall logs'}
+					placeholder={irisT("Collect THOR on the DMZ\nWait for the firewall logs", $irisLocale)}
 					disabled={busy}
 					data-testid="tracker-add-text"
 				/>
 			</div>
 
 			<div class="flex flex-col gap-1.5">
-				<span class="text-2xs uppercase tracking-wide text-muted-foreground">Case items</span>
+				<span class="text-2xs uppercase tracking-wide text-muted-foreground">{irisT("Case items", $irisLocale)}</span>
 				<div class="flex flex-wrap items-center gap-2">
 					<select
 						class="h-8 rounded-md border border-input bg-background px-2 text-xs"
@@ -254,7 +254,7 @@
 						aria-label={irisT("Filter the items", $irisLocale)}
 					/>
 					{#if picked.size}
-						<span class="text-2xs text-muted-foreground">{picked.size} picked</span>
+						<span class="text-2xs text-muted-foreground">{picked.size} {irisT("picked", $irisLocale)}</span>
 					{/if}
 				</div>
 				<div class="max-h-64 overflow-y-auto rounded-md border">
@@ -263,7 +263,7 @@
 							<Loader2 class="h-4 w-4 animate-spin text-muted-foreground" />
 						</div>
 					{:else if shown.length === 0}
-						<p class="py-6 text-center text-xs text-muted-foreground">Nothing to pick.</p>
+						<p class="py-6 text-center text-xs text-muted-foreground">{irisT("Nothing to pick.", $irisLocale)}</p>
 					{:else}
 						<ul class="divide-y">
 							{#each shown as c (c.key)}
@@ -285,10 +285,10 @@
 										{#if count}
 											<span
 												class="shrink-0 rounded border px-1 text-2xs text-muted-foreground"
-												title="Already in the tracker: adding it again creates one more row"
+												title={irisT("Already in the tracker: adding it again creates one more row", $irisLocale)}
 												data-testid="tracker-add-candidate-count"
 											>
-												in tracker{count > 1 ? ` ×${count}` : ''}
+												{irisT("in tracker", $irisLocale)}{count > 1 ? ` ×${count}` : ''}
 											</span>
 										{/if}
 									</label>
@@ -298,14 +298,14 @@
 					{/if}
 				</div>
 				{#if truncated || shown.length === SHOWN}
-					<p class="text-2xs text-muted-foreground">Only part of the list is shown: filter it.</p>
+					<p class="text-2xs text-muted-foreground">{irisT("Only part of the list is shown: filter it.", $irisLocale)}</p>
 				{/if}
 			</div>
 
 			{#if offered.length}
 				<div class="flex flex-col gap-1.5">
 					<span class="text-2xs uppercase tracking-wide text-muted-foreground">
-						Initial steps
+						{irisT("Initial steps", $irisLocale)}
 					</span>
 					<div class="flex flex-wrap gap-1.5">
 						{#each offered as s (s.id)}
@@ -338,7 +338,7 @@
 		<Dialog.Footer class="pt-3">
 			<Button variant="outline" onclick={() => (open = false)} disabled={busy}>{irisT("Cancel", $irisLocale)}</Button>
 			<Button onclick={submit} disabled={total === 0 || busy} data-testid="tracker-add-submit">
-				{busy ? 'Adding…' : total ? `Add ${total} ${total === 1 ? 'row' : 'rows'}` : 'Add'}
+				{busy ? irisT("Adding…", $irisLocale) : total ? `Add ${total} ${total === 1 ? 'row' : 'rows'}` : irisT("Add", $irisLocale)}
 			</Button>
 		</Dialog.Footer>
 	</Dialog.Content>

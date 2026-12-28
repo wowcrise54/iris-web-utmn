@@ -168,7 +168,7 @@
 			} else {
 				envelope = null;
 				toast({
-					title: 'Failed to load vulnerabilities',
+					title: irisT("Failed to load vulnerabilities", $irisLocale),
 					description: apiErrorMessage(res, 'Unknown error'),
 					variant: 'destructive'
 				});
@@ -186,7 +186,7 @@
 			return;
 		}
 		toast({
-			title: 'Failed to load the vendors and products',
+			title: irisT("Failed to load the vendors and products", $irisLocale),
 			description: apiErrorMessage(res, `Unexpected response (HTTP ${res.status})`),
 			variant: 'destructive'
 		});
@@ -219,7 +219,7 @@
 			return;
 		}
 		await Promise.all([refreshInPlace(), loadTechnologies()]);
-		toast({ title: 'Refreshed', variant: 'success' });
+		toast({ title: irisT("Refreshed", $irisLocale), variant: 'success' });
 	};
 
 	const clearAllFilters = () => {
@@ -304,8 +304,8 @@
 			} else if (res.status !== 403) {
 				toast({
 					title: editing
-						? 'Failed to update the vulnerability'
-						: 'Failed to create the vulnerability',
+						? irisT("Failed to update the vulnerability", $irisLocale)
+						: irisT("Failed to create the vulnerability", $irisLocale),
 					description: apiErrorMessage(res, 'Unknown error'),
 					variant: 'destructive'
 				});
@@ -449,7 +449,7 @@
 			<div class="flex min-w-0 items-baseline gap-2">
 				<h1 class="text-sm font-semibold tracking-tight">{irisT("Vulnerabilities", $irisLocale)}</h1>
 				<span class="truncate text-xs text-muted-foreground">
-					CVEs, advisories and private findings tracked across your cases and assets.
+					{irisT("CVEs, advisories and private findings tracked across your cases and assets.", $irisLocale)}
 				</span>
 			</div>
 
@@ -460,7 +460,7 @@
 				</Button>
 				{#if canCreate}
 					<Button size="sm" onclick={openCreate} data-tour="vuln-new">
-						<PlusIcon size={14} class="mr-1.5" /> New vulnerability
+						<PlusIcon size={14} class="mr-1.5" /> {irisT("New vulnerability", $irisLocale)}
 					</Button>
 				{/if}
 			</div>
@@ -496,7 +496,7 @@
 					class="sticky top-0 z-20 flex flex-row items-center justify-between gap-2 rounded-none bg-card px-0 py-2"
 				>
 					<div class="flex items-center gap-2">
-						<Card.Title>Catalogue</Card.Title>
+						<Card.Title>{irisT("Catalogue", $irisLocale)}</Card.Title>
 						{#if range}
 							<span class="text-xs tabular-nums text-muted-foreground">
 								{range.start}–{range.end} {irisT("of", $irisLocale)} {range.total}
@@ -559,8 +559,8 @@
 					{:else if envelope}
 						<p class="py-8 text-center text-sm text-muted-foreground">
 							{hasActiveFilters
-								? 'No vulnerabilities match the current filters.'
-								: 'The catalogue is empty.'}
+								? irisT("No vulnerabilities match the current filters.", $irisLocale)
+								: irisT("The catalogue is empty.", $irisLocale)}
 						</p>
 					{:else}
 						<p class="py-8 text-center text-sm text-muted-foreground">{irisT("Loading…", $irisLocale)}</p>
@@ -575,9 +575,9 @@
 
 <ConfirmationDialog
 	bind:open={confirmOpen}
-	title="Delete vulnerability"
+	title={irisT("Delete vulnerability", $irisLocale)}
 	message={irisT("Delete {value1} from the catalogue? Entries still used by findings cannot be deleted — merge them into another entry instead.", $irisLocale, { value1: (pendingDelete?.identifier ?? 'this entry') })}
-	confirmText="Delete"
+	confirmText={irisT("Delete", $irisLocale)}
 	confirmButtonVariant="destructive"
 	onConfirm={() => void confirmDelete()}
 	onCancel={() => (pendingDelete = null)}

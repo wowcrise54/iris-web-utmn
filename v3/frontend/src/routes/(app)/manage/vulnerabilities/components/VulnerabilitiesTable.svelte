@@ -165,9 +165,9 @@
 							{#if v.is_private}
 								<span
 									class="inline-flex shrink-0 items-center gap-0.5 rounded border border-border bg-muted px-1.5 py-0.5 text-2xs uppercase tracking-wide text-muted-foreground"
-									title="Private entry — never leaves this instance"
+									title={irisT("Private entry — never leaves this instance", $irisLocale)}
 								>
-									<LockIcon size={10} /> private
+									<LockIcon size={10} /> {irisT("private", $irisLocale)}
 								</span>
 							{/if}
 						</div>
@@ -215,7 +215,7 @@
 							<span class="text-muted-foreground">—</span>
 						{/if}
 					</td>
-					<td class="px-3 py-2 text-xs">{labelOf(KIND_LABELS, v.kind)}</td>
+					<td class="px-3 py-2 text-xs">{irisT(labelOf(KIND_LABELS, v.kind), $irisLocale)}</td>
 					<td class="px-3 py-2"><SeverityBadge severity={v.severity} /></td>
 					<td class="px-3 py-2 font-mono text-xs tabular-nums">{formatCvss(v.cvss_score)}</td>
 					<td class="px-3 py-2 text-xs tabular-nums">{formatEpss(v.epss_score)}</td>
@@ -226,19 +226,19 @@
 							<span class="text-xs text-muted-foreground">—</span>
 						{/if}
 					</td>
-					<td class="px-3 py-2 text-xs">{labelOf(EXPLOIT_MATURITY_LABELS, v.exploit_maturity)}</td>
+					<td class="px-3 py-2 text-xs">{irisT(labelOf(EXPLOIT_MATURITY_LABELS, v.exploit_maturity), $irisLocale)}</td>
 					<td class="px-3 py-2 text-xs">
-						{labelOf(PATCH_AVAILABILITY_LABELS, v.patch_availability)}
+						{irisT(labelOf(PATCH_AVAILABILITY_LABELS, v.patch_availability), $irisLocale)}
 					</td>
 					<td class="px-3 py-2 text-xs tabular-nums text-muted-foreground">
 						{#if v.counts}
-							<span title="Open findings you can see">{v.counts.open} {irisT("open", $irisLocale)}</span>
+							<span title={irisT("Open findings you can see", $irisLocale)}>{v.counts.open} {irisT("open", $irisLocale)}</span>
 							{#if v.counts.exploited > 0}
-								· <span class="text-red-600 dark:text-red-400" title="Exploited findings">
-									{v.counts.exploited} exploited
+								· <span class="text-red-600 dark:text-red-400" title={irisT("Exploited findings", $irisLocale)}>
+									{v.counts.exploited} {irisT("exploited", $irisLocale)}
 								</span>
 							{/if}
-							<div class="text-2xs" title="Cases you can access with a finding">
+							<div class="text-2xs" title={irisT("Cases you can access with a finding", $irisLocale)}>
 								{v.counts.cases} {irisT("case(s)", $irisLocale)}
 							</div>
 						{:else}
@@ -265,7 +265,7 @@
 										disabled={syncingId === v.vulnerability_id}
 									>
 										<DownloadCloudIcon size={14} class="mr-2" />
-										{syncingId === v.vulnerability_id ? 'Syncing…' : 'Sync from cve.org'}
+										{syncingId === v.vulnerability_id ? irisT("Syncing…", $irisLocale) : irisT("Sync from cve.org", $irisLocale)}
 									</DropdownMenu.Item>
 								{/if}
 								{#if editable || canDelete}

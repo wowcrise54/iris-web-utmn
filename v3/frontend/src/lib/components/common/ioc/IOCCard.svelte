@@ -93,7 +93,7 @@
 		{/snippet}
 
 		{#snippet meta()}
-			<span class="truncate">{ioc.ioc_type?.type_name || 'Unknown type'}</span>
+			<span class="truncate">{ioc.ioc_type?.type_name || irisT("Unknown type", $irisLocale)}</span>
 
 			{#if descriptionSnippet}
 				<span class="truncate">{descriptionSnippet}</span>

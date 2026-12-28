@@ -58,7 +58,7 @@
 	<div class="max-h-[50vh] space-y-3 overflow-y-auto pr-1">
 		{#if kinds.length}
 			<section>
-				<h3 class="mb-1 text-[10px] font-semibold uppercase text-muted-foreground">Objects</h3>
+				<h3 class="mb-1 text-[10px] font-semibold uppercase text-muted-foreground">{irisT("Objects", $irisLocale)}</h3>
 				<ul class="grid grid-cols-2 gap-1">
 					{#each kinds as k (k)}
 						<li class="flex items-center gap-1.5">
@@ -70,26 +70,25 @@
 		{/if}
 
 		<section>
-			<h3 class="mb-1 text-[10px] font-semibold uppercase text-muted-foreground">Relations</h3>
+			<h3 class="mb-1 text-[10px] font-semibold uppercase text-muted-foreground">{irisT("Relations", $irisLocale)}</h3>
 			<ul class="space-y-1">
 				<li class="flex items-center gap-2">
-					<span class="w-6" style={stroke('solid', neutral)}></span>Stored (analyst, module, import)
+					<span class="w-6" style={stroke('solid', neutral)}></span>{irisT("Stored (analyst, module, import)", $irisLocale)}
 				</li>
 				<li class="flex items-center gap-2">
-					<span class="w-6" style={stroke('dashed', neutral)}></span>Derived from the timeline
+					<span class="w-6" style={stroke('dashed', neutral)}></span>{irisT("Derived from the timeline", $irisLocale)}
 				</li>
 				<li class="flex items-center gap-2">
-					<span class="w-6" style={stroke('dotted', amber)}></span>Pending review (AI / suggestion)
+					<span class="w-6" style={stroke('dotted', amber)}></span>{irisT("Pending review (AI / suggestion)", $irisLocale)}
 				</li>
 				<li class="flex items-center gap-2">
-					<span class="w-6 border-t-[5px]" style="border-color: {neutral}"></span>Thicker = more
-					events
+					<span class="w-6 border-t-[5px]" style="border-color: {neutral}"></span>{irisT("Thicker = more\n\t\t\t\t\tevents", $irisLocale)}
 				</li>
 				<li class="flex items-center gap-2">
 					<span
 						class="inline-flex h-4 min-w-6 items-center justify-center rounded-full border px-1 text-[9px]"
 						>×3</span
-					>Bundled parallel relations
+					>{irisT("Bundled parallel relations", $irisLocale)}
 				</li>
 			</ul>
 			{#if usedRelations.length}
@@ -106,7 +105,7 @@
 		</section>
 
 		<section>
-			<h3 class="mb-1 text-[10px] font-semibold uppercase text-muted-foreground">Overlays</h3>
+			<h3 class="mb-1 text-[10px] font-semibold uppercase text-muted-foreground">{irisT("Overlays", $irisLocale)}</h3>
 			<ul class="space-y-1">
 				{#if graph.overlays.compromise}
 					<li class="flex items-center gap-2">
@@ -114,7 +113,7 @@
 							class="h-3.5 w-3.5 rounded-full border-[3px]"
 							style="border-color: {red}; background: {isDark ? '#450a0a' : '#fef2f2'}"
 						></span>
-						Compromised asset
+						{irisT("Compromised asset", $irisLocale)}
 					</li>
 				{/if}
 				{#if graph.overlays.flags}
@@ -123,7 +122,7 @@
 							<span class="h-2 w-2 rounded-full" style="background: {amber}"></span>
 							<span class="h-2 w-2 rounded-full" style="background: {red}"></span>
 						</span>
-						Asset flags (top-right)
+						{irisT("Asset flags (top-right)", $irisLocale)}
 					</li>
 				{/if}
 				{#if graph.overlays.criticality}
@@ -132,26 +131,25 @@
 							class="h-3.5 w-3.5 rounded-full"
 							style="box-shadow: 0 0 0 3px {paletteHex('orange', isDark)}"
 						></span>
-						Criticality (outer ring)
+						{irisT("Criticality (outer ring)", $irisLocale)}
 					</li>
 				{/if}
 				{#if graph.overlays.analysisStatus}
 					<li class="flex items-center gap-2">
 						<span class="h-2 w-2 rounded-full" style="background: {paletteHex('violet', isDark)}"
 						></span>
-						Analysis status (left dot)
+						{irisT("Analysis status (left dot)", $irisLocale)}
 					</li>
 				{/if}
 				{#if graph.overlays.tlp}
 					<li class="flex items-center gap-2">
-						<span class="h-2 w-2 rounded-full" style="background: {amber}"></span>TLP (bottom-left
-						dot)
+						<span class="h-2 w-2 rounded-full" style="background: {amber}"></span>{irisT("TLP (bottom-left\n\t\t\t\t\t\tdot)", $irisLocale)}
 					</li>
 				{/if}
 				{#if graph.overlays.enrichment}
 					<li class="flex items-center gap-2">
 						<span class="rounded-full bg-red-600 px-1 text-[9px] font-bold text-white">87</span
-						>Enrichment score
+						>{irisT("Enrichment score", $irisLocale)}
 					</li>
 				{/if}
 				{#if graph.overlays.crossCase}
@@ -159,7 +157,7 @@
 						<span
 							class="inline-flex h-3.5 w-3.5 items-center justify-center rounded-full border-2 text-[8px]"
 							style="border-color: {paletteHex('violet', isDark)}">2</span
-						>Seen in other cases
+						>{irisT("Seen in other cases", $irisLocale)}
 					</li>
 				{/if}
 				<li class="flex items-center gap-2">
@@ -167,7 +165,7 @@
 						class="h-3.5 w-3.5 rounded-full border-4 border-double"
 						style="border-color: {neutral}"
 					></span>
-					Pinned node
+					{irisT("Pinned node", $irisLocale)}
 				</li>
 			</ul>
 		</section>

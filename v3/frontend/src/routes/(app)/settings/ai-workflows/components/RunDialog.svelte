@@ -124,7 +124,7 @@
 		running = false;
 		if (!res.ok) {
 			toast({
-				title: 'Run failed to start',
+				title: irisT("Run failed to start", $irisLocale),
 				description: describeApiError(res.data, res.error?.message ?? 'Request failed'),
 				variant: 'destructive'
 			});
@@ -132,7 +132,7 @@
 		}
 		const run = res.data as AiRunSummary;
 		toast({
-			title: dryRun ? 'Dry run started' : 'Run started',
+			title: dryRun ? irisT("Dry run started", $irisLocale) : irisT("Run started", $irisLocale),
 			description: workflowName,
 			variant: 'success',
 			...(linkToRun
@@ -148,21 +148,21 @@
 	<Dialog.Content class="sm:max-w-[520px]">
 		<Dialog.Header>
 			<Dialog.Title class="flex items-center gap-2 text-sm">
-				<PlayIcon size={14} /> Run “{workflowName}”
+				<PlayIcon size={14} /> {irisT("Run “", $irisLocale)}{workflowName}”
 			</Dialog.Title>
 			<Dialog.Description class="text-xs">
-				The run acts as you: tools only reach what you can reach.
+				{irisT("The run acts as you: tools only reach what you can reach.", $irisLocale)}
 			</Dialog.Description>
 		</Dialog.Header>
 		<form class="flex flex-col gap-3" onsubmit={submit} data-testid="wf-run-dialog">
 			{#if dirty}
 				<p class="rounded-md border border-amber-500/50 bg-amber-500/10 p-2 text-2xs">
-					You have unsaved changes: the run uses the last saved version.
+					{irisT("You have unsaved changes: the run uses the last saved version.", $irisLocale)}
 				</p>
 			{/if}
 			{#if startable.length > 1}
 				<label class="flex flex-col gap-1">
-					<span class={LABEL_CLASS}>Start at</span>
+					<span class={LABEL_CLASS}>{irisT("Start at", $irisLocale)}</span>
 					<select
 						class={SELECT_CLASS}
 						value={triggerId}
@@ -180,7 +180,7 @@
 			{/if}
 			<div class="grid grid-cols-[160px_minmax(0,1fr)] gap-2">
 				<label class="flex flex-col gap-1">
-					<span class={LABEL_CLASS}>Entity type</span>
+					<span class={LABEL_CLASS}>{irisT("Entity type", $irisLocale)}</span>
 					<select class={SELECT_CLASS} bind:value={entityType} data-testid="wf-run-entity-type">
 						{#if !entityTypes.length}
 							<option value="">{irisT("None", $irisLocale)}</option>
@@ -191,7 +191,7 @@
 					</select>
 				</label>
 				<label class="flex flex-col gap-1">
-					<span class={LABEL_CLASS}>Entity id</span>
+					<span class={LABEL_CLASS}>{irisT("Entity id", $irisLocale)}</span>
 					<Input
 						class="h-8 text-xs"
 						inputmode="numeric"
@@ -203,19 +203,19 @@
 				</label>
 			</div>
 			{#if !idValid}
-				<p class="text-2xs text-destructive">The entity id must be a number.</p>
+				<p class="text-2xs text-destructive">{irisT("The entity id must be a number.", $irisLocale)}</p>
 			{/if}
 			<div class="flex flex-col gap-1">
-				<span class={LABEL_CLASS}>Payload (optional JSON, available as trigger.payload)</span>
+				<span class={LABEL_CLASS}>{irisT("Payload (optional JSON, available as trigger.payload)", $irisLocale)}</span>
 				{#key open}
 					<JsonField value={null} minLines={3} maxLines={10} onChange={(v) => (payload = v)} />
 				{/key}
 			</div>
 			<label class="flex items-center justify-between gap-2 text-xs">
 				<span>
-					Dry run
+					{irisT("Dry run", $irisLocale)}
 					<span class="block text-2xs text-muted-foreground">
-						Writes become “dry run” suggestions; HTTP requests are only previewed.
+						{irisT("Writes become “dry run” suggestions; HTTP requests are only previewed.", $irisLocale)}
 					</span>
 				</span>
 				<Switch
@@ -234,7 +234,7 @@
 					disabled={running || !idValid || (!!entityType && !entityId.trim())}
 					data-testid="wf-run-submit"
 				>
-					{running ? 'Starting…' : dryRun ? 'Start dry run' : 'Run'}
+					{running ? irisT("Starting…", $irisLocale) : dryRun ? irisT("Start dry run", $irisLocale) : irisT("Run", $irisLocale)}
 				</Button>
 			</Dialog.Footer>
 		</form>

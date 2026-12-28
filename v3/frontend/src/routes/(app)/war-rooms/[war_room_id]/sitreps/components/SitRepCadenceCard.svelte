@@ -108,7 +108,7 @@
 		id="sitrep-cadence-heading"
 		class="mb-2 text-xs font-semibold uppercase tracking-wider text-muted-foreground"
 	>
-		Cadence
+		{irisT("Cadence", $irisLocale)}
 	</h3>
 	<div class="grid gap-2 text-xs">
 		<div class="flex items-center justify-between gap-2">
@@ -130,7 +130,7 @@
 
 		{#if selectValue === 'custom'}
 			<div class="flex items-center justify-between gap-2">
-				<label for="sitrep-cadence-custom">Every (minutes)</label>
+				<label for="sitrep-cadence-custom">{irisT("Every (minutes)", $irisLocale)}</label>
 				<div class="flex items-center gap-1">
 					<Input
 						id="sitrep-cadence-custom"
@@ -155,7 +155,7 @@
 						onclick={applyCustom}
 						disabled={!canWrite || saving || customValue === '' || !!customError}
 					>
-						Set
+						{irisT("Set", $irisLocale)}
 					</Button>
 				</div>
 			</div>
@@ -166,7 +166,7 @@
 
 		{#if cadence?.cadence_minutes}
 			<div class="flex items-center justify-between gap-2">
-				<label for="sitrep-reminder">Remind</label>
+				<label for="sitrep-reminder">{irisT("Remind", $irisLocale)}</label>
 				<select
 					id="sitrep-reminder"
 					class="{SELECT_CLASS} w-36"

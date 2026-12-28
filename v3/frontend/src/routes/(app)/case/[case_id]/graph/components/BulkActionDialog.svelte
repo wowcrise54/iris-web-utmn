@@ -136,13 +136,13 @@
 			<Dialog.Title>{heading}</Dialog.Title>
 			<Dialog.Description>
 				{#if action === 'task'}
-					One task referencing the {nodes.length} selected object(s).
+					{irisT("One task referencing the", $irisLocale)} {nodes.length} {irisT("selected object(s).", $irisLocale)}
 				{:else if action === 'tag'}
-					Applies to {taggable.length} asset(s) / IOC(s){nodes.length > taggable.length
+					{irisT("Applies to", $irisLocale)} {taggable.length} {irisT("asset(s) / IOC(s)", $irisLocale)}{nodes.length > taggable.length
 						? ` — ${nodes.length - taggable.length} other object(s) skipped`
 						: ''}.
 				{:else}
-					Applies to {assets.length} asset(s){nodes.length > assets.length
+					{irisT("Applies to", $irisLocale)} {assets.length} {irisT("asset(s)", $irisLocale)}{nodes.length > assets.length
 						? ` — ${nodes.length - assets.length} other object(s) skipped`
 						: ''}.
 				{/if}
@@ -165,7 +165,7 @@
 					</label>
 					<label class="block space-y-1 text-xs font-medium">
 						<span>{irisT("Tags", $irisLocale)}</span>
-						<Input bind:value={tags} placeholder="comma separated" />
+						<Input bind:value={tags} placeholder={irisT("comma separated", $irisLocale)} />
 					</label>
 				</div>
 				<label class="block space-y-1 text-xs font-medium">
@@ -174,8 +174,8 @@
 				</label>
 			{:else if action === 'tag'}
 				<label class="block space-y-1 text-xs font-medium">
-					<span>{irisT("Tags", $irisLocale)} <span class="font-normal text-muted-foreground">(comma separated)</span></span>
-					<Input bind:value={tags} required placeholder="c2, phishing" />
+					<span>{irisT("Tags", $irisLocale)} <span class="font-normal text-muted-foreground">{irisT("(comma separated)", $irisLocale)}</span></span>
+					<Input bind:value={tags} required placeholder={irisT("c2, phishing", $irisLocale)} />
 				</label>
 			{:else}
 				<div class="grid gap-1" role="radiogroup" aria-label={irisT("Flag", $irisLocale)}>
@@ -193,16 +193,16 @@
 							<span class="h-2.5 w-2.5 rounded-full {assetFlagDotClass(f.color)}"></span>
 							<span class="flex-1">{f.name}</span>
 							{#if f.requires_reason}
-								<span class="text-[10px] uppercase text-muted-foreground">reason</span>
+								<span class="text-[10px] uppercase text-muted-foreground">{irisT("reason", $irisLocale)}</span>
 							{/if}
 						</button>
 					{:else}
-						<p class="text-sm text-muted-foreground">No asset flag can be set in bulk.</p>
+						<p class="text-sm text-muted-foreground">{irisT("No asset flag can be set in bulk.", $irisLocale)}</p>
 					{/each}
 				</div>
 				{#if flag?.requires_reason}
 					<label class="block space-y-1 text-xs font-medium">
-						<span>Reason</span>
+						<span>{irisT("Reason", $irisLocale)}</span>
 						<Textarea bind:value={reason} rows={2} required />
 					</label>
 				{/if}
@@ -215,7 +215,7 @@
 					{irisT("Cancel", $irisLocale)}
 				</Button>
 				<Button type="submit" size="sm" disabled={!valid || saving}>
-					{saving ? 'Working…' : 'Apply'}
+					{saving ? irisT("Working…", $irisLocale) : irisT("Apply", $irisLocale)}
 				</Button>
 			</Dialog.Footer>
 		</form>

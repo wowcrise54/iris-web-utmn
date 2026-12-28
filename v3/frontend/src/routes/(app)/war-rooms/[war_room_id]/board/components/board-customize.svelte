@@ -65,9 +65,9 @@
 	data-testid="board-customize"
 >
 	<header class="flex flex-wrap items-center gap-2 border-b px-4 py-2.5">
-		<h2 id="board-customize-title" class="text-sm font-semibold">Customize the board</h2>
+		<h2 id="board-customize-title" class="text-sm font-semibold">{irisT("Customize the board", $irisLocale)}</h2>
 		<span class="text-2xs text-muted-foreground">
-			Only for you, in this war room. The widgets are the room's.
+			{irisT("Only for you, in this war room. The widgets are the room's.", $irisLocale)}
 		</span>
 		<div class="ml-auto flex items-center gap-2">
 			<Button
@@ -77,7 +77,7 @@
 				disabled={isDefaultBoardLayout(layout, slots)}
 				data-testid="board-customize-reset"
 			>
-				<RotateCcw class="mr-1 h-3.5 w-3.5" /> Back to the room's layout
+				<RotateCcw class="mr-1 h-3.5 w-3.5" /> {irisT("Back to the room's layout", $irisLocale)}
 			</Button>
 			<Button size="sm" onclick={onClose} data-testid="board-customize-done">
 				<X class="mr-1 h-3.5 w-3.5" /> {irisT("Done", $irisLocale)}
@@ -94,7 +94,7 @@
 					<p
 						class="rounded-md border border-dashed px-2 py-3 text-center text-2xs text-muted-foreground"
 					>
-						Empty
+						{irisT("Empty", $irisLocale)}
 					</p>
 				{:else}
 					<ul class="divide-y rounded-md border">

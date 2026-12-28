@@ -44,8 +44,8 @@
 
 <div
 	class="fixed z-50 min-w-[180px] rounded-md border bg-background p-1 shadow-md"
-	style:left="{contextMenu.x}{irisT("px", $irisLocale)}"
-	style:top="{contextMenu.y}{irisT("px", $irisLocale)}"
+	style:left="{contextMenu.x}px"
+	style:top="{contextMenu.y}px"
 	tabindex="0"
 	role="menu"
 	onclick={(event) => event.stopPropagation()}
@@ -87,7 +87,7 @@
 		<hr class="my-1" />
 
 		<Button variant="ghost" class="w-full justify-start" onclick={() => onShare?.()}>
-			Share with cases…
+			{irisT("Share with cases…", $irisLocale)}
 		</Button>
 	{/if}
 

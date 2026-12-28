@@ -107,7 +107,7 @@
 		detail = res.ok ? (res.data as AiNodeEvent) : event;
 		if (!res.ok) {
 			toast({
-				title: 'Failed to load the event',
+				title: irisT("Failed to load the event", $irisLocale),
 				description: describeApiError(res.data, res.error?.message ?? 'Request failed'),
 				variant: 'destructive'
 			});
@@ -136,7 +136,7 @@
 		replaying = false;
 		if (!res.ok) {
 			toast({
-				title: 'Replay failed',
+				title: irisT("Replay failed", $irisLocale),
 				description: describeApiError(res.data, res.error?.message ?? 'Request failed'),
 				variant: 'destructive'
 			});
@@ -144,7 +144,7 @@
 		}
 		lastReplay = res.data as AiRunSummary;
 		toast({
-			title: dryRun ? 'Dry run started' : 'Replay started',
+			title: dryRun ? irisT("Dry run started", $irisLocale) : irisT("Replay started", $irisLocale),
 			description: `Run ${lastReplay.uuid.slice(0, 8)} from ${nodeId}`,
 			variant: 'success'
 		});
@@ -175,7 +175,7 @@
 			<option value="waiting">Waiting</option>
 		</select>
 		<span class="text-2xs text-muted-foreground" data-testid="wf-events-total">
-			{total} {irisT("event", $irisLocale)}{total === 1 ? '' : 's'}{result?.truncated ? ' (most recent)' : ''}
+			{total} {irisT("event", $irisLocale)}{total === 1 ? '' : 's'}{result?.truncated ? irisT(" (most recent)", $irisLocale) : ''}
 		</span>
 		<Button
 			variant="ghost"
@@ -193,7 +193,7 @@
 		<p class="p-3 text-2xs text-destructive">{error}</p>
 	{:else if !loading && !events.length}
 		<p class="p-3 text-2xs text-muted-foreground">
-			This node has not processed any event{status ? ` with that status` : ''} {irisT("yet.", $irisLocale)}
+			{irisT("This node has not processed any event", $irisLocale)}{status ? ` with that status` : ''} {irisT("yet.", $irisLocale)}
 		</p>
 	{:else}
 		<ul class="max-h-56 shrink-0 overflow-y-auto border-b" data-testid="wf-events-list">
@@ -212,10 +212,10 @@
 							{event.run?.entity_title ??
 								(event.run?.entity_type
 									? `${entityLabel(event.run.entity_type)} #${event.run.entity_id}`
-									: 'No entity')}
+									: irisT("No entity", $irisLocale))}
 						</span>
 						{#if event.run?.is_dry_run}
-							<span class="rounded bg-muted px-1 text-[9px] uppercase">dry</span>
+							<span class="rounded bg-muted px-1 text-[9px] uppercase">{irisT("dry", $irisLocale)}</span>
 						{/if}
 						<span class="ml-auto shrink-0 text-muted-foreground">{when(event.started_at)}</span>
 					</button>
@@ -262,7 +262,7 @@
 					onclick={newer}
 					data-testid="wf-event-newer"
 				>
-					<ChevronLeftIcon size={12} class="mr-0.5" /> Newer
+					<ChevronLeftIcon size={12} class="mr-0.5" /> {irisT("Newer", $irisLocale)}
 				</Button>
 				<span class="flex-1 text-center text-2xs text-muted-foreground">
 					{position} / {total}
@@ -275,7 +275,7 @@
 					onclick={older}
 					data-testid="wf-event-older"
 				>
-					Older <ChevronRightIcon size={12} class="ml-0.5" />
+					{irisT("Older", $irisLocale)} <ChevronRightIcon size={12} class="ml-0.5" />
 				</Button>
 			</div>
 
@@ -295,7 +295,7 @@
 				</dd>
 				{#if event.run?.entity_type}
 					{@const href = entityHref(event.run.entity_type, event.run.entity_id)}
-					<dt class="text-muted-foreground">Entity</dt>
+					<dt class="text-muted-foreground">{irisT("Entity", $irisLocale)}</dt>
 					<dd>
 						{#if href}
 							<a class="inline-flex items-center gap-0.5 text-primary hover:underline" {href}>
@@ -313,10 +313,10 @@
 					<span class={`rounded px-1 ${stepTone(event.status)}`}>{event.status}</span>
 					{#if event.port}<span class="ml-1 text-muted-foreground">→ {event.port}</span>{/if}
 				</dd>
-				<dt class="text-muted-foreground">At</dt>
+				<dt class="text-muted-foreground">{irisT("At", $irisLocale)}</dt>
 				<dd>{when(event.started_at)}</dd>
 				{#if event.tokens_used}
-					<dt class="text-muted-foreground">Tokens</dt>
+					<dt class="text-muted-foreground">{irisT("Tokens", $irisLocale)}</dt>
 					<dd>{event.tokens_used}</dd>
 				{/if}
 			</dl>
@@ -330,21 +330,20 @@
 			{/if}
 
 			{#if detailLoading}
-				<p class="text-2xs text-muted-foreground">Loading the event…</p>
+				<p class="text-2xs text-muted-foreground">{irisT("Loading the event…", $irisLocale)}</p>
 			{/if}
-			<JsonBlock label="Input" value={event.input} open />
-			<JsonBlock label="Output" value={event.output} open />
-			<JsonBlock label="Context the node saw" value={detail?.context} />
+			<JsonBlock label={irisT("Input", $irisLocale)} value={event.input} open />
+			<JsonBlock label={irisT("Output", $irisLocale)} value={event.output} open />
+			<JsonBlock label={irisT("Context the node saw", $irisLocale)} value={detail?.context} />
 
 			{#if canReplay}
 				<div class="flex flex-col gap-2 rounded-md border p-2">
-					<span class={LABEL_CLASS}>Replay this event</span>
+					<span class={LABEL_CLASS}>{irisT("Replay this event", $irisLocale)}</span>
 					<p class="text-2xs text-muted-foreground">
-						Starts a new run of the saved workflow from this node, with the context above. It acts
-						as the workflow owner.{dirty ? ' Unsaved changes are not part of it.' : ''}
+						{irisT("Starts a new run of the saved workflow from this node, with the context above. It acts\n\t\t\t\t\t\tas the workflow owner.", $irisLocale)}{dirty ? irisT(" Unsaved changes are not part of it.", $irisLocale) : ''}
 					</p>
 					<label class="flex items-center justify-between gap-2 text-xs">
-						<span>Dry run (writes become suggestions, no HTTP calls)</span>
+						<span>{irisT("Dry run (writes become suggestions, no HTTP calls)", $irisLocale)}</span>
 						<Switch
 							checked={dryRun}
 							onCheckedChange={(v: boolean) => (dryRun = v)}
@@ -359,7 +358,7 @@
 						data-testid="wf-event-replay"
 					>
 						<RotateCcwIcon size={12} class="mr-1" />
-						{replaying ? 'Replaying…' : 'Replay'}
+						{replaying ? irisT("Replaying…", $irisLocale) : irisT("Replay", $irisLocale)}
 					</Button>
 					{#if lastReplay}
 						<a
@@ -367,7 +366,7 @@
 							href={`/settings/ai-workflows/runs/${lastReplay.uuid}`}
 							data-testid="wf-event-replay-link"
 						>
-							Open the replayed run {lastReplay.uuid.slice(0, 8)}
+							{irisT("Open the replayed run", $irisLocale)} {lastReplay.uuid.slice(0, 8)}
 						</a>
 					{/if}
 				</div>

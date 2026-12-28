@@ -130,7 +130,7 @@
 						</span>
 					</button>
 				{:else}
-					<p class="px-2 py-3 text-center text-2xs text-muted-foreground">Nothing matches.</p>
+					<p class="px-2 py-3 text-center text-2xs text-muted-foreground">{irisT("Nothing matches.", $irisLocale)}</p>
 				{/each}
 			</div>
 			{#if values.length > 0}

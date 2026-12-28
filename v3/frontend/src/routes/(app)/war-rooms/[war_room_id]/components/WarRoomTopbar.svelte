@@ -202,7 +202,7 @@
 			colorOpen = false;
 		} else {
 			toast({
-				title: 'Could not change color',
+				title: irisT("Could not change color", $irisLocale),
 				description: typeof res.data === 'string' ? res.data : (res.error?.message ?? undefined),
 				variant: 'destructive'
 			});
@@ -421,7 +421,7 @@
 								!safeAccent && 'border border-dashed border-muted-foreground/60'
 							]}
 							aria-label={irisT("Change accent color", $irisLocale)}
-							title="Change accent color"
+							title={irisT("Change accent color", $irisLocale)}
 						>
 							<span
 								class="h-2.5 w-2.5 rounded-full"
@@ -430,7 +430,7 @@
 						</span>
 					</PopoverTrigger>
 					<PopoverContent align="start" class="w-auto p-3">
-						<div class="mb-2 text-xs font-medium text-muted-foreground">Accent color</div>
+						<div class="mb-2 text-xs font-medium text-muted-foreground">{irisT("Accent color", $irisLocale)}</div>
 						<WarRoomColorPicker
 							value={room.color}
 							onchange={setColor}
@@ -622,7 +622,7 @@
 			<BulkHooksMenu
 				hookType="war_room"
 				targets={[room.war_room_id]}
-				label="Run on this war room"
+				label={irisT("Run on this war room", $irisLocale)}
 				align="end"
 			>
 				{#snippet trigger({ props, disabled })}
@@ -635,7 +635,7 @@
 						data-testid="war-room-run-hooks"
 					>
 						<ZapIcon size={13} />
-						<span class="hidden md:inline">Run</span>
+						<span class="hidden md:inline">{irisT("Run", $irisLocale)}</span>
 						<ChevronDownIcon size={12} class="opacity-70" />
 					</Button>
 				{/snippet}

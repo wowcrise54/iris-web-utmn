@@ -32,9 +32,9 @@
 		data-testid="wf-disabled"
 	>
 		<WorkflowIcon size={32} class="opacity-40" />
-		<p class="text-sm">Workflows are disabled on this instance.</p>
+		<p class="text-sm">{irisT("Workflows are disabled on this instance.", $irisLocale)}</p>
 		<p class="max-w-md text-xs">
-			An administrator can enable them with <code class="font-mono">AI_WORKFLOWS_ENABLED</code>.
+			{irisT("An administrator can enable them with", $irisLocale)} <code class="font-mono">AI_WORKFLOWS_ENABLED</code>.
 		</p>
 	</div>
 {:else if !allowed}
@@ -43,7 +43,7 @@
 		data-testid="wf-forbidden"
 	>
 		<LockIcon size={32} class="opacity-40" />
-		<p class="text-sm">You need the “Workflows read” permission to open this page.</p>
+		<p class="text-sm">{irisT("You need the “Workflows read” permission to open this page.", $irisLocale)}</p>
 	</div>
 {:else}
 	{@render children()}

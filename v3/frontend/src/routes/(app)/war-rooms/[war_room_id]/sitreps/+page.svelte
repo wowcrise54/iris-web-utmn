@@ -189,7 +189,7 @@
 			});
 			if (res.ok && res.data && typeof res.data !== 'string') {
 				adoptCreated(res.data as WarRoomSitRep);
-				toast({ title: 'Draft generated from the war room' });
+				toast({ title: irisT("Draft generated from the war room", $irisLocale) });
 			} else {
 				toast({ title: apiErrorMessage(res, 'Could not save draft'), variant: 'destructive' });
 			}
@@ -313,7 +313,7 @@
 <div class="grid h-full w-full grid-cols-[280px_minmax(0,1fr)] overflow-hidden">
 	<aside class="flex flex-col border-r bg-card/30">
 		<header class="flex items-center justify-between gap-2 border-b p-3">
-			<h2 class="text-xs font-semibold uppercase tracking-wider text-muted-foreground">SitReps</h2>
+			<h2 class="text-xs font-semibold uppercase tracking-wider text-muted-foreground">{irisT("SitReps", $irisLocale)}</h2>
 			<div class="flex items-center gap-0.5">
 				{#if canWrite}
 					<Button
@@ -323,7 +323,7 @@
 						onclick={autoDraft}
 						disabled={drafting}
 						aria-label={irisT("Auto-draft a SitRep from the war room", $irisLocale)}
-						title="Auto-draft from the war room"
+						title={irisT("Auto-draft from the war room", $irisLocale)}
 					>
 						<Sparkles class="h-3.5 w-3.5" />
 					</Button>
@@ -334,7 +334,7 @@
 					class="h-6 w-6"
 					onclick={() => (createOpen = true)}
 					aria-label={irisT("New SitRep draft", $irisLocale)}
-					title="New blank draft"
+					title={irisT("New blank draft", $irisLocale)}
 				>
 					<Plus class="h-3.5 w-3.5" />
 				</Button>
@@ -422,7 +422,7 @@
 						disabled={drafting}
 					>
 						<Sparkles class="h-3 w-3" />
-						{drafting ? 'Drafting…' : 'Auto-draft'}
+						{drafting ? irisT("Drafting…", $irisLocale) : irisT("Auto-draft", $irisLocale)}
 					</Button>
 				{/if}
 			</div>
@@ -431,11 +431,11 @@
 			<div
 				class="flex h-full flex-col items-center justify-center gap-3 text-sm text-muted-foreground"
 			>
-				Select a SitRep or create a new draft.
+				{irisT("Select a SitRep or create a new draft.", $irisLocale)}
 				{#if canWrite}
 					<Button size="sm" variant="outline" onclick={autoDraft} disabled={drafting}>
 						<Sparkles class="mr-1 h-3.5 w-3.5" />
-						{drafting ? 'Drafting…' : 'Auto-draft from the war room'}
+						{drafting ? irisT("Drafting…", $irisLocale) : irisT("Auto-draft from the war room", $irisLocale)}
 					</Button>
 				{/if}
 			</div>

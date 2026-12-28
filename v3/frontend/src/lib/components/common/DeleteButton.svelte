@@ -59,7 +59,7 @@
 				const errorData = (response.data as { message?: string } | null) || null;
 				toast({
 					title: irisT("Error", $irisLocale),
-					description: errorData?.message || 'Failed to delete item. Please try again.',
+					description: errorData?.message || irisT("Failed to delete item. Please try again.", $irisLocale),
 					variant: 'destructive'
 				});
 				logger.error('Error deleting item:', errorData);
@@ -68,7 +68,7 @@
 			logger.error('Error deleting item:', error);
 			toast({
 				title: irisT("Error", $irisLocale),
-				description: (error instanceof Error && error.message) || 'An unexpected error occurred. Please try again.',
+				description: (error instanceof Error && error.message) || irisT("An unexpected error occurred. Please try again.", $irisLocale),
 				variant: 'destructive'
 			});
 		} finally {

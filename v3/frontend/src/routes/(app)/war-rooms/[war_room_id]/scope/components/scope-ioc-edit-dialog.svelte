@@ -6,6 +6,9 @@
   what differs on purpose between copies (a type, a TLP) is kept.
 -->
 <script lang="ts">
+	import { translate as irisT, useLocale } from '$lib/i18n/context';
+	const irisLocale = useLocale();
+
 	import { untrack } from 'svelte';
 	import { Loader2 } from 'lucide-svelte';
 	import { Button } from '$lib/components/ui/button';
@@ -149,7 +152,7 @@
 			// A 403 is already reported by the API layer.
 			if (!failed[0].forbidden) {
 				toast({
-					title: 'Could not save the IOC',
+					title: irisT("Could not save the IOC", $irisLocale),
 					description: failed[0].message,
 					variant: 'destructive'
 				});
@@ -158,7 +161,7 @@
 		}
 		const updated = outcomes.some((o) => o.status === 'updated');
 		toast({
-			title: failed.length ? 'IOC partly updated' : updated ? 'IOC updated' : 'IOC unchanged',
+			title: failed.length ? irisT("IOC partly updated", $irisLocale) : updated ? irisT("IOC updated", $irisLocale) : irisT("IOC unchanged", $irisLocale),
 			description:
 				targets.length > 1
 					? [summariseOutcomes(outcomes), failed[0]?.message].filter(Boolean).join(' — ')
@@ -175,14 +178,14 @@
 <Dialog bind:open>
 	<DialogContent class="flex max-h-[90vh] flex-col gap-0 overflow-hidden p-0 sm:max-w-2xl">
 		<DialogHeader class="border-b px-6 py-4">
-			<DialogTitle>Edit IOC</DialogTitle>
+			<DialogTitle>{irisT("Edit IOC", $irisLocale)}</DialogTitle>
 			<DialogDescription>
 				{#if copies.length > 1}
-					This indicator has {copies.length} copies, the room's and the cases' own. Pick the one to edit.
+					{irisT("This indicator has", $irisLocale)} {copies.length} {irisT("copies, the room's and the cases' own. Pick the one to edit.", $irisLocale)}
 				{:else if target?.key === 'room'}
-					The IOC the war room holds itself, without any case.
+					{irisT("The IOC the war room holds itself, without any case.", $irisLocale)}
 				{:else if target}
-					The IOC of {target.label}.
+					{irisT("The IOC of", $irisLocale)} {target.label}.
 				{/if}
 			</DialogDescription>
 		</DialogHeader>
@@ -191,7 +194,7 @@
 			{#if copies.length > 1}
 				<div>
 					<label class="text-xs font-medium text-muted-foreground" for="scope-ioc-edit-copy">
-						Copy to edit
+						{irisT("Copy to edit", $irisLocale)}
 					</label>
 					<select
 						id="scope-ioc-edit-copy"
@@ -223,10 +226,10 @@
 						disabled={saving}
 					/>
 					<span>
-						Apply the changed fields to the {others.length} other
-						{others.length === 1 ? 'copy' : 'copies'} too
+						{irisT("Apply the changed fields to the", $irisLocale)} {others.length} {irisT("other", $irisLocale)}
+						{others.length === 1 ? irisT("copy", $irisLocale) : irisT("copies", $irisLocale)} {irisT("too", $irisLocale)}
 						<span class="block text-2xs text-muted-foreground">
-							{others.map((c) => c.label).join(', ')}. Each case checks your access to it.
+							{others.map((c) => c.label).join(', ')}{irisT(". Each case checks your access to it.", $irisLocale)}
 						</span>
 					</span>
 				</label>
@@ -234,12 +237,12 @@
 		</div>
 
 		<DialogFooter class="border-t px-6 py-3">
-			<Button variant="ghost" onclick={() => (open = false)} disabled={saving}>Cancel</Button>
+			<Button variant="ghost" onclick={() => (open = false)} disabled={saving}>{irisT("Cancel", $irisLocale)}</Button>
 			<Button onclick={save} disabled={!canSave} class="gap-1.5" data-testid="scope-ioc-edit-save">
 				{#if saving}
 					<Loader2 class="h-3.5 w-3.5 animate-spin" />
 				{/if}
-				Save
+				{irisT("Save", $irisLocale)}
 			</Button>
 		</DialogFooter>
 	</DialogContent>

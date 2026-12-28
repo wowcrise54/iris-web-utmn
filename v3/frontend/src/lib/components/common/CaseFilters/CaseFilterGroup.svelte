@@ -164,7 +164,7 @@
 			</div>
 			<span class="text-xs text-muted-foreground">
 				{group.items.length}
-				{group.items.length === 1 ? 'item' : 'items'}
+				{group.items.length === 1 ? irisT("item", $irisLocale) : irisT("items", $irisLocale)}
 			</span>
 		</div>
 
@@ -217,7 +217,7 @@
 					class="grid grid-cols-[minmax(140px,1fr)_minmax(180px,1fr)_minmax(200px,2fr)_auto] gap-2"
 				>
 					<Select value={f.fieldId} onValueChange={(v) => setField(idx, v)} type="single">
-						<SelectTrigger>{fieldDef?.label ?? 'Field'}</SelectTrigger>
+						<SelectTrigger>{fieldDef?.label ?? irisT("Field", $irisLocale)}</SelectTrigger>
 						<SelectContent class="max-h-72 overflow-y-auto">
 							{#each defs as d (d.id)}
 								<SelectItem value={d.id}>{d.label}</SelectItem>
@@ -231,7 +231,7 @@
 						type="single"
 					>
 						<SelectTrigger>
-							{OPERATIONS.find((o) => o.value === f.operation)?.label ?? 'Operator'}
+							{OPERATIONS.find((o) => o.value === f.operation)?.label ?? irisT("Operator", $irisLocale)}
 						</SelectTrigger>
 						<SelectContent>
 							{#each OPERATIONS as o (o.value)}
@@ -250,7 +250,7 @@
 					{:else if fieldDef?.valueOptions && fieldDef.valueOptions.length > 0 && usePickerFor(f.operation)}
 						<Select value={f.value} onValueChange={(v) => setValue(idx, v)} type="single">
 							<SelectTrigger>
-								{fieldDef.valueOptions.find((o) => o.value === f.value)?.label ?? 'Pick a value'}
+								{fieldDef.valueOptions.find((o) => o.value === f.value)?.label ?? irisT("Pick a value", $irisLocale)}
 							</SelectTrigger>
 							<SelectContent class="max-h-72 overflow-y-auto">
 								{#each fieldDef.valueOptions as opt (opt.value)}

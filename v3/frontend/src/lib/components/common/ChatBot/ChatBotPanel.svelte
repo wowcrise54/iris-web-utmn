@@ -201,7 +201,7 @@
 		savingAutoApprove = false;
 		if (!saved) {
 			toast({
-				title: 'Failed to change write approval',
+				title: irisT("Failed to change write approval", $irisLocale),
 				description: chat.mutation.error ?? undefined,
 				variant: 'destructive'
 			});
@@ -573,7 +573,7 @@
 									? `case #${currentCaseId}`
 									: currentAlertId != null
 										? `alert #${currentAlertId}`
-										: 'global'}
+										: irisT("global", $irisLocale)}
 					</button>
 				</div>
 				{#if showHeaderScopePicker}
@@ -582,7 +582,7 @@
 				{#if autoApproveAllowed}
 					<label
 						class="flex items-center gap-2 text-2xs"
-						title="When on, Yuki runs write tools (create, update, delete) without asking for approval in this conversation"
+						title={irisT("When on, Yuki runs write tools (create, update, delete) without asking for approval in this conversation", $irisLocale)}
 					>
 						<Switch
 							checked={autoApproveOn}
@@ -593,7 +593,7 @@
 						<span
 							class={autoApproveOn ? 'text-amber-700 dark:text-amber-400' : 'text-muted-foreground'}
 						>
-							{autoApproveOn ? 'Writes run without asking' : 'Ask before writes'}
+							{autoApproveOn ? irisT("Writes run without asking", $irisLocale) : irisT("Ask before writes", $irisLocale)}
 						</span>
 					</label>
 				{/if}
@@ -706,8 +706,8 @@
 							<div
 								class="max-w-[80%] rounded-md border border-dashed border-primary/50 px-3 py-2 text-muted-foreground"
 							>
-								<p class="whitespace-pre-wrap">{queued || 'Files'}</p>
-								<p class="mt-1 text-2xs">Queued — Yuki reads this at its next step</p>
+								<p class="whitespace-pre-wrap">{queued || irisT("Files", $irisLocale)}</p>
+								<p class="mt-1 text-2xs">{irisT("Queued — Yuki reads this at its next step", $irisLocale)}</p>
 							</div>
 						</div>
 					{/each}

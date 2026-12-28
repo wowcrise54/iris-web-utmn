@@ -61,7 +61,7 @@
 			{:else if error}
 				<p class="py-6 text-center text-xs text-destructive">{error}</p>
 			{:else if entries.length === 0}
-				<p class="py-6 text-center text-xs text-muted-foreground">No history recorded.</p>
+				<p class="py-6 text-center text-xs text-muted-foreground">{irisT("No history recorded.", $irisLocale)}</p>
 			{:else}
 				<ol class="flex flex-col gap-3">
 					{#each entries as entry (entry.history_id)}
@@ -69,9 +69,9 @@
 						<li class="rounded-md border p-3 text-xs">
 							<div class="flex flex-wrap items-center justify-between gap-2">
 								<span class="font-medium">
-									{entry.action === 'create' ? 'Recorded' : 'Updated'}
+									{entry.action === 'create' ? irisT("Recorded", $irisLocale) : irisT("Updated", $irisLocale)}
 									<span class="font-normal text-muted-foreground">
-										{irisT("by", $irisLocale)} {entry.changed_by_name ?? 'unknown user'}
+										{irisT("by", $irisLocale)} {entry.changed_by_name ?? irisT("unknown user", $irisLocale)}
 									</span>
 								</span>
 								<span class="tabular-nums text-muted-foreground">
@@ -102,7 +102,7 @@
 									class="mt-2 inline-block text-2xs text-primary hover:underline"
 									href={`/war-rooms/${entry.decision_war_room_id}/decisions`}
 								>
-									Decision #{entry.decision_number}
+									{irisT("Decision #", $irisLocale)}{entry.decision_number}
 								</a>
 							{/if}
 						</li>

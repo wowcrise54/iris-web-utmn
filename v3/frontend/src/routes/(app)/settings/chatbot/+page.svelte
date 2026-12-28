@@ -84,7 +84,7 @@
 				srvForm = { ...srvPayload.settings };
 			} else {
 				toast({
-					title: res.error?.message ?? 'Failed to load chatbot settings',
+					title: res.error?.message ?? irisT("Failed to load chatbot settings", $irisLocale),
 					variant: 'destructive'
 				});
 			}
@@ -649,8 +649,8 @@
 								onCheckedChange={(v: boolean) => (srvForm.chatbot_auto_alerts = v)}
 								disabled={srvSaving} />
 							<div>
-								<div class="font-medium">{$irisLocale === 'ru' ? 'Автоанализ новых оповещений в Yuki' : 'Automatically assess new alerts in Yuki'}</div>
-								<p class="text-2xs text-muted-foreground">{$irisLocale === 'ru' ? 'При включённом Yuki данные новых оповещений всех клиентов, включая события, активы и IOC, отправляются провайдеру по политике клиента. Оценка TP/FP сохраняется в карточке. Расходуются токены.' : 'When Yuki is enabled, new alerts for all customers including events, assets and IOCs are sent to the configured provider under customer policy. TP/FP estimates are saved on the card. Uses tokens.'}</p>
+								<div class="font-medium">{$irisLocale === 'ru' ? irisT("Автоанализ новых оповещений в Yuki", $irisLocale) : irisT("Automatically assess new alerts in Yuki", $irisLocale)}</div>
+								<p class="text-2xs text-muted-foreground">{$irisLocale === 'ru' ? irisT("При включённом Yuki данные новых оповещений всех клиентов, включая события, активы и IOC, отправляются провайдеру по политике клиента. Оценка TP/FP сохраняется в карточке. Расходуются токены.", $irisLocale) : irisT("When Yuki is enabled, new alerts for all customers including events, assets and IOCs are sent to the configured provider under customer policy. TP/FP estimates are saved on the card. Uses tokens.", $irisLocale)}</p>
 							</div>
 						</label>
 						<label class="flex items-start gap-2 sm:col-span-2">
@@ -722,7 +722,7 @@
 								class="h-7 text-xs"
 								placeholder={srvForm.chatbot_api_key_set
 									? irisT("•••••• (unchanged — leave blank to keep)", $irisLocale)
-									: 'sk-…'}
+									: irisT("sk-…", $irisLocale)}
 								value={String(srvForm.chatbot_api_key ?? '')}
 								disabled={srvSaving}
 								oninput={(e) =>
@@ -848,13 +848,9 @@
 								disabled={srvSaving}
 							/>
 							<div>
-								<div class="font-medium">Allow analysts to auto-approve write tools</div>
+								<div class="font-medium">{irisT("Allow analysts to auto-approve write tools", $irisLocale)}</div>
 								<p class="text-2xs text-muted-foreground">
-									The assistant always asks before a write — creating IOCs, updating assets, closing
-									cases, etc. On: analysts get a toggle in the chat to let writes run without
-									confirmation in a conversation; it starts off in every new conversation. Off
-									(default): no toggle, every write needs approval. Deletes and status changes are
-									irreversible from the analyst's side.
+									{irisT("The assistant always asks before a write — creating IOCs, updating assets, closing\r\n\t\t\t\t\t\t\t\t\tcases, etc. On: analysts get a toggle in the chat to let writes run without\r\n\t\t\t\t\t\t\t\t\tconfirmation in a conversation; it starts off in every new conversation. Off\r\n\t\t\t\t\t\t\t\t\t(default): no toggle, every write needs approval. Deletes and status changes are\r\n\t\t\t\t\t\t\t\t\tirreversible from the analyst's side.", $irisLocale)}
 								</p>
 							</div>
 						</label>
@@ -963,7 +959,7 @@
 										{/if}
 									</td>
 									<td class="px-3 py-2">
-										{p.retention_days > 0 ? `${p.retention_days}d` : 'off'}
+										{p.retention_days > 0 ? `${p.retention_days}d` : irisT("off", $irisLocale)}
 									</td>
 									<td class="px-3 py-2 text-right">
 										<button
@@ -1213,7 +1209,7 @@
 					checked={form.allow_auto_approve_write_tools ?? false}
 					onCheckedChange={(v) => (form.allow_auto_approve_write_tools = v)}
 				/>
-				<span>Allow analysts to auto-approve writes</span>
+				<span>{irisT("Allow analysts to auto-approve writes", $irisLocale)}</span>
 			</label>
 			<label class="flex items-center gap-2">
 				<Switch checked={form.redact_ips ?? false} onCheckedChange={(v) => (form.redact_ips = v)} />
@@ -1281,7 +1277,7 @@
 					multiple
 					size="sm"
 					placeholder={irisT("Select customers", $irisLocale)}
-					searchPlaceholder="Search customers…"
+					searchPlaceholder={irisT("Search customers…", $irisLocale)}
 					disabled={bindSaving}
 					onChange={(v) => (bindSelection = Array.isArray(v) ? v : [v])}
 				/>
@@ -1507,7 +1503,7 @@
 	message={pendingDelete
 		? irisT("\"{name}\" will be deleted. Customers bound to it will revert to the global chatbot settings.", $irisLocale, { name: pendingDelete.name })
 		: ''}
-	confirmText="Delete"
+	confirmText={irisT("Delete", $irisLocale)}
 	onConfirm={confirmDelete}
 />
 
@@ -1517,6 +1513,6 @@
 	message={dpoUserIdInput
 		? irisT("Every conversation, message, and egress audit row for user #{id} will be permanently deleted. This cannot be undone.", $irisLocale, { id: dpoUserIdInput })
 		: ''}
-	confirmText="Erase permanently"
+	confirmText={irisT("Erase permanently", $irisLocale)}
 	onConfirm={confirmErase}
 />

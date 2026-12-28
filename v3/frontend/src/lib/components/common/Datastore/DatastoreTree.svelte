@@ -18,6 +18,9 @@
   (the war room shows the case there instead of a header above it).
 -->
 <script lang="ts">
+	import { translate as irisT, useLocale } from '$lib/i18n/context';
+	const irisLocale = useLocale();
+
 	import { onMount, setContext } from 'svelte';
 	import { DATASTORE_CTX, type DatastoreContext } from '$lib/contexts/datastore.context';
 	import { Skeleton } from '$lib/components/ui/skeleton';
@@ -98,7 +101,7 @@
 				if (!name?.trim()) return;
 				const ok = await datastore.renameFolder(folderId, { folder_name: name.trim() });
 				toast({
-					title: ok ? 'Folder renamed' : 'Rename failed',
+					title: ok ? irisT("Folder renamed", $irisLocale) : irisT("Rename failed", $irisLocale),
 					variant: ok ? 'success' : 'destructive'
 				});
 				return;
@@ -107,7 +110,7 @@
 				if (!window.confirm('Delete this folder and all its contents?')) return;
 				const ok = await datastore.deleteFolder(folderId);
 				toast({
-					title: ok ? 'Folder deleted' : 'Delete failed',
+					title: ok ? irisT("Folder deleted", $irisLocale) : irisT("Delete failed", $irisLocale),
 					variant: ok ? 'success' : 'destructive'
 				});
 				return;
@@ -157,7 +160,7 @@
 				if (!window.confirm('Delete this file?')) return;
 				const ok = await datastore.deleteFile(fileId);
 				toast({
-					title: ok ? 'File deleted' : 'Delete failed',
+					title: ok ? irisT("File deleted", $irisLocale) : irisT("Delete failed", $irisLocale),
 					variant: ok ? 'success' : 'destructive'
 				});
 				return;
@@ -249,13 +252,13 @@
 		if (source.kind === 'file') {
 			const ok = await datastore.moveFile(source.id, targetFolderId);
 			toast({
-				title: ok ? 'File moved' : 'Move failed',
+				title: ok ? irisT("File moved", $irisLocale) : irisT("Move failed", $irisLocale),
 				variant: ok ? 'success' : 'destructive'
 			});
 		} else {
 			const ok = await datastore.moveFolder(source.id, targetFolderId);
 			toast({
-				title: ok ? 'Folder moved' : 'Move failed',
+				title: ok ? irisT("Folder moved", $irisLocale) : irisT("Move failed", $irisLocale),
 				variant: ok ? 'success' : 'destructive'
 			});
 		}
@@ -277,7 +280,7 @@
 	</div>
 {:else if datastore.tree.status === 'error'}
 	<p class="px-2 text-xs text-destructive">
-		{datastore.tree.error ?? 'Failed to load'}
+		{datastore.tree.error ?? irisT("Failed to load", $irisLocale)}
 	</p>
 {:else if Object.keys(datastore.tree.data).length === 0}
 	<p class="px-2 text-xs text-muted-foreground">{emptyMessage}</p>
@@ -322,7 +325,7 @@
 					handleFolderAction('add-file', target.id);
 				}}
 			>
-				Add file here
+				{irisT("Add file here", $irisLocale)}
 			</button>
 			<button
 				type="button"
@@ -332,7 +335,7 @@
 					handleFolderAction('add-folder', target.id);
 				}}
 			>
-				Add subfolder
+				{irisT("Add subfolder", $irisLocale)}
 			</button>
 			{#if !target.isRoot}
 				<div class="my-1 border-t border-border" role="separator"></div>
@@ -344,7 +347,7 @@
 						handleFolderAction('rename', target.id);
 					}}
 				>
-					Rename
+					{irisT("Rename", $irisLocale)}
 				</button>
 				<button
 					type="button"
@@ -354,7 +357,7 @@
 						handleFolderAction('delete', target.id);
 					}}
 				>
-					Delete folder
+					{irisT("Delete folder", $irisLocale)}
 				</button>
 			{/if}
 		{:else}
@@ -366,7 +369,7 @@
 					handleFileAction('preview', target.id);
 				}}
 			>
-				Preview
+				{irisT("Preview", $irisLocale)}
 			</button>
 			<button
 				type="button"
@@ -376,7 +379,7 @@
 					handleFileAction('download', target.id);
 				}}
 			>
-				Download
+				{irisT("Download", $irisLocale)}
 			</button>
 			<button
 				type="button"
@@ -386,7 +389,7 @@
 					handleFileAction('copy-link', target.id);
 				}}
 			>
-				Copy link
+				{irisT("Copy link", $irisLocale)}
 			</button>
 			<button
 				type="button"
@@ -396,7 +399,7 @@
 					handleFileAction('copy-markdown', target.id);
 				}}
 			>
-				Copy as markdown link
+				{irisT("Copy as markdown link", $irisLocale)}
 			</button>
 			<div class="my-1 border-t border-border" role="separator"></div>
 			<button
@@ -407,7 +410,7 @@
 					handleFileAction('edit', target.id);
 				}}
 			>
-				Edit metadata
+				{irisT("Edit metadata", $irisLocale)}
 			</button>
 			<button
 				type="button"
@@ -417,7 +420,7 @@
 					handleFileAction('delete', target.id);
 				}}
 			>
-				Delete file
+				{irisT("Delete file", $irisLocale)}
 			</button>
 			{#if fileHookOptions.length > 0}
 				<div class="my-1 border-t border-border" role="separator"></div>

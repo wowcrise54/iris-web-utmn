@@ -526,6 +526,11 @@ def _resolve_graph_references(row, spec, payload, graph_refs, ref_map):
             return False
         setattr(row, column, resolved)
 
+    return _write_poly_refs(row, spec, payload, graph_refs)
+
+
+def _write_poly_refs(row, spec, payload, graph_refs):
+    """Only resolve typed graph endpoints created within the imported case."""
     for kind_column, id_column, kinds in spec.poly_refs:
         kind = payload.get(kind_column)
         ref = payload.get(id_column)

@@ -72,11 +72,11 @@
 <div class="flex flex-col gap-2 p-3">
 	<div class="flex items-center gap-2">
 		<BotIcon class="h-4 w-4 text-primary" />
-		<h3 class="flex-1 text-sm font-medium">AI proposals</h3>
+		<h3 class="flex-1 text-sm font-medium">{irisT("AI proposals", $irisLocale)}</h3>
 	</div>
 	<p class="text-[11px] text-muted-foreground">
-		The assistant reads the graph and the timeline, and proposes relations. They are stored as
-		<em>{irisT("pending", $irisLocale)}</em> until someone reviews them.
+		{irisT("The assistant reads the graph and the timeline, and proposes relations. They are stored as", $irisLocale)}
+		<em>{irisT("pending", $irisLocale)}</em> {irisT("until someone reviews them.", $irisLocale)}
 	</p>
 
 	{#if editable}
@@ -87,16 +87,16 @@
 			onclick={() => insights.runAi()}
 		>
 			{#if insights.aiRunning}
-				<LoaderCircleIcon class="mr-1.5 h-3.5 w-3.5 animate-spin" />Reading the graph…
+				<LoaderCircleIcon class="mr-1.5 h-3.5 w-3.5 animate-spin" />{irisT("Reading the graph…", $irisLocale)}
 			{:else}
-				<BotIcon class="mr-1.5 h-3.5 w-3.5" />Propose relations
+				<BotIcon class="mr-1.5 h-3.5 w-3.5" />{irisT("Propose relations", $irisLocale)}
 			{/if}
 		</Button>
 		{#if insights.aiRunning}
-			<p class="text-[11px] text-muted-foreground" role="status">This can take a minute.</p>
+			<p class="text-[11px] text-muted-foreground" role="status">{irisT("This can take a minute.", $irisLocale)}</p>
 		{/if}
 	{:else}
-		<p class="text-[11px] text-muted-foreground">Asking the AI needs full access to the case.</p>
+		<p class="text-[11px] text-muted-foreground">{irisT("Asking the AI needs full access to the case.", $irisLocale)}</p>
 	{/if}
 
 	{#if insights.aiError}
@@ -112,7 +112,7 @@
 
 	<div class="mt-1 flex items-center gap-2 border-b pb-1">
 		<h4 class="flex-1 text-xs font-medium">
-			To review <span class="tabular-nums text-muted-foreground">{pending.length}</span>
+			{irisT("To review", $irisLocale)} <span class="tabular-nums text-muted-foreground">{pending.length}</span>
 		</h4>
 		{#if editable && pending.length > 1}
 			<Button
@@ -121,7 +121,7 @@
 				disabled={busy.size > 0}
 				onclick={() => reviewAll('accepted')}
 			>
-				Accept all
+				{irisT("Accept all", $irisLocale)}
 			</Button>
 			<Button
 				size="xs"
@@ -129,13 +129,13 @@
 				disabled={busy.size > 0}
 				onclick={() => reviewAll('rejected')}
 			>
-				Reject all
+				{irisT("Reject all", $irisLocale)}
 			</Button>
 		{/if}
 	</div>
 	{#if pending.length && !graph.showPending}
 		<p class="text-[11px] text-muted-foreground">
-			Pending relations are hidden on the canvas.
+			{irisT("Pending relations are hidden on the canvas.", $irisLocale)}
 			<button
 				type="button"
 				class="underline underline-offset-2 hover:text-foreground"
@@ -144,13 +144,13 @@
 					graph.markDirty();
 				}}
 			>
-				Show them
+				{irisT("Show them", $irisLocale)}
 			</button>
 		</p>
 	{/if}
 
 	{#if !pending.length}
-		<p class="py-4 text-center text-xs text-muted-foreground">No AI relation waiting for review.</p>
+		<p class="py-4 text-center text-xs text-muted-foreground">{irisT("No AI relation waiting for review.", $irisLocale)}</p>
 	{:else}
 		<ul class="space-y-1">
 			{#each pending as e (e.key)}
@@ -179,7 +179,7 @@
 						{/if}
 						<div class="flex items-center gap-2 text-[10px] text-muted-foreground">
 							{#if e.confidence !== null && e.confidence !== undefined}
-								<span class="rounded bg-muted px-1 tabular-nums text-foreground" title="Confidence"
+								<span class="rounded bg-muted px-1 tabular-nums text-foreground" title={irisT("Confidence", $irisLocale)}
 									>{e.confidence}%</span
 								>
 							{/if}
@@ -192,7 +192,7 @@
 						<button
 							type="button"
 							class="rounded p-1 text-muted-foreground hover:bg-accent hover:text-foreground"
-							title="Show on the canvas"
+							title={irisT("Show on the canvas", $irisLocale)}
 							aria-label={irisT("Show on the canvas", $irisLocale)}
 							onclick={() => locateOnCanvas(graph, [], [e.key])}
 						>
@@ -202,7 +202,7 @@
 							<button
 								type="button"
 								class="rounded p-1 text-emerald-600 hover:bg-emerald-500/10 disabled:opacity-50 dark:text-emerald-400"
-								title="Accept"
+								title={irisT("Accept", $irisLocale)}
 								aria-label={irisT("Accept", $irisLocale)}
 								disabled={isBusy}
 								onclick={() => review(e, 'accept')}
@@ -212,7 +212,7 @@
 							<button
 								type="button"
 								class="rounded p-1 text-muted-foreground hover:bg-destructive/10 hover:text-destructive disabled:opacity-50"
-								title="Reject"
+								title={irisT("Reject", $irisLocale)}
 								aria-label={irisT("Reject", $irisLocale)}
 								disabled={isBusy}
 								onclick={() => review(e, 'reject')}

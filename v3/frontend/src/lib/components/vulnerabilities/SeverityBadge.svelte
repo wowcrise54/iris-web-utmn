@@ -1,4 +1,7 @@
 <script lang="ts">
+	import { translate as irisT, useLocale } from '$lib/i18n/context';
+	const irisLocale = useLocale();
+
 	import { Badge } from '$lib/components/ui/badge';
 	import { cn } from '$lib/utils.js';
 	import type { VulnerabilitySeverity } from '$lib/services/vulnerabilities.service';
@@ -21,7 +24,7 @@
 </script>
 
 <Badge class={cn('gap-1 whitespace-nowrap', SEVERITY_CLASSES[key], className)}>
-	{SEVERITY_LABELS[key]}
+	{irisT(SEVERITY_LABELS[key], $irisLocale)}
 	{#if hasScore}
 		<span class="font-mono font-normal opacity-80">{formatCvss(score)}</span>
 	{/if}

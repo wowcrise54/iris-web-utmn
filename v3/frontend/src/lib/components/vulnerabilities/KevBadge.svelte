@@ -1,4 +1,7 @@
 <script lang="ts">
+	import { translate as irisT, useLocale } from '$lib/i18n/context';
+	const irisLocale = useLocale();
+
 	import { Badge } from '$lib/components/ui/badge';
 	import { cn } from '$lib/utils.js';
 
@@ -37,6 +40,6 @@
 			className
 		)}
 	>
-		KEV{ransomware ? ' · ransomware' : ''}
+		{irisT("KEV", $irisLocale)}{ransomware ? irisT(" · ransomware", $irisLocale) : ''}
 	</Badge>
 {/if}

@@ -233,7 +233,7 @@
 		if (!removed) {
 			toast({
 				title: irisT("Failed to delete event", $irisLocale),
-				description: timeline.mutation.error ?? 'The event is still on the timeline.',
+				description: timeline.mutation.error ?? irisT("The event is still on the timeline.", $irisLocale),
 				variant: 'destructive'
 			});
 

@@ -171,7 +171,7 @@
 	const commitConfidence = (e: GraphEdge, input: HTMLInputElement) => {
 		const value = parseConfidence(input.value);
 		if (value === undefined) {
-			toast({ title: 'Confidence is a whole percentage, 0 to 100', variant: 'warning' });
+			toast({ title: irisT("Confidence is a whole percentage, 0 to 100", $irisLocale), variant: 'warning' });
 			input.value = e.confidence === null ? '' : String(e.confidence);
 			return;
 		}
@@ -190,7 +190,7 @@
 	const bulkSetConfidence = () => {
 		const value = parseConfidence(bulkConfidence);
 		if (value === undefined) {
-			toast({ title: 'Confidence is a whole percentage, 0 to 100', variant: 'warning' });
+			toast({ title: irisT("Confidence is a whole percentage, 0 to 100", $irisLocale), variant: 'warning' });
 			return;
 		}
 		bulk({ confidence: value }, 'Set confidence', 'Confidence updated');
@@ -222,7 +222,7 @@
 					selectedRows.map((r) => r.key)
 				)}
 		>
-			<CrosshairIcon class="mr-1 h-3.5 w-3.5" />Show on the canvas
+			<CrosshairIcon class="mr-1 h-3.5 w-3.5" />{irisT("Show on the canvas", $irisLocale)}
 		</Button>
 		{#if canEdit && selectedStored.length}
 			<select
@@ -255,21 +255,21 @@
 					aria-label={irisT("Confidence of the selected relations (empty clears it)", $irisLocale)}
 					bind:value={bulkConfidence}
 				/>
-				<Button size="xs" variant="outline" type="submit">Set confidence</Button>
+				<Button size="xs" variant="outline" type="submit">{irisT("Set confidence", $irisLocale)}</Button>
 			</form>
 			<Button
 				size="xs"
 				variant="outline"
 				onclick={() => bulk({ review_state: 'accepted' }, 'Accept relations', 'Relations accepted')}
 			>
-				<CheckIcon class="mr-1 h-3.5 w-3.5" />Accept
+				<CheckIcon class="mr-1 h-3.5 w-3.5" />{irisT("Accept", $irisLocale)}
 			</Button>
 			<Button
 				size="xs"
 				variant="outline"
 				onclick={() => bulk({ review_state: 'rejected' }, 'Reject relations', 'Relations rejected')}
 			>
-				<XIcon class="mr-1 h-3.5 w-3.5" />Reject
+				<XIcon class="mr-1 h-3.5 w-3.5" />{irisT("Reject", $irisLocale)}
 			</Button>
 			<Button
 				size="xs"
@@ -286,7 +286,7 @@
 
 <div class="min-h-0 flex-1 overflow-auto">
 	<table class="w-full border-separate border-spacing-0 text-xs">
-		<caption class="sr-only">Relations of the graph</caption>
+		<caption class="sr-only">{irisT("Relations of the graph", $irisLocale)}</caption>
 		<thead
 			class="sticky top-0 z-10 bg-background text-left text-muted-foreground shadow-[0_1px_0] shadow-border"
 		>
@@ -302,12 +302,12 @@
 					/>
 				</th>
 				<SortHeader column="source" label={irisT("From", $irisLocale)} {sort} onSort={(s) => (sort = s)} />
-				<SortHeader column="relation" label="Relation" {sort} onSort={(s) => (sort = s)} />
+				<SortHeader column="relation" label={irisT("Relation", $irisLocale)} {sort} onSort={(s) => (sort = s)} />
 				<th scope="col" class="px-2 py-1.5 font-medium">{irisT("Direction", $irisLocale)}</th>
 				<SortHeader column="target" label={irisT("To", $irisLocale)} {sort} onSort={(s) => (sort = s)} />
 				<SortHeader
 					column="confidence"
-					label="Confidence"
+					label={irisT("Confidence", $irisLocale)}
 					{sort}
 					onSort={(s) => (sort = s)}
 					class="text-right"
@@ -397,7 +397,7 @@
 										type="button"
 										class="rounded p-1 text-muted-foreground hover:bg-accent hover:text-foreground disabled:opacity-50"
 										disabled={working}
-										title="Reverse the direction"
+										title={irisT("Reverse the direction", $irisLocale)}
 										aria-label={irisT("Reverse {value1}", $irisLocale, { value1: (name) })}
 										onclick={() => edit([r.key], () => graph.reverseEdge(e), 'Relation reversed')}
 									>
@@ -450,7 +450,7 @@
 								type="button"
 								class="ml-0.5 rounded p-0.5 text-muted-foreground hover:bg-accent hover:text-foreground"
 								disabled={working}
-								title="Accept"
+								title={irisT("Accept", $irisLocale)}
 								aria-label={irisT("Accept {value1}", $irisLocale, { value1: (name) })}
 								onclick={() =>
 									edit([r.key], () => graph.reviewEdge(e, 'accept'), 'Relation accepted')}
@@ -463,7 +463,7 @@
 								type="button"
 								class="rounded p-0.5 text-muted-foreground hover:bg-accent hover:text-foreground"
 								disabled={working}
-								title="Reject"
+								title={irisT("Reject", $irisLocale)}
 								aria-label={irisT("Reject {value1}", $irisLocale, { value1: (name) })}
 								onclick={() =>
 									edit([r.key], () => graph.reviewEdge(e, 'reject'), 'Relation rejected')}
@@ -487,7 +487,7 @@
 						<button
 							type="button"
 							class="rounded p-1 text-muted-foreground hover:bg-accent hover:text-foreground"
-							title="Show on the canvas"
+							title={irisT("Show on the canvas", $irisLocale)}
 							aria-label={irisT("Show {value1} on the canvas", $irisLocale, { value1: (name) })}
 							onclick={() => locate([], [r.key])}
 						>
@@ -510,7 +510,7 @@
 			{:else}
 				<tr>
 					<td colspan="11" class="px-3 py-8 text-center text-muted-foreground">
-						{rows.length ? 'No relation matches the filter.' : 'No relation on the canvas.'}
+						{rows.length ? irisT("No relation matches the filter.", $irisLocale) : irisT("No relation on the canvas.", $irisLocale)}
 					</td>
 				</tr>
 			{/each}

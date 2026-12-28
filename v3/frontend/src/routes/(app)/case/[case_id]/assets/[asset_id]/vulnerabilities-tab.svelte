@@ -125,7 +125,7 @@
 				data-tour="asset-vuln-add"
 				onclick={() => (addOpen = true)}
 			>
-				<PlusIcon /> Add vulnerability
+				<PlusIcon /> {irisT("Add vulnerability", $irisLocale)}
 			</Button>
 		</div>
 	{/if}
@@ -139,7 +139,7 @@
 		<FindingsList
 			{findings}
 			{canEdit}
-			emptyMessage="No vulnerability recorded on this asset."
+			emptyMessage={irisT("No vulnerability recorded on this asset.", $irisLocale)}
 			onHistory={(f) => {
 				historyFinding = asCase(f);
 				historyOpen = true;
@@ -169,10 +169,10 @@
 
 <ConfirmationDialog
 	bind:open={deleteOpen}
-	title="Delete finding"
+	title={irisT("Delete finding", $irisLocale)}
 	message={deleteFinding
 		? irisT("Remove {value1} from {value2}? Its history goes with it.", $irisLocale, { value1: (deleteFinding.vulnerability.identifier), value2: (deleteFinding.asset_name) })
 		: ''}
-	confirmText="Delete"
+	confirmText={irisT("Delete", $irisLocale)}
 	onConfirm={confirmDelete}
 />

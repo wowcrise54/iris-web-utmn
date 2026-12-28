@@ -218,7 +218,7 @@
 					class="border-b border-border/30 px-4 py-2 text-2xs uppercase tracking-wider text-muted-foreground"
 				>
 					{revisions.length}
-					{revisions.length === 1 ? 'revision' : 'revisions'}
+					{revisions.length === 1 ? irisT("revision", $irisLocale) : irisT("revisions", $irisLocale)}
 				</div>
 				<div class="min-h-0 flex-1 overflow-y-auto">
 					{#if loadingList && revisions.length === 0}
@@ -302,7 +302,7 @@
 						{#if loadingRevision}
 							<Skeleton class="h-5 w-1/2" />
 						{:else if selectedRevision}
-							<div class="text-sm font-semibold">{selectedRevision.note_title || 'Untitled'}</div>
+							<div class="text-sm font-semibold">{selectedRevision.note_title || irisT("Untitled", $irisLocale)}</div>
 							<div class="text-2xs text-muted-foreground">
 								{irisT("Revision", $irisLocale)} {selectedRevision.revision_number} ·
 								{mediumDateTimeFormatter(selectedRevision.revision_timestamp)}

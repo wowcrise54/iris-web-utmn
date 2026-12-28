@@ -3,6 +3,9 @@
   `vulnerabilities_read`: nothing is fetched behind it.
 -->
 <script lang="ts">
+	import { translate as irisT, useLocale } from '$lib/i18n/context';
+	const irisLocale = useLocale();
+
 	import { ShieldOffIcon } from 'lucide-svelte';
 </script>
 
@@ -11,8 +14,8 @@
 	data-testid="vulnerabilities-access-denied"
 >
 	<ShieldOffIcon class="h-8 w-8 text-muted-foreground" />
-	<p class="text-sm font-medium">You don't have permission to view vulnerabilities</p>
+	<p class="text-sm font-medium">{irisT("You don't have permission to view vulnerabilities", $irisLocale)}</p>
 	<p class="text-xs text-muted-foreground">
-		Ask an administrator for the <code>vulnerabilities_read</code> permission.
+		{irisT("Ask an administrator for the", $irisLocale)} <code>vulnerabilities_read</code> {irisT("permission.", $irisLocale)}
 	</p>
 </div>

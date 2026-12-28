@@ -92,17 +92,16 @@
 <Dialog.Root bind:open>
 	<Dialog.Content class="sm:max-w-lg">
 		<Dialog.Header>
-			<Dialog.Title>{node ? 'Edit node' : 'New free node'}</Dialog.Title>
+			<Dialog.Title>{node ? irisT("Edit node", $irisLocale) : irisT("New free node", $irisLocale)}</Dialog.Title>
 			<Dialog.Description>
-				A graph-only object (actor, account, infrastructure…). It can be promoted to an asset or an
-				IOC later.
+				{irisT("A graph-only object (actor, account, infrastructure…). It can be promoted to an asset or an\n\t\t\t\tIOC later.", $irisLocale)}
 			</Dialog.Description>
 		</Dialog.Header>
 		<form class="space-y-3" onsubmit={submit}>
 			<div class="grid grid-cols-[1fr_10rem] gap-2">
 				<label class="space-y-1 text-xs font-medium">
 					<span>{irisT("Label", $irisLocale)}</span>
-					<Input bind:value={label} required placeholder="APT-X operator" />
+					<Input bind:value={label} required placeholder={irisT("APT-X operator", $irisLocale)} />
 				</label>
 				<label class="space-y-1 text-xs font-medium">
 					<span>{irisT("Type", $irisLocale)}</span>
@@ -119,14 +118,14 @@
 
 			<div class="space-y-1">
 				<div class="flex items-center justify-between text-xs font-medium">
-					<span>Icon</span>
+					<span>{irisT("Icon", $irisLocale)}</span>
 					<button
 						type="button"
 						class="text-xs text-muted-foreground hover:text-foreground"
 						onclick={() => (icon = null)}
 						disabled={icon === null}
 					>
-						Use the type icon
+						{irisT("Use the type icon", $irisLocale)}
 					</button>
 				</div>
 				<div class="grid max-h-32 grid-cols-10 gap-1 overflow-y-auto rounded-md border p-1">
@@ -188,7 +187,7 @@
 					{irisT("Cancel", $irisLocale)}
 				</Button>
 				<Button type="submit" size="sm" disabled={!label.trim() || saving}>
-					{saving ? 'Saving…' : node ? 'Save' : 'Create node'}
+					{saving ? irisT("Saving…", $irisLocale) : node ? irisT("Save", $irisLocale) : irisT("Create node", $irisLocale)}
 				</Button>
 			</Dialog.Footer>
 		</form>

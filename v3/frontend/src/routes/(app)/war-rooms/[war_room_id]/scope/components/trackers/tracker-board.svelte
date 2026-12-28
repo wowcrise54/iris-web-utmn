@@ -121,13 +121,13 @@
 					<span
 						class="inline-flex h-5 items-center rounded-md border border-dashed px-1.5 text-[11px] font-medium text-muted-foreground"
 					>
-						No step
+						{irisT("No step", $irisLocale)}
 					</span>
 				{/if}
 				<span class="text-2xs tabular-nums text-muted-foreground">{col.rows.length}</span>
 				{#if col.step && !offeredIds.has(col.step.id)}
-					<span class="ml-auto text-2xs text-muted-foreground" title="Not offered by this tracker">
-						not offered
+					<span class="ml-auto text-2xs text-muted-foreground" title={irisT("Not offered by this tracker", $irisLocale)}>
+						{irisT("not offered", $irisLocale)}
 					</span>
 				{/if}
 			</header>
@@ -206,7 +206,7 @@
 						{/if}
 					</li>
 				{:else}
-					<li class="py-3 text-center text-2xs text-muted-foreground">Empty</li>
+					<li class="py-3 text-center text-2xs text-muted-foreground">{irisT("Empty", $irisLocale)}</li>
 				{/each}
 				{#if col.rows.length > limit}
 					<li>
@@ -216,7 +216,7 @@
 							class="h-7 w-full text-2xs"
 							onclick={() => (shown = { ...shown, [col.key]: limit + PAGE })}
 						>
-							Show more ({col.rows.length - limit} left)
+							{irisT("Show more (", $irisLocale)}{col.rows.length - limit} {irisT("left)", $irisLocale)}
 						</Button>
 					</li>
 				{/if}

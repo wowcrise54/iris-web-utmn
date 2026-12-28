@@ -94,10 +94,9 @@
 <Dialog.Root bind:open>
 	<Dialog.Content class="sm:max-w-lg">
 		<Dialog.Header>
-			<Dialog.Title>Import into the graph</Dialog.Title>
+			<Dialog.Title>{irisT("Import into the graph", $irisLocale)}</Dialog.Title>
 			<Dialog.Description>
-				An IRIS graph export (JSON) or a STIX 2.1 bundle. Objects are matched to the existing assets
-				and IOCs of the case or created; relations are added as stored edges.
+				{irisT("An IRIS graph export (JSON) or a STIX 2.1 bundle. Objects are matched to the existing assets\n\t\t\t\tand IOCs of the case or created; relations are added as stored edges.", $irisLocale)}
 			</Dialog.Description>
 		</Dialog.Header>
 
@@ -124,7 +123,7 @@
 					</div>
 				{/if}
 				<Dialog.Footer>
-					<Button variant="outline" onclick={() => (result = null)}>Import another</Button>
+					<Button variant="outline" onclick={() => (result = null)}>{irisT("Import another", $irisLocale)}</Button>
 					<Button onclick={() => (open = false)}>{irisT("Close", $irisLocale)}</Button>
 				</Dialog.Footer>
 			</div>
@@ -139,10 +138,10 @@
 						onchange={onFile}
 					/>
 					<Button type="button" variant="outline" size="sm" onclick={() => fileInput?.click()}>
-						<FileUpIcon class="mr-1.5 h-4 w-4" />Choose a file…
+						<FileUpIcon class="mr-1.5 h-4 w-4" />{irisT("Choose a file…", $irisLocale)}
 					</Button>
 					<span class="min-w-0 flex-1 truncate text-xs text-muted-foreground">
-						{fileName ?? 'or paste the JSON below'}
+						{fileName ?? irisT("or paste the JSON below", $irisLocale)}
 					</span>
 				</div>
 				<Textarea
@@ -155,7 +154,7 @@
 					}
 					rows={8}
 					class="font-mono text-xs"
-					placeholder={'{"type": "bundle", "objects": [...]}'}
+					placeholder={irisT("{\"type\": \"bundle\", \"objects\": [...]}", $irisLocale)}
 					aria-label={irisT("Content to import", $irisLocale)}
 					spellcheck={false}
 				/>
@@ -174,7 +173,7 @@
 				</div>
 				{#if ready}
 					<p class="text-xs text-muted-foreground">
-						{ready.format === 'stix' ? 'STIX bundle' : 'IRIS graph'}:
+						{ready.format === 'stix' ? irisT("STIX bundle", $irisLocale) : irisT("IRIS graph", $irisLocale)}:
 						{Object.entries(ready.counts)
 							.sort((a, b) => b[1] - a[1])
 							.map(([k, n]) => `${n} ${k}`)

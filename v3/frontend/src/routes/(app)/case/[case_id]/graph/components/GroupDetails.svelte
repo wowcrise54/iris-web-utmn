@@ -62,11 +62,11 @@
 <div class="space-y-3 p-4">
 	{#if type === 'bundle'}
 		<header>
-			<h2 class="text-sm font-semibold">{bundleEdges.length} relations</h2>
+			<h2 class="text-sm font-semibold">{bundleEdges.length} {irisT("relations", $irisLocale)}</h2>
 			<p class="truncate text-xs text-muted-foreground">{bundleEnds.join(' ↔ ')}</p>
 		</header>
 		<Button size="xs" variant="outline" class="w-full" onclick={() => graph.toggleBundle(id)}>
-			<ChevronsLeftRightIcon class="mr-1 h-3 w-3" />Show them separately
+			<ChevronsLeftRightIcon class="mr-1 h-3 w-3" />{irisT("Show them separately", $irisLocale)}
 		</Button>
 		<ul class="space-y-0.5">
 			{#each bundleEdges as e (e.key)}
@@ -95,7 +95,7 @@
 		<header>
 			<h2 class="text-sm font-semibold">{fanIocs.length} {irisT("IOCs", $irisLocale)}</h2>
 			<p class="truncate text-xs text-muted-foreground">
-				Only linked to {fanAsset?.label ?? fan.asset}
+				{irisT("Only linked to", $irisLocale)} {fanAsset?.label ?? fan.asset}
 			</p>
 		</header>
 		<Button
@@ -107,7 +107,7 @@
 				graph.rail = { type: 'node', key: fan.asset };
 			}}
 		>
-			<ChevronsRightLeftIcon class="mr-1 h-3 w-3" />Unfold on the canvas
+			<ChevronsRightLeftIcon class="mr-1 h-3 w-3" />{irisT("Unfold on the canvas", $irisLocale)}
 		</Button>
 		<ul class="space-y-0.5">
 			{#each fanIocs as n (n.key)}
@@ -127,6 +127,6 @@
 			{/each}
 		</ul>
 	{:else}
-		<p class="text-xs text-muted-foreground">This group is no longer on the canvas.</p>
+		<p class="text-xs text-muted-foreground">{irisT("This group is no longer on the canvas.", $irisLocale)}</p>
 	{/if}
 </div>

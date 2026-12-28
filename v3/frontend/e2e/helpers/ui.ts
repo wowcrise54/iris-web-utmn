@@ -1,10 +1,10 @@
 import { expect, type Page, type Locator } from '@playwright/test';
 
 // Wait for a toast whose text matches the given matcher. The toaster
-// container is mounted once at the app root; each toast is `role=status`.
+// container is mounted once at the app root; the live region uses `role=alert`.
 export async function expectToast(page: Page, matcher: RegExp | string): Promise<void> {
 	const rx = typeof matcher === 'string' ? new RegExp(matcher, 'i') : matcher;
-	await expect(page.getByRole('status').filter({ hasText: rx }).first()).toBeVisible({
+	await expect(page.getByRole('alert').filter({ hasText: rx }).first()).toBeVisible({
 		timeout: 10_000
 	});
 }

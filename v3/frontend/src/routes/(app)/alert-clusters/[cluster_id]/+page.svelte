@@ -349,13 +349,13 @@
 				res.error?.message ??
 				`${payload.mode === 'new' ? 'Escalation' : 'Merge'} failed (HTTP ${res.status})`;
 			toast({
-				title: payload.mode === 'new' ? 'Escalation failed' : 'Merge failed',
+				title: payload.mode === 'new' ? irisT("Escalation failed", $irisLocale) : irisT("Merge failed", $irisLocale),
 				description: message,
 				variant: 'destructive'
 			});
 		} catch (err) {
 			toast({
-				title: payload.mode === 'new' ? 'Escalation failed' : 'Merge failed',
+				title: payload.mode === 'new' ? irisT("Escalation failed", $irisLocale) : irisT("Merge failed", $irisLocale),
 				description: (err as Error).message,
 				variant: 'destructive'
 			});
@@ -1249,7 +1249,7 @@
 													name={c.user?.user_name ?? ''}
 													size="size-6"
 												/>
-												<span class="text-xs font-medium">{c.user?.user_name ?? 'Analyst'}</span>
+												<span class="text-xs font-medium">{c.user?.user_name ?? irisT("Analyst", $irisLocale)}</span>
 												<span class="text-2xs text-muted-foreground">
 													{mediumDateTimeFormatter(c.comment_date)}
 												</span>

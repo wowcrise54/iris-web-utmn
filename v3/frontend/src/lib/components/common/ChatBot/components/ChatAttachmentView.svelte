@@ -5,6 +5,9 @@
   <img src> or a link can't carry it.
 -->
 <script lang="ts">
+	import { translate as irisT, useLocale } from '$lib/i18n/context';
+	const irisLocale = useLocale();
+
 	import { FileTextIcon } from 'lucide-svelte';
 	import { ChatService, type ChatAttachment } from '$lib/services/chat.service';
 	import { toast } from '$lib/components/ui/toast';
@@ -65,7 +68,7 @@
 	<button
 		type="button"
 		class="flex max-w-full items-center gap-1.5 rounded border border-primary-foreground/30 px-2 py-1 text-2xs hover:bg-primary-foreground/10"
-		title={failed ? 'No longer available' : `Download ${attachment.filename}`}
+		title={failed ? irisT("No longer available", $irisLocale) : `Download ${attachment.filename}`}
 		onclick={open}
 	>
 		<FileTextIcon size={12} class="shrink-0" />

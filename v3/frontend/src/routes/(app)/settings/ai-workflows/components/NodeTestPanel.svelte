@@ -125,7 +125,7 @@
 		if (!res.ok) {
 			run = null;
 			toast({
-				title: 'The test did not start',
+				title: irisT("The test did not start", $irisLocale),
 				description: describeApiError(res.data, res.error?.message ?? 'Request failed'),
 				variant: 'destructive'
 			});
@@ -148,16 +148,14 @@
 		<p class="text-2xs text-muted-foreground">{blocked}</p>
 	{:else}
 		<p class="text-2xs text-muted-foreground">
-			Runs this node alone, with its configuration as it is in the editor (saved or not), then
-			stops. The test is recorded as a run acting as the workflow owner; it does not count as an
-			event of the node.
+			{irisT("Runs this node alone, with its configuration as it is in the editor (saved or not), then\n\t\t\tstops. The test is recorded as a run acting as the workflow owner; it does not count as an\n\t\t\tevent of the node.", $irisLocale)}
 		</p>
 
 		<label class="flex flex-col gap-1">
 			<span class={LABEL_CLASS}>{irisT("Context", $irisLocale)}</span>
 			<select class={SELECT_CLASS} bind:value={source} data-testid="wf-test-source">
 				<option value="event" disabled={!events.length}>
-					An earlier event of this node{events.length ? '' : ' (none yet)'}
+					An earlier event of this node{events.length ? '' : irisT(" (none yet)", $irisLocale)}
 				</option>
 				<option value="manual">An entity and values I supply</option>
 			</select>
@@ -172,13 +170,13 @@
 					{/each}
 				</select>
 				<span class="text-2xs text-muted-foreground">
-					The node sees what it saw then: trigger, entity, upstream outputs and variables.
+					{irisT("The node sees what it saw then: trigger, entity, upstream outputs and variables.", $irisLocale)}
 				</span>
 			</label>
 		{:else}
 			<div class="grid grid-cols-[140px_minmax(0,1fr)] gap-2">
 				<label class="flex flex-col gap-1">
-					<span class={LABEL_CLASS}>Entity type</span>
+					<span class={LABEL_CLASS}>{irisT("Entity type", $irisLocale)}</span>
 					<select class={SELECT_CLASS} bind:value={entityType} data-testid="wf-test-entity-type">
 						<option value="">{irisT("None", $irisLocale)}</option>
 						{#each ENTITY_TYPES as t (t)}
@@ -187,7 +185,7 @@
 					</select>
 				</label>
 				<label class="flex flex-col gap-1">
-					<span class={LABEL_CLASS}>Entity id</span>
+					<span class={LABEL_CLASS}>{irisT("Entity id", $irisLocale)}</span>
 					<Input
 						class="h-8 text-xs"
 						inputmode="numeric"
@@ -199,10 +197,10 @@
 				</label>
 			</div>
 			{#if !idValid}
-				<p class="text-2xs text-destructive">The entity id must be a number.</p>
+				<p class="text-2xs text-destructive">{irisT("The entity id must be a number.", $irisLocale)}</p>
 			{/if}
 			<div class="flex flex-col gap-1">
-				<span class={LABEL_CLASS}>Upstream outputs, variables and trigger payload</span>
+				<span class={LABEL_CLASS}>{irisT("Upstream outputs, variables and trigger payload", $irisLocale)}</span>
 				<JsonField
 					value={extra}
 					minLines={6}
@@ -211,20 +209,18 @@
 					onChange={(v) => (extra = v)}
 				/>
 				<span class="text-2xs text-muted-foreground">
-					<code>nodes</code> {irisT("is", $irisLocale)} <code>{'{"node_id": {"output": …, "port": "success"}}'}</code>, read
-					as
-					<code>nodes.node_id.output</code>; <code>vars</code> as <code>vars.name</code>;
-					<code>payload</code> as <code>trigger.payload</code>.
+					<code>nodes</code> {irisT("is", $irisLocale)} <code>{'{"node_id": {"output": …, "port": "success"}}'}</code>{irisT(", read\n\t\t\t\t\tas", $irisLocale)}
+					<code>nodes.node_id.output</code>; <code>vars</code> {irisT("as", $irisLocale)} <code>vars.name</code>;
+					<code>payload</code> {irisT("as", $irisLocale)} <code>trigger.payload</code>.
 				</span>
 			</div>
 		{/if}
 
 		<label class="flex items-center justify-between gap-2 text-xs">
 			<span>
-				Dry run
+				{irisT("Dry run", $irisLocale)}
 				<span class="block text-2xs text-muted-foreground">
-					Off: the node really executes (HTTP requests are sent, allowlisted writes happen). On:
-					writes become suggestions and HTTP requests are only previewed.
+					{irisT("Off: the node really executes (HTTP requests are sent, allowlisted writes happen). On:\n\t\t\t\t\twrites become suggestions and HTTP requests are only previewed.", $irisLocale)}
 				</span>
 			</span>
 			<Switch
@@ -244,7 +240,7 @@
 			data-testid="wf-test-run"
 		>
 			<FlaskConicalIcon size={12} class="mr-1" />
-			{starting ? 'Starting…' : polling ? 'Running…' : 'Test this node'}
+			{starting ? irisT("Starting…", $irisLocale) : polling ? irisT("Running…", $irisLocale) : irisT("Test this node", $irisLocale)}
 		</Button>
 
 		{#if run}
@@ -258,7 +254,7 @@
 						{#if step.port}<span class="text-muted-foreground">→ {step.port}</span>{/if}
 					{/if}
 					{#if run.is_dry_run}
-						<span class="rounded bg-muted px-1 text-[9px] uppercase">dry</span>
+						<span class="rounded bg-muted px-1 text-[9px] uppercase">{irisT("dry", $irisLocale)}</span>
 					{/if}
 					<a
 						class="ml-auto inline-flex items-center gap-0.5 font-mono text-primary hover:underline"
@@ -270,9 +266,9 @@
 					</a>
 				</div>
 				{#if !settled && polling}
-					<p class="text-2xs text-muted-foreground">Waiting for the node to finish…</p>
+					<p class="text-2xs text-muted-foreground">{irisT("Waiting for the node to finish…", $irisLocale)}</p>
 				{:else if !settled}
-					<p class="text-2xs text-muted-foreground">Still running: open the run to follow it.</p>
+					<p class="text-2xs text-muted-foreground">{irisT("Still running: open the run to follow it.", $irisLocale)}</p>
 				{/if}
 				{#if step?.error || (settled && detail?.error && !step)}
 					<p
@@ -283,8 +279,8 @@
 					</p>
 				{/if}
 				{#if step}
-					<JsonBlock label="Input" value={step.input} />
-					<JsonBlock label="Output" value={step.output} open />
+					<JsonBlock label={irisT("Input", $irisLocale)} value={step.input} />
+					<JsonBlock label={irisT("Output", $irisLocale)} value={step.output} open />
 				{/if}
 			</div>
 		{/if}

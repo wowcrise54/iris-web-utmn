@@ -1,4 +1,7 @@
 <script lang="ts">
+	import { translate as irisT, useLocale } from '$lib/i18n/context';
+	const irisLocale = useLocale();
+
 	import * as Card from '$lib/components/ui/card';
 	import { Skeleton } from '$lib/components/ui/skeleton';
 	import * as Tooltip from '$lib/components/ui/tooltip';
@@ -34,7 +37,7 @@
 			<Skeleton class="mt-2 h-4 w-[70px]" />
 		{:else}
 			<div class="flex items-center gap-2">
-				<span class="text-3xl font-bold tracking-tight">{value > 0 ? value : 'All clear'}</span>
+				<span class="text-3xl font-bold tracking-tight">{value > 0 ? value : irisT("All clear", $irisLocale)}</span>
 				<Tooltip.Provider>
 					<Tooltip.Root>
 						<Tooltip.Trigger>
@@ -45,7 +48,7 @@
 							{/if}
 						</Tooltip.Trigger>
 						<Tooltip.Content>
-							{value > 0 ? 'Requires attention' : 'All clear'}
+							{value > 0 ? irisT("Requires attention", $irisLocale) : irisT("All clear", $irisLocale)}
 						</Tooltip.Content>
 					</Tooltip.Root>
 				</Tooltip.Provider>

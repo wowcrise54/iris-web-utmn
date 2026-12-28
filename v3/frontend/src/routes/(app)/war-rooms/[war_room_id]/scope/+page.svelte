@@ -348,7 +348,7 @@
 			}
 		} else {
 			toast({
-				title: 'Could not load the scope assets',
+				title: irisT("Could not load the scope assets", $irisLocale),
 				description: errorMessage(res, 'The server refused the request.'),
 				variant: 'destructive'
 			});
@@ -383,7 +383,7 @@
 			}
 		} else {
 			toast({
-				title: 'Could not load the scope IOCs',
+				title: irisT("Could not load the scope IOCs", $irisLocale),
 				description: errorMessage(res, 'The server refused the request.'),
 				variant: 'destructive'
 			});
@@ -423,7 +423,7 @@
 			}
 		} else {
 			toast({
-				title: 'Could not load the scope vulnerabilities',
+				title: irisT("Could not load the scope vulnerabilities", $irisLocale),
 				description: errorMessage(res, 'The server refused the request.'),
 				variant: 'destructive'
 			});
@@ -572,7 +572,7 @@
 				toast({ title: `${r.asset_name} detached`, variant: 'success' });
 			} else if (res.status !== 403) {
 				toast({
-					title: 'Could not detach the asset',
+					title: irisT("Could not detach the asset", $irisLocale),
 					description: errorMessage(res, 'The server refused the request.'),
 					variant: 'destructive'
 				});
@@ -765,7 +765,7 @@
 		});
 		if (!res.ok || !res.data || typeof res.data === 'string') {
 			toast({
-				title: 'Could not set the flag',
+				title: irisT("Could not set the flag", $irisLocale),
 				description: errorMessage(res, 'The server refused the change.'),
 				variant: 'destructive'
 			});
@@ -774,7 +774,7 @@
 		const result = res.data.results[0];
 		if (result && (result.status === 'denied' || result.status === 'error')) {
 			toast({
-				title: 'Could not set the flag',
+				title: irisT("Could not set the flag", $irisLocale),
 				description: result.message ?? `Flag change ${result.status} for ${asset.asset_name}.`,
 				variant: 'destructive'
 			});
@@ -795,7 +795,7 @@
 		});
 		if (!res.ok || !res.data || typeof res.data === 'string') {
 			toast({
-				title: 'Could not change the status',
+				title: irisT("Could not change the status", $irisLocale),
 				description: errorMessage(res, 'The server refused the change.'),
 				variant: 'destructive'
 			});
@@ -806,7 +806,7 @@
 			const result = results[0];
 			if (result && (result.status === 'denied' || result.status === 'error')) {
 				toast({
-					title: 'Could not change the status',
+					title: irisT("Could not change the status", $irisLocale),
 					description:
 						result.message ?? `Status change ${result.status} for ${rows[0].asset_name}.`,
 					variant: 'destructive'
@@ -815,7 +815,7 @@
 		} else {
 			const failed = outcomesFailed(results);
 			toast({
-				title: failed ? 'Status partly changed' : 'Status changed',
+				title: failed ? irisT("Status partly changed", $irisLocale) : irisT("Status changed", $irisLocale),
 				description: summariseOutcomes(results),
 				variant: failed ? 'destructive' : 'success'
 			});
@@ -837,7 +837,7 @@
 	let pushDisabledNote = $state('source');
 
 	const pushFailed = (description: string) => {
-		toast({ title: 'Could not push', description, variant: 'destructive' });
+		toast({ title: irisT("Could not push", $irisLocale), description, variant: 'destructive' });
 	};
 
 	const openAssetPush = (rows: ScopeAsset[]) => {
@@ -958,7 +958,7 @@
 	const runPush = async (caseIds: number[]) => {
 		const rows = await pushRun(caseIds);
 		if (rows && !rows.some((r) => r.status === 'denied' || r.status === 'error')) {
-			toast({ title: 'Pushed', description: summariseOutcomes(rows), variant: 'success' });
+			toast({ title: irisT("Pushed", $irisLocale), description: summariseOutcomes(rows), variant: 'success' });
 		}
 		return rows;
 	};
@@ -1026,7 +1026,7 @@
 				void loadIocs();
 			} else if (res.status !== 403) {
 				toast({
-					title: 'Could not remove the IOC',
+					title: irisT("Could not remove the IOC", $irisLocale),
 					description: errorMessage(res, 'The server refused the request.'),
 					variant: 'destructive'
 				});
@@ -1081,7 +1081,7 @@
 					));
 				toast({
 					title: `Created ${created.identifier}`,
-					description: tracked ? 'Tracked on the war room.' : undefined,
+					description: tracked ? irisT("Tracked on the war room.", $irisLocale) : undefined,
 					variant: 'success'
 				});
 				void loadMatrix();
@@ -1094,7 +1094,7 @@
 				);
 			} else if (res.status !== 403) {
 				toast({
-					title: 'Failed to create the vulnerability',
+					title: irisT("Failed to create the vulnerability", $irisLocale),
 					description: apiErrorMessage(res, 'Unknown error'),
 					variant: 'destructive'
 				});
@@ -1124,7 +1124,7 @@
 		if (res.ok) {
 			toast({
 				title: `${v.identifier} no longer tracked`,
-				description: row.totals.findings > 0 ? 'Its findings are kept and still listed.' : undefined
+				description: row.totals.findings > 0 ? irisT("Its findings are kept and still listed.", $irisLocale) : undefined
 			});
 			void loadMatrix();
 		}
@@ -1154,7 +1154,7 @@
 		exporting = null;
 		if (!res.ok) {
 			toast({
-				title: 'Export failed',
+				title: irisT("Export failed", $irisLocale),
 				description: res.error.message,
 				variant: 'destructive'
 			});
@@ -1365,7 +1365,7 @@
 			const out = await target.render(scope, [...keys], mode === 'csv' ? 'csv' : 'tsv');
 			if (out === null) {
 				toast({
-					title: mode === 'csv' ? 'Download failed' : 'Copy failed',
+					title: mode === 'csv' ? irisT("Download failed", $irisLocale) : irisT("Copy failed", $irisLocale),
 					description: `Could not read every page of the ${target.noun}.`,
 					variant: 'destructive'
 				});
@@ -1380,8 +1380,8 @@
 				});
 			} else {
 				toast({
-					title: 'Could not copy',
-					description: 'The browser refused access to the clipboard.',
+					title: irisT("Could not copy", $irisLocale),
+					description: irisT("The browser refused access to the clipboard.", $irisLocale),
 					variant: 'destructive'
 				});
 				return;
@@ -1415,8 +1415,7 @@
 		<div>
 			<h2 class="text-lg font-semibold">{irisT("Scope", $irisLocale)}</h2>
 			<p class="text-xs text-muted-foreground">
-				Assets and IOCs across every attached case you can access, plus those the war room holds
-				without a case. Set flags in bulk and push objects to the cases missing them.
+				{irisT("Assets and IOCs across every attached case you can access, plus those the war room holds\n\t\t\t\twithout a case. Set flags in bulk and push objects to the cases missing them.", $irisLocale)}
 			</p>
 		</div>
 		{#if canWrite}
@@ -1479,7 +1478,7 @@
 					class="h-7 w-7"
 					onclick={() => (assetView = 'table')}
 					aria-label={irisT("Table view", $irisLocale)}
-					title="Table view"
+					title={irisT("Table view", $irisLocale)}
 				>
 					<Rows3 class="h-4 w-4" />
 				</Button>
@@ -1489,7 +1488,7 @@
 					class="h-7 w-7"
 					onclick={() => (assetView = 'board')}
 					aria-label={irisT("Flag board view", $irisLocale)}
-					title="Flag board — drag a card onto a flag to set it"
+					title={irisT("Flag board — drag a card onto a flag to set it", $irisLocale)}
 					data-testid="scope-view-board"
 				>
 					<Columns3 class="h-4 w-4" />
@@ -1510,10 +1509,10 @@
 				>
 					{#if tab === 'iocs'}
 						<p class="text-xs font-semibold uppercase tracking-wider text-muted-foreground">
-							Blocklist
+							{irisT("Blocklist", $irisLocale)}
 						</p>
 						<p class="mt-1 text-2xs text-muted-foreground">
-							Every IOC of the war room and of the attached cases you can see, deduplicated.
+							{irisT("Every IOC of the war room and of the attached cases you can see, deduplicated.", $irisLocale)}
 						</p>
 						<label class="mt-3 flex items-center gap-2 text-xs" for="scope-export-red">
 							<Checkbox
@@ -1521,7 +1520,7 @@
 								checked={includeRed}
 								onCheckedChange={(v) => (includeRed = !!v)}
 							/>
-							Include TLP:RED
+							{irisT("Include TLP:RED", $irisLocale)}
 						</label>
 						<div class="mt-2 flex flex-col gap-1">
 							{#each [{ f: 'txt', l: 'Plain text (one per line)' }, { f: 'csv', l: 'CSV' }, { f: 'stix', l: 'STIX 2.1 bundle' }] as opt (opt.f)}
@@ -1551,10 +1550,10 @@
 					size="sm"
 					class="gap-1.5"
 					onclick={() => openAttach()}
-					title="Put assets of the Assets Manager in scope, with or without a case"
+					title={irisT("Put assets of the Assets Manager in scope, with or without a case", $irisLocale)}
 					data-testid="scope-registry-attach"
 				>
-					<Paperclip class="h-3.5 w-3.5" /> Attach from Assets Manager
+					<Paperclip class="h-3.5 w-3.5" /> {irisT("Attach from Assets Manager", $irisLocale)}
 				</Button>
 			{/if}
 
@@ -1567,7 +1566,7 @@
 						onclick={() => (trackOpen = true)}
 						data-testid="scope-vuln-track-open"
 					>
-						<Pin class="h-3.5 w-3.5" /> Track vulnerability
+						<Pin class="h-3.5 w-3.5" /> {irisT("Track vulnerability", $irisLocale)}
 					</Button>
 				{/if}
 				<Button
@@ -1577,7 +1576,7 @@
 					onclick={() => (vulnFormOpen = true)}
 					data-testid="scope-vuln-new"
 				>
-					<Plus class="h-3.5 w-3.5" /> New vulnerability
+					<Plus class="h-3.5 w-3.5" /> {irisT("New vulnerability", $irisLocale)}
 				</Button>
 				<Button
 					size="sm"
@@ -1586,7 +1585,7 @@
 					disabled={cases.length === 0}
 					data-testid="scope-vuln-record"
 				>
-					<ShieldPlus class="h-3.5 w-3.5" /> Record on assets
+					<ShieldPlus class="h-3.5 w-3.5" /> {irisT("Record on assets", $irisLocale)}
 				</Button>
 			{/if}
 		</div>
@@ -1602,10 +1601,10 @@
 					value={search}
 					oninput={(e) => onSearch((e.target as HTMLInputElement).value)}
 					placeholder={tab === 'assets'
-						? 'Filter by name, IP, domain, tags…'
+						? irisT("Filter by name, IP, domain, tags…", $irisLocale)
 						: tab === 'vulnerabilities'
-							? 'Filter by identifier or title…'
-							: 'Filter by value, description, tags…'}
+							? irisT("Filter by identifier or title…", $irisLocale)
+							: irisT("Filter by value, description, tags…", $irisLocale)}
 					class="h-8 pl-7 text-xs"
 					aria-label={irisT("Search", $irisLocale)}
 				/>
@@ -1621,8 +1620,8 @@
 					onValueChange={(v) => {
 						caseFilter = v && v !== 'all' ? Number(v) : null;
 					}}
-					placeholder="All cases"
-					searchPlaceholder="Search #id, name…"
+					placeholder={irisT("All cases", $irisLocale)}
+					searchPlaceholder={irisT("Search #id, name…", $irisLocale)}
 					aria-label={irisT("Filter by case", $irisLocale)}
 				/>
 			</div>
@@ -1639,7 +1638,7 @@
 							customerFilter = v && v !== 'all' ? Number(v) : null;
 						}}
 						placeholder={irisT("All customers", $irisLocale)}
-						searchPlaceholder="Search customers…"
+						searchPlaceholder={irisT("Search customers…", $irisLocale)}
 						aria-label={irisT("Filter by customer", $irisLocale)}
 					/>
 				</div>
@@ -1669,12 +1668,12 @@
 						checked={compromisedOnly}
 						onCheckedChange={(v) => (compromisedOnly = !!v)}
 					/>
-					<span class="text-muted-foreground">Compromised only</span>
+					<span class="text-muted-foreground">{irisT("Compromised only", $irisLocale)}</span>
 				</label>
 
 				{#if canReadVulns}
 					<label class="flex shrink-0 items-center gap-1.5 text-2xs" for="scope-filter-vulnerable">
-						<span class="text-muted-foreground">Vulnerable</span>
+						<span class="text-muted-foreground">{irisT("Vulnerable", $irisLocale)}</span>
 						<select
 							id="scope-filter-vulnerable"
 							class="h-8 rounded-md border bg-background px-2 text-xs"
@@ -1697,11 +1696,11 @@
 							applyVulnerabilityFilter(vulnerabilityInput);
 						}}
 					>
-						<label class="text-muted-foreground" for="scope-filter-vulnerability">Vuln ID</label>
+						<label class="text-muted-foreground" for="scope-filter-vulnerability">{irisT("Vuln ID", $irisLocale)}</label>
 						<Input
 							id="scope-filter-vulnerability"
 							class="h-8 w-40 font-mono text-xs"
-							placeholder="CVE-2024-3400"
+							placeholder={irisT("CVE-2024-3400", $irisLocale)}
 							list="scope-vuln-identifiers"
 							bind:value={vulnerabilityInput}
 							onchange={() => applyVulnerabilityFilter(vulnerabilityInput)}
@@ -1718,7 +1717,7 @@
 								class="text-muted-foreground transition-colors hover:text-foreground"
 								onclick={() => applyVulnerabilityFilter(null)}
 								aria-label={irisT("Clear the vulnerability filter", $irisLocale)}
-								title="Clear the vulnerability filter"
+								title={irisT("Clear the vulnerability filter", $irisLocale)}
 							>
 								<XIcon class="h-3 w-3" />
 							</button>
@@ -1766,8 +1765,7 @@
 		>
 			<AlertTriangle class="mt-0.5 h-3.5 w-3.5 shrink-0" aria-hidden="true" />
 			<p>
-				{irisT("Only the first", $irisLocale)} {truncatedLimit ?? ''} rows are shown. Narrow the search or filter by case to
-				see the rest.
+				{irisT("Only the first", $irisLocale)} {truncatedLimit ?? ''} {irisT("rows are shown. Narrow the search or filter by case to\n\t\t\t\tsee the rest.", $irisLocale)}
 			</p>
 		</div>
 	{/if}
@@ -1801,7 +1799,7 @@
 				<span class="font-medium">{selectedAssets.length} {irisT("selected", $irisLocale)}</span>
 				<span class="text-muted-foreground">
 					{irisT("in", $irisLocale)} {selectedCaseCount}
-					{selectedCaseCount === 1 ? 'case' : 'cases'}
+					{selectedCaseCount === 1 ? irisT("case", $irisLocale) : irisT("cases", $irisLocale)}
 				</span>
 				<div class="ml-auto flex items-center gap-1.5">
 					{#if canWrite}
@@ -1811,12 +1809,12 @@
 							class="h-7 gap-1.5 text-xs"
 							onclick={() => openFlag(selectedAssetRows)}
 						>
-							<Flag class="h-3.5 w-3.5" /> Set flags
+							<Flag class="h-3.5 w-3.5" /> {irisT("Set flags", $irisLocale)}
 						</Button>
 						<ScopeStatusMenu
 							kind="compromise"
 							onSelect={(id) => setStatus(selectedAssetRows, { asset_compromise_status_id: id })}
-							label="Set the compromise status of the selected assets"
+							label={irisT("Set the compromise status of the selected assets", $irisLocale)}
 							triggerClass={STATUS_BUTTON}
 						>
 							<ShieldAlert class="h-3.5 w-3.5" /> {irisT("Compromise", $irisLocale)}
@@ -1825,7 +1823,7 @@
 							kind="analysis"
 							{analysisStatuses}
 							onSelect={(id) => setStatus(selectedAssetRows, { analysis_status_id: id })}
-							label="Set the analysis status of the selected assets"
+							label={irisT("Set the analysis status of the selected assets", $irisLocale)}
 							triggerClass={STATUS_BUTTON}
 						>
 							<ListChecks class="h-3.5 w-3.5" /> {irisT("Analysis", $irisLocale)}
@@ -1836,7 +1834,7 @@
 							class="h-7 gap-1.5 text-xs"
 							onclick={() => openAssetPush(selectedAssetRows)}
 						>
-							<Send class="h-3.5 w-3.5" /> Push to cases
+							<Send class="h-3.5 w-3.5" /> {irisT("Push to cases", $irisLocale)}
 						</Button>
 					{/if}
 					{#if canRecord && canReadVulns}
@@ -1847,7 +1845,7 @@
 							onclick={() => openRecord(selectedAssetRows)}
 							data-testid="scope-assets-record-vuln"
 						>
-							<ShieldPlus class="h-3.5 w-3.5" /> Record vulnerability
+							<ShieldPlus class="h-3.5 w-3.5" /> {irisT("Record vulnerability", $irisLocale)}
 						</Button>
 					{/if}
 					<Button
@@ -1871,9 +1869,8 @@
 		{:else if cases.length === 0 && (assetView === 'board' || attached.length === 0)}
 			<div class="flex flex-1 flex-col items-center justify-center gap-2 text-center">
 				<p class="text-sm text-muted-foreground">
-					No attached case you can access. Attach cases from the Cases tab first{#if attachedAllowed && canWrite},
-						or attach assets from the Assets Manager{#if canCreateRegistry}
-							— or create them there with Add asset{/if}{/if}.
+					{irisT("No attached case you can access. Attach cases from the Cases tab first", $irisLocale)}{#if attachedAllowed && canWrite}{irisT(",\n\t\t\t\t\t\tor attach assets from the Assets Manager", $irisLocale)}{#if canCreateRegistry}
+							{irisT("— or create them there with Add asset", $irisLocale)}{/if}{/if}.
 				</p>
 			</div>
 		{:else if assetView === 'board'}
@@ -1913,7 +1910,7 @@
 			/>
 			{#if attachedTruncated && attachedRows.length > 0}
 				<p class="text-2xs text-amber-700 dark:text-amber-300">
-					Only the most recent assets attached from the Assets Manager are listed.
+					{irisT("Only the most recent assets attached from the Assets Manager are listed.", $irisLocale)}
 				</p>
 			{/if}
 		{/if}
@@ -1941,7 +1938,7 @@
 							class="h-7 gap-1.5 text-xs"
 							onclick={() => openIocPush(selectedIocRows)}
 						>
-							<Send class="h-3.5 w-3.5" /> Push to cases
+							<Send class="h-3.5 w-3.5" /> {irisT("Push to cases", $irisLocale)}
 						</Button>
 					{/if}
 					<Button variant="ghost" size="sm" class="h-7 text-xs" onclick={() => (selectedIocs = [])}>
@@ -1960,11 +1957,11 @@
 		{:else if cases.length === 0 && iocRows.length === 0 && debouncedSearch.trim() === ''}
 			<div class="flex flex-1 flex-col items-center justify-center gap-2 text-center">
 				<p class="text-sm text-muted-foreground">
-					No IOC in the war room nor in an attached case you can access.
+					{irisT("No IOC in the war room nor in an attached case you can access.", $irisLocale)}
 				</p>
 				{#if canWrite}
 					<p class="text-xs text-muted-foreground">
-						Add one with Add IOC — no case needed — or attach cases from the Cases tab.
+						{irisT("Add one with Add IOC — no case needed — or attach cases from the Cases tab.", $irisLocale)}
 					</p>
 				{/if}
 			</div>

@@ -188,6 +188,7 @@ class OpenAIProvider(LLMProvider):
             prompt_tokens: int | None = None
             completion_tokens: int | None = None
             cache_read_tokens: int | None = None
+            cache_creation_tokens: int | None = None
 
             for chunk in _iter_openai_chunks(resp):
                 usage = chunk.get('usage')
@@ -196,8 +197,9 @@ class OpenAIProvider(LLMProvider):
                     completion_tokens = usage.get('completion_tokens')
                     # Cache hits (`prompt_tokens_details.cached_tokens`) —
                     # emitted on models with automatic prompt caching. OpenAI
-                    # has no cache-write concept, so `cache_creation_tokens`
-                    # stays None here.
+                    # compatible providers may also report cache writes.
+                    if usage.get('cache_creation_input_tokens') is not None:
+                        cache_creation_tokens = usage['cache_creation_input_tokens']
                     details = usage.get('prompt_tokens_details') or {}
                     if details.get('cached_tokens') is not None:
                         cache_read_tokens = details['cached_tokens']
@@ -266,6 +268,7 @@ class OpenAIProvider(LLMProvider):
                 prompt_tokens=prompt_tokens,
                 completion_tokens=completion_tokens,
                 cache_read_tokens=cache_read_tokens,
+                cache_creation_tokens=cache_creation_tokens,
             )
         finally:
             resp.close()

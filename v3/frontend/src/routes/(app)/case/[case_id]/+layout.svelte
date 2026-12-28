@@ -188,19 +188,19 @@
 			// submitted is a real check, not just a non-null one.
 			if (res == null || (res.closing_note ?? null) !== expected) {
 				toast({
-					title: closing ? 'Failed to close case' : 'Failed to save closing note',
+					title: closing ? irisT("Failed to close case", $irisLocale) : irisT("Failed to save closing note", $irisLocale),
 					variant: 'destructive'
 				});
 				return;
 			}
 
 			toast({
-				title: closing ? `Case #${id} closed` : 'Closing note saved',
+				title: closing ? `Case #${id} closed` : irisT("Closing note saved", $irisLocale),
 				variant: 'success'
 			});
 		} catch (err) {
 			toast({
-				title: closing ? 'Failed to close case' : 'Failed to save closing note',
+				title: closing ? irisT("Failed to close case", $irisLocale) : irisT("Failed to save closing note", $irisLocale),
 				description: (err as Error).message,
 				variant: 'destructive'
 			});
@@ -364,18 +364,18 @@
 </script>
 
 {#snippet caseMenuItems()}
-	<DropdownMenuLabel>Reports</DropdownMenuLabel>
+	<DropdownMenuLabel>{irisT("Reports", $irisLocale)}</DropdownMenuLabel>
 	<DropdownMenuItem
 		onclick={() => openReport('Investigation')}
 		data-testid="case-menu-generate-report"
 	>
-		<ClipboardPasteIcon class="mr-2 size-4" /> Generate report
+		<ClipboardPasteIcon class="mr-2 size-4" /> {irisT("Generate report", $irisLocale)}
 	</DropdownMenuItem>
 	<DropdownMenuItem
 		onclick={() => openReport('Activities')}
 		data-testid="case-menu-activity-report"
 	>
-		<ChartLineIcon class="mr-2 size-4" /> Activity report
+		<ChartLineIcon class="mr-2 size-4" /> {irisT("Activity report", $irisLocale)}
 	</DropdownMenuItem>
 
 	{#if caseAccess.canEdit()}

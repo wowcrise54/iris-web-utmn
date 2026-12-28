@@ -86,7 +86,7 @@
 					{openCount}
 				</span>
 			{:else}
-				<span class="text-muted-foreground">none open</span>
+				<span class="text-muted-foreground">{irisT("none open", $irisLocale)}</span>
 			{/if}
 		</button>
 
@@ -109,7 +109,7 @@
 								class="transition-transform {historyOpen ? 'rotate-90' : ''}"
 							/>
 							<HistoryIcon size={11} />
-							History ({history.length})
+							{irisT("History (", $irisLocale)}{history.length})
 						</button>
 						{#if historyOpen}
 							<div class="mt-1 flex flex-col gap-1 opacity-90">

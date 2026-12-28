@@ -183,7 +183,7 @@
 		if (res.ok && res.data && typeof res.data !== 'string') {
 			const joined = res.data.auto_added_room_member_ids?.length ?? 0;
 			toast({
-				title: 'Team imported',
+				title: irisT("Team imported", $irisLocale),
 				description: joined
 					? `${joined} user${joined === 1 ? '' : 's'} also joined the war room as responder.`
 					: undefined
@@ -191,7 +191,7 @@
 			importOpen = false;
 			load();
 		} else {
-			toast({ title: 'Could not import the group', variant: 'destructive' });
+			toast({ title: irisT("Could not import the group", $irisLocale), variant: 'destructive' });
 		}
 	};
 
@@ -214,11 +214,11 @@
 		});
 		saving = false;
 		if (res.ok) {
-			toast({ title: 'Team updated' });
+			toast({ title: irisT("Team updated", $irisLocale) });
 			editOpen = false;
 			load();
 		} else {
-			toast({ title: 'Could not update team', variant: 'destructive' });
+			toast({ title: irisT("Could not update team", $irisLocale), variant: 'destructive' });
 		}
 	};
 
@@ -326,10 +326,10 @@
 		</div>
 		<div class="flex items-center gap-2">
 			<Button variant="outline" onclick={openImport}>
-				<Import class="mr-1 h-4 w-4" /> Import from group
+				<Import class="mr-1 h-4 w-4" /> {irisT("Import from group", $irisLocale)}
 			</Button>
 			<Button onclick={openCreate}>
-				<Plus class="mr-1 h-4 w-4" /> New team
+				<Plus class="mr-1 h-4 w-4" /> {irisT("New team", $irisLocale)}
 			</Button>
 		</div>
 	</div>
@@ -342,7 +342,7 @@
 		</div>
 	{:else if teams.length === 0}
 		<p class="text-sm text-muted-foreground">
-			No teams yet. Create one, or import an IRIS group, to start grouping people for @-mentions.
+			{irisT("No teams yet. Create one, or import an IRIS group, to start grouping people for @-mentions.", $irisLocale)}
 		</p>
 	{:else}
 		<ul class="flex flex-col gap-2">
@@ -562,10 +562,9 @@
 <Dialog bind:open={importOpen}>
 	<DialogContent class="sm:max-w-lg">
 		<DialogHeader>
-			<DialogTitle>Import from group</DialogTitle>
+			<DialogTitle>{irisT("Import from group", $irisLocale)}</DialogTitle>
 			<DialogDescription>
-				Creates a team with the group's active members. The team is a copy: edit it for this war
-				room as you like, the group itself is left untouched.
+				{irisT("Creates a team with the group's active members. The team is a copy: edit it for this war\n\t\t\t\troom as you like, the group itself is left untouched.", $irisLocale)}
 			</DialogDescription>
 		</DialogHeader>
 		<div class="flex flex-col gap-3 py-2">
@@ -576,7 +575,7 @@
 				<Input
 					value={groupSearch}
 					oninput={(e) => (groupSearch = (e.target as HTMLInputElement).value)}
-					placeholder="Search groups"
+					placeholder={irisT("Search groups", $irisLocale)}
 					class="pl-7"
 				/>
 			</div>
@@ -588,7 +587,7 @@
 						{/each}
 					</div>
 				{:else if groupCandidates.length === 0}
-					<div class="p-3 text-center text-xs text-muted-foreground">No matching groups.</div>
+					<div class="p-3 text-center text-xs text-muted-foreground">{irisT("No matching groups.", $irisLocale)}</div>
 				{:else}
 					<ul>
 						{#each groupCandidates as g (g.group_id)}
@@ -611,7 +610,7 @@
 										{/if}
 									</span>
 									<span class="shrink-0 text-2xs text-muted-foreground">
-										{g.member_ids.length} member{g.member_ids.length === 1 ? '' : 's'}
+										{g.member_ids.length} {irisT("member", $irisLocale)}{g.member_ids.length === 1 ? '' : 's'}
 									</span>
 								</button>
 							</li>
@@ -622,7 +621,7 @@
 			{#if selectedGroup}
 				<div>
 					<label class="text-xs font-medium text-muted-foreground" for="import-team-name">
-						Team name
+						{irisT("Team name", $irisLocale)}
 					</label>
 					<Input
 						id="import-team-name"
@@ -633,7 +632,7 @@
 				</div>
 				<div>
 					<label class="text-xs font-medium text-muted-foreground" for="import-team-color">
-						Color
+						{irisT("Color", $irisLocale)}
 					</label>
 					<input
 						id="import-team-color"
@@ -647,18 +646,17 @@
 					<p
 						class="rounded-md border border-amber-500/30 bg-amber-500/5 px-2.5 py-1.5 text-2xs text-amber-800 dark:text-amber-300"
 					>
-						{outside} member{outside === 1 ? " isn't" : "s aren't"} in this war room yet and will be
-						added to it as <span class="font-medium">responder</span>.
+						{outside} {irisT("member", $irisLocale)}{outside === 1 ? irisT(" isn't", $irisLocale) : irisT("s aren't", $irisLocale)} {irisT("in this war room yet and will be\n\t\t\t\t\t\tadded to it as", $irisLocale)} <span class="font-medium">{irisT("responder", $irisLocale)}</span>.
 					</p>
 				{/if}
 			{/if}
 		</div>
 		<DialogFooter>
 			<Button variant="ghost" onclick={() => (importOpen = false)} disabled={importing}>
-				Cancel
+				{irisT("Cancel", $irisLocale)}
 			</Button>
 			<Button onclick={submitImport} disabled={importing || !selectedGroup || !importName.trim()}>
-				{importing ? 'Importing…' : 'Import'}
+				{importing ? irisT("Importing…", $irisLocale) : irisT("Import", $irisLocale)}
 			</Button>
 		</DialogFooter>
 	</DialogContent>
@@ -667,12 +665,12 @@
 <Dialog bind:open={editOpen}>
 	<DialogContent class="sm:max-w-md">
 		<DialogHeader>
-			<DialogTitle>Edit @{editTarget?.name ?? ''}</DialogTitle>
-			<DialogDescription>Changes apply to this war room only.</DialogDescription>
+			<DialogTitle>{irisT("Edit @", $irisLocale)}{editTarget?.name ?? ''}</DialogTitle>
+			<DialogDescription>{irisT("Changes apply to this war room only.", $irisLocale)}</DialogDescription>
 		</DialogHeader>
 		<div class="flex flex-col gap-3 py-2">
 			<div>
-				<label class="text-xs font-medium text-muted-foreground" for="edit-team-name"> Name </label>
+				<label class="text-xs font-medium text-muted-foreground" for="edit-team-name"> {irisT("Name", $irisLocale)} </label>
 				<Input
 					id="edit-team-name"
 					value={editName}
@@ -682,7 +680,7 @@
 			</div>
 			<div>
 				<label class="text-xs font-medium text-muted-foreground" for="edit-team-description">
-					Description
+					{irisT("Description", $irisLocale)}
 				</label>
 				<Textarea
 					id="edit-team-description"
@@ -693,7 +691,7 @@
 			</div>
 			<div>
 				<label class="text-xs font-medium text-muted-foreground" for="edit-team-color">
-					Color
+					{irisT("Color", $irisLocale)}
 				</label>
 				<input
 					id="edit-team-color"
@@ -704,9 +702,9 @@
 			</div>
 		</div>
 		<DialogFooter>
-			<Button variant="ghost" onclick={() => (editOpen = false)} disabled={saving}>Cancel</Button>
+			<Button variant="ghost" onclick={() => (editOpen = false)} disabled={saving}>{irisT("Cancel", $irisLocale)}</Button>
 			<Button onclick={submitEdit} disabled={saving || !editName.trim()}>
-				{saving ? 'Saving…' : 'Save'}
+				{saving ? irisT("Saving…", $irisLocale) : irisT("Save", $irisLocale)}
 			</Button>
 		</DialogFooter>
 	</DialogContent>

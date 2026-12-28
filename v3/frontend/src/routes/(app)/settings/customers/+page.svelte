@@ -749,7 +749,7 @@
 							</dd>
 						</div>
 						<div class="sm:col-span-2">
-							<dt class="text-2xs uppercase tracking-wide text-muted-foreground">Key/values</dt>
+							<dt class="text-2xs uppercase tracking-wide text-muted-foreground">{irisT("Key/values", $irisLocale)}</dt>
 							{#if Object.keys(selectedCustomer.customer_key_values ?? {}).length === 0}
 								<dd>—</dd>
 							{:else}
@@ -945,9 +945,9 @@
 			: 'flex max-h-[85vh] flex-col sm:max-w-lg'}
 	>
 		<Dialog.Header>
-			<Dialog.Title>Edit customer</Dialog.Title>
+			<Dialog.Title>{irisT("Edit customer", $irisLocale)}</Dialog.Title>
 			<Dialog.Description>
-				Update the customer's name, description, SLA or key/values.
+				{irisT("Update the customer's name, description, SLA or key/values.", $irisLocale)}
 			</Dialog.Description>
 		</Dialog.Header>
 
@@ -997,7 +997,7 @@
 			-->
 			<div class="flex flex-col gap-1">
 				<div class="flex items-center justify-between">
-					<span class="text-2xs uppercase tracking-wide text-muted-foreground">Key/values</span>
+					<span class="text-2xs uppercase tracking-wide text-muted-foreground">{irisT("Key/values", $irisLocale)}</span>
 					<Button
 						variant="ghost"
 						size="sm"
@@ -1006,19 +1006,17 @@
 						disabled={editBusy || editKeyValues.length >= KEY_VALUE_MAX_ENTRIES}
 					>
 						<PlusIcon size={12} class="mr-1" />
-						Add
+						{irisT("Add", $irisLocale)}
 					</Button>
 				</div>
 				<p class="text-2xs text-muted-foreground">
-					Per-customer settings such as a tenant ID, readable by workflows and the assistant. Not
-					for secrets: every user who can read customers sees them; keep credentials in the
-					keystore.
+					{irisT("Per-customer settings such as a tenant ID, readable by workflows and the assistant. Not\n\t\t\t\t\tfor secrets: every user who can read customers sees them; keep credentials in the\n\t\t\t\t\tkeystore.", $irisLocale)}
 				</p>
 				{#each editKeyValues as row, index (index)}
 					<div class="flex items-center gap-1.5">
 						<Input
 							class="h-8 w-2/5 font-mono text-xs"
-							placeholder="ENTRA_TENANT_ID"
+							placeholder={irisT("ENTRA_TENANT_ID", $irisLocale)}
 							aria-label={irisT("Key", $irisLocale)}
 							maxlength={64}
 							bind:value={row.key}
@@ -1089,7 +1087,7 @@
 				{contactEditingId == null ? irisT("Add contact", $irisLocale) : irisT("Edit contact", $irisLocale)}
 			</Dialog.Title>
 			<Dialog.Description>
-				{irisT("Contact info for", $irisLocale)} {selectedCustomer?.customer_name ?? 'the customer'}.
+				{irisT("Contact info for", $irisLocale)} {selectedCustomer?.customer_name ?? irisT("the customer", $irisLocale)}.
 			</Dialog.Description>
 		</Dialog.Header>
 
@@ -1186,6 +1184,6 @@
 	bind:open={confirmOpen}
 	title={confirmTitle}
 	message={confirmMessage}
-	confirmText="Remove"
+	confirmText={irisT("Remove", $irisLocale)}
 	onConfirm={runConfirm}
 />

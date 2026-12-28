@@ -179,7 +179,7 @@
 						value={classificationId}
 						options={classificationOptions}
 						placeholder={irisT("Classification", $irisLocale)}
-						searchPlaceholder="Search classification..."
+						searchPlaceholder={irisT("Search classification...", $irisLocale)}
 						onChange={(value) => (classificationId = value as string)}
 					/>
 				</div>
@@ -191,7 +191,7 @@
 						value={severityId}
 						options={severityOptions}
 						placeholder={irisT("Severity", $irisLocale)}
-						searchPlaceholder="Search severity..."
+						searchPlaceholder={irisT("Search severity...", $irisLocale)}
 						onChange={(value) => (severityId = value as string)}
 					/>
 				</div>

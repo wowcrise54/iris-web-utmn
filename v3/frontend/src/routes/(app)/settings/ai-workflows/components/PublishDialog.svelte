@@ -69,7 +69,7 @@
 		publishing = false;
 		if (!res.ok) {
 			toast({
-				title: 'Publish failed',
+				title: irisT("Publish failed", $irisLocale),
 				description: describeApiError(res.data, res.error?.message ?? 'Request failed'),
 				variant: 'destructive'
 			});
@@ -81,7 +81,7 @@
 			title: `“${entry.name}” published to the library`,
 			description: replaced
 				? `${replaced} literal credential${replaced > 1 ? 's were' : ' was'} replaced by keystore references.`
-				: 'Every user who can read workflows can now add a copy of it.',
+				: irisT("Every user who can read workflows can now add a copy of it.", $irisLocale),
 			variant: replaced ? 'warning' : 'success'
 		});
 		open = false;
@@ -93,18 +93,16 @@
 	<Dialog.Content class="sm:max-w-[520px]">
 		<Dialog.Header>
 			<Dialog.Title class="flex items-center gap-2 text-sm">
-				<LibraryIcon size={14} /> Publish “{workflowName}” to the library
+				<LibraryIcon size={14} /> {irisT("Publish “", $irisLocale)}{workflowName}{irisT("” to the library", $irisLocale)}
 			</Dialog.Title>
 			<Dialog.Description class="text-xs">
-				Every user who can read workflows will be able to add a copy of it. The published workflow
-				holds no secret (keystore references are kept, literal credentials become references), no
-				owner and no customer scope. You can change or remove it later from the library.
+				{irisT("Every user who can read workflows will be able to add a copy of it. The published workflow\n\t\t\t\tholds no secret (keystore references are kept, literal credentials become references), no\n\t\t\t\towner and no customer scope. You can change or remove it later from the library.", $irisLocale)}
 			</Dialog.Description>
 		</Dialog.Header>
 		<form class="flex flex-col gap-3" onsubmit={submit} data-testid="wf-publish-dialog">
 			{#if dirty}
 				<p class="rounded-md border border-amber-500/50 bg-amber-500/10 p-2 text-2xs">
-					You have unsaved changes: the last saved version is published.
+					{irisT("You have unsaved changes: the last saved version is published.", $irisLocale)}
 				</p>
 			{/if}
 			<label class="flex flex-col gap-1">
@@ -134,7 +132,7 @@
 				</datalist>
 			</label>
 			<label class="flex flex-col gap-1">
-				<span class={LABEL_CLASS}>Description (what it does, what it needs)</span>
+				<span class={LABEL_CLASS}>{irisT("Description (what it does, what it needs)", $irisLocale)}</span>
 				<Textarea
 					class="min-h-24 text-xs"
 					bind:value={description}
@@ -151,7 +149,7 @@
 					disabled={publishing || !name.trim()}
 					data-testid="wf-publish-submit"
 				>
-					{publishing ? 'Publishing…' : 'Publish'}
+					{publishing ? irisT("Publishing…", $irisLocale) : irisT("Publish", $irisLocale)}
 				</Button>
 			</Dialog.Footer>
 		</form>

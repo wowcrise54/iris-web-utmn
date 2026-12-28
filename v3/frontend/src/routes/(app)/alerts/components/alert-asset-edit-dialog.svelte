@@ -118,7 +118,7 @@
 							value={form.asset_type_id != null ? String(form.asset_type_id) : ''}
 							options={assetTypeOptions}
 							placeholder={irisT("Select type", $irisLocale)}
-							searchPlaceholder="Search type..."
+							searchPlaceholder={irisT("Search type...", $irisLocale)}
 							onChange={(value) => (form.asset_type_id = value ? Number(value) : null)}
 						/>
 					</div>
@@ -172,7 +172,7 @@
 					<Textarea
 						id="alert-asset-enrichment"
 						class="min-h-32 w-full font-mono text-xs"
-						placeholder={'{\n  "source": "value"\n}'}
+						placeholder={irisT("{\n  \"source\": \"value\"\n}", $irisLocale)}
 						aria-invalid={!enrichment.ok}
 						bind:value={form.asset_enrichment}
 					/>

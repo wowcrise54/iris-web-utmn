@@ -191,7 +191,7 @@
 		navigator.clipboard
 			.writeText(text)
 			.then(() => toast({ title, variant: 'success' }))
-			.catch(() => toast({ title: 'Could not copy link', variant: 'destructive' }));
+			.catch(() => toast({ title: irisT("Could not copy link", $irisLocale), variant: 'destructive' }));
 	};
 </script>
 
@@ -317,7 +317,7 @@
 				<button
 					type="button"
 					class={hoverAction}
-					title={event.event_is_flagged ? 'Unflag' : 'Flag'}
+					title={event.event_is_flagged ? irisT("Unflag", $irisLocale) : irisT("Flag", $irisLocale)}
 					aria-label={irisT("{value1} event {value2}", $irisLocale, { value1: (event.event_is_flagged ? 'Unflag' : 'Flag'), value2: (event.event_id) })}
 					onclick={() => onFlag(event.event_id, !event.event_is_flagged)}
 				>
@@ -360,7 +360,7 @@
 										<button
 											type="button"
 											class="inline-flex size-4 items-center justify-center rounded hover:bg-muted"
-											title="Narrow the search to this value"
+											title={irisT("Narrow the search to this value", $irisLocale)}
 											aria-label={irisT("Search {value1} {value2}", $irisLocale, { value1: (row.label), value2: (row.value) })}
 											onclick={() => onClause(row.alias ?? '', row.clauseValue ?? row.value, false)}
 										>
@@ -369,7 +369,7 @@
 										<button
 											type="button"
 											class="inline-flex size-4 items-center justify-center rounded hover:bg-muted"
-											title="Exclude this value"
+											title={irisT("Exclude this value", $irisLocale)}
 											aria-label={irisT("Exclude {value1} {value2}", $irisLocale, { value1: (row.label), value2: (row.value) })}
 											onclick={() => onClause(row.alias ?? '', row.clauseValue ?? row.value, true)}
 										>
@@ -386,7 +386,7 @@
 			{#if raw}
 				<div>
 					<div class="mb-1 text-2xs font-medium uppercase tracking-wider text-muted-foreground">
-						Raw data
+						{irisT("Raw data", $irisLocale)}
 					</div>
 					<pre
 						class="max-h-64 overflow-auto whitespace-pre-wrap break-all rounded-md border bg-muted/40 p-2 font-mono text-2xs">{raw}</pre>
@@ -401,7 +401,7 @@
 					disabled={loadingFull}
 					onclick={loadFull}
 				>
-					{loadingFull ? 'Loading…' : 'This event was cut for the list — show it whole'}
+					{loadingFull ? irisT("Loading…", $irisLocale) : irisT("This event was cut for the list — show it whole", $irisLocale)}
 				</Button>
 			{/if}
 
@@ -424,7 +424,7 @@
 						<FlagIcon
 							class={`mr-1 size-3.5 ${event.event_is_flagged ? 'fill-red-500 text-red-500' : ''}`}
 						/>
-						{event.event_is_flagged ? 'Unflag' : 'Flag'}
+						{event.event_is_flagged ? irisT("Unflag", $irisLocale) : irisT("Flag", $irisLocale)}
 					</Button>
 				{/if}
 				<Button
@@ -442,7 +442,7 @@
 						class="h-7 text-xs"
 						onclick={() => onAddChild(event.event_id)}
 					>
-						<GitBranchPlusIcon class="mr-1 size-3.5" /> Add child
+						<GitBranchPlusIcon class="mr-1 size-3.5" /> {irisT("Add child", $irisLocale)}
 					</Button>
 				{/if}
 
@@ -468,7 +468,7 @@
 							<FileSymlinkIcon class="mr-2 size-3.5" /> {irisT("Markdown link", $irisLocale)}
 						</DropdownMenuItem>
 						<DropdownMenuItem onclick={() => goto(getGraphUrlForEvents([event.event_id]))}>
-							<SplineIcon class="mr-2 size-3.5" /> Show in graph
+							<SplineIcon class="mr-2 size-3.5" /> {irisT("Show in graph", $irisLocale)}
 						</DropdownMenuItem>
 						{#if canEdit}
 							<DropdownMenuItem onclick={() => onDuplicate(event.event_id)}>

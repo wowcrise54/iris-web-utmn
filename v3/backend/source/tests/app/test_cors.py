@@ -18,8 +18,8 @@
 
 from unittest import TestCase
 
-from flask import Flask
-from flask import Response
+from app.web import IRISApp as Flask
+from app.web import Response
 
 from app.cors import apply_cors_headers
 from app.cors import is_origin_allowed
@@ -119,7 +119,7 @@ class TestApplyCorsHeaders(TestCase):
 
     def test_apply_cors_headers_should_echo_an_allowed_custom_domain(self):
         with _request(origin=_CUSTOM):
-            from flask import request
+            from app.web import request
             response = apply_cors_headers(Response(), request, _ALIASES)
         self.assertEqual(_CUSTOM, response.headers['Access-Control-Allow-Origin'])
         self.assertEqual('true', response.headers['Access-Control-Allow-Credentials'])
@@ -128,19 +128,19 @@ class TestApplyCorsHeaders(TestCase):
         # Two `Access-Control-Allow-Origin` headers on one response make
         # browsers reject it outright.
         with _request(origin=_CUSTOM):
-            from flask import request
+            from app.web import request
             response = apply_cors_headers(Response(), request, _ALIASES)
         self.assertEqual(1, len(response.headers.getlist('Access-Control-Allow-Origin')))
 
     def test_apply_cors_headers_should_vary_on_origin(self):
         with _request(origin=_CUSTOM):
-            from flask import request
+            from app.web import request
             response = apply_cors_headers(Response(), request, _ALIASES)
         self.assertIn('Origin', response.headers.get('Vary', ''))
 
     def test_apply_cors_headers_should_stay_silent_for_an_unlisted_origin(self):
         with _request(origin='https://evil.example'):
-            from flask import request
+            from app.web import request
             response = apply_cors_headers(Response(), request, _ALIASES)
         self.assertNotIn('Access-Control-Allow-Origin', response.headers)
 
@@ -148,14 +148,14 @@ class TestApplyCorsHeaders(TestCase):
         # `*` plus credentials is a spec violation browsers reject, so
         # claiming it would break the very request it means to allow.
         with _request(origin=_CUSTOM):
-            from flask import request
+            from app.web import request
             response = apply_cors_headers(Response(), request, ['*'])
         self.assertEqual('*', response.headers['Access-Control-Allow-Origin'])
         self.assertNotIn('Access-Control-Allow-Credentials', response.headers)
 
     def test_apply_cors_headers_should_expose_the_request_id(self):
         with _request(origin=_CUSTOM):
-            from flask import request
+            from app.web import request
             response = apply_cors_headers(Response(), request, _ALIASES)
         self.assertIn('X-Request-Id', response.headers['Access-Control-Expose-Headers'])
 
@@ -164,7 +164,7 @@ class TestPreflightResponse(TestCase):
 
     def test_preflight_response_should_answer_a_preflight_from_a_custom_domain(self):
         with _request(origin=_CUSTOM, method='OPTIONS', request_method='PATCH'):
-            from flask import request
+            from app.web import request
             response = preflight_response(request, _ALIASES)
         self.assertIsNotNone(response)
         self.assertEqual(204, response.status_code)
@@ -174,18 +174,18 @@ class TestPreflightResponse(TestCase):
     def test_preflight_response_should_echo_the_requested_headers(self):
         with _request(origin=_CUSTOM, method='OPTIONS', request_method='POST',
                       request_headers='authorization, x-request-id'):
-            from flask import request
+            from app.web import request
             response = preflight_response(request, _ALIASES)
         self.assertEqual('authorization, x-request-id',
                          response.headers['Access-Control-Allow-Headers'])
 
     def test_preflight_response_should_ignore_a_plain_options_request(self):
         with _request(origin=_CUSTOM, method='OPTIONS'):
-            from flask import request
+            from app.web import request
             self.assertIsNone(preflight_response(request, _ALIASES))
 
     def test_preflight_response_should_ignore_an_unlisted_origin(self):
         with _request(origin='https://evil.example', method='OPTIONS',
                       request_method='POST'):
-            from flask import request
+            from app.web import request
             self.assertIsNone(preflight_response(request, _ALIASES))

@@ -220,7 +220,7 @@
 		if (!(await caseTasks.removeTask(taskId, { fetch }))) {
 			toast({
 				title: irisT("Failed to delete task", $irisLocale),
-				description: caseTasks.mutation.error ?? 'The task is still in this case.',
+				description: caseTasks.mutation.error ?? irisT("The task is still in this case.", $irisLocale),
 				variant: 'destructive'
 			});
 

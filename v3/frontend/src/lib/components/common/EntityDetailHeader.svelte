@@ -201,10 +201,10 @@
 				>
 					{#if isDeleting}
 						<span class="animate-spin">⟳</span>
-						Deleting...
+						{irisT("Deleting...", $irisLocale)}
 					{:else}
 						<Trash2Icon class="h-4 w-4" />
-						Delete
+						{irisT("Delete", $irisLocale)}
 					{/if}
 				</Button>
 			{/if}

@@ -157,7 +157,7 @@
 			</PopoverTrigger>
 			<PopoverContent class="w-56 p-1.5" align="start">
 				{#if (column.options ?? []).length === 0}
-					<p class="p-2 text-2xs text-muted-foreground">No option defined for this column.</p>
+					<p class="p-2 text-2xs text-muted-foreground">{irisT("No option defined for this column.", $irisLocale)}</p>
 				{/if}
 				{#each column.options ?? [] as opt (opt)}
 					<label class="flex items-center gap-2 rounded px-2 py-1 text-xs hover:bg-muted">

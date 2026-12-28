@@ -150,7 +150,7 @@
 		value={editValue ? String(editValue) : ''}
 		options={statusOptions}
 		placeholder={irisT("Select compromise status", $irisLocale)}
-		searchPlaceholder="Search compromise status..."
+		searchPlaceholder={irisT("Search compromise status...", $irisLocale)}
 		onChange={(value) => onEditValueChange(Number(value))}
 	/>
 {:else}

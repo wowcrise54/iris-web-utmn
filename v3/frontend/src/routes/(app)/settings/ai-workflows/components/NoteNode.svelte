@@ -8,6 +8,9 @@
   Yuki, so a note must not be able to fake IRIS UI or beacon out.
 -->
 <script lang="ts">
+	import { translate as irisT, useLocale } from '$lib/i18n/context';
+	const irisLocale = useLocale();
+
 	import { getContext } from 'svelte';
 	import { NodeResizer, type NodeProps } from '@xyflow/svelte';
 	import { CircleAlertIcon } from 'lucide-svelte';
@@ -69,7 +72,7 @@
 				markdown={text}
 				untrusted
 				class="text-xs text-inherit [&_*]:text-inherit"
-			/>{:else}<span class="italic opacity-60">Empty note: write it in the panel.</span>{/if}
+			/>{:else}<span class="italic opacity-60">{irisT("Empty note: write it in the panel.", $irisLocale)}</span>{/if}
 	</div>
 	{#if errors.length}
 		<span

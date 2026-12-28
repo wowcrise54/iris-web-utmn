@@ -131,7 +131,7 @@
 		const res = await AiWorkflowsService.setCategory(workflowId, categoryId);
 		if (!res.ok) {
 			toast({
-				title: 'Could not move the workflow',
+				title: irisT("Could not move the workflow", $irisLocale),
 				description: describeApiError(res.data, res.error?.message ?? 'Request failed'),
 				variant: 'destructive'
 			});
@@ -156,7 +156,7 @@
 		try {
 			picked = await pickJsonFile();
 		} catch (e) {
-			toast({ title: 'Import failed', description: (e as Error).message, variant: 'destructive' });
+			toast({ title: irisT("Import failed", $irisLocale), description: (e as Error).message, variant: 'destructive' });
 			return;
 		}
 		if (!picked) return;
@@ -165,7 +165,7 @@
 		importing = false;
 		if (!res.ok) {
 			toast({
-				title: 'Import failed',
+				title: irisT("Import failed", $irisLocale),
 				description: describeApiError(res.data, res.error?.message ?? 'Request failed'),
 				variant: 'destructive'
 			});
@@ -176,7 +176,7 @@
 		const warnings = describeWarnings(result.warnings);
 		toast({
 			title: `Workflow “${created?.name ?? picked.name}” imported (inactive)`,
-			description: warnings || 'Review it, then activate it.',
+			description: warnings || irisT("Review it, then activate it.", $irisLocale),
 			variant: warnings ? 'warning' : 'success'
 		});
 		if (created) goto(`/settings/ai-workflows/${created.id}`);
@@ -186,7 +186,7 @@
 	function onLibraryAdded(created: AiWorkflow | undefined, name: string, warnings: string) {
 		toast({
 			title: `Workflow “${name}” added (inactive)`,
-			description: warnings || 'Review it, then activate it.',
+			description: warnings || irisT("Review it, then activate it.", $irisLocale),
 			variant: warnings ? 'warning' : 'success'
 		});
 		if (created) goto(`/settings/ai-workflows/${created.id}`);
@@ -197,7 +197,7 @@
 		const res = await AiWorkflowsService.exportWorkflow(workflow.id);
 		if (!res.ok) {
 			toast({
-				title: 'Export failed',
+				title: irisT("Export failed", $irisLocale),
 				description: describeApiError(res.data, res.error?.message ?? 'Request failed'),
 				variant: 'destructive'
 			});
@@ -238,7 +238,7 @@
 		toggling[workflow.id] = false;
 		if (!res.ok) {
 			toast({
-				title: value ? 'Could not activate the workflow' : 'Could not deactivate the workflow',
+				title: value ? irisT("Could not activate the workflow", $irisLocale) : irisT("Could not deactivate the workflow", $irisLocale),
 				description: describeApiError(res.data, res.error?.message ?? 'Request failed'),
 				variant: 'destructive'
 			});
@@ -254,14 +254,14 @@
 		pendingDelete = null;
 		if (!res.ok) {
 			toast({
-				title: 'Delete failed',
+				title: irisT("Delete failed", $irisLocale),
 				description: describeApiError(res.data, res.error?.message ?? 'Request failed'),
 				variant: 'destructive'
 			});
 			return;
 		}
 		workflows = workflows.filter((w) => w.id !== target.id);
-		toast({ title: 'Workflow deleted', description: target.name, variant: 'success' });
+		toast({ title: irisT("Workflow deleted", $irisLocale), description: target.name, variant: 'success' });
 	}
 
 	function openRun(workflow: AiWorkflowSummary) {
@@ -294,34 +294,33 @@
 			<div class="leading-tight">
 				<h1 class="text-sm font-semibold">{irisT("Workflows", $irisLocale)}</h1>
 				<p class="text-xs text-muted-foreground">
-					Graphs of AI agents, HTTP calls, conditions and analyst questions, fired by events, a
-					schedule, a webhook or by hand.
+					{irisT("Graphs of AI agents, HTTP calls, conditions and analyst questions, fired by events, a\n\t\t\t\t\tschedule, a webhook or by hand.", $irisLocale)}
 				</p>
 			</div>
 		</div>
 		<div class="flex items-center gap-1.5">
 			<Button variant="outline" size="sm" class="h-7" href="/settings/ai-workflows/runs">
-				<ListIcon size={12} class="mr-1" /> Runs
+				<ListIcon size={12} class="mr-1" /> {irisT("Runs", $irisLocale)}
 			</Button>
 			<Button
 				variant="ghost"
 				size="sm"
 				class="h-7"
 				onclick={() => (guideOpen = true)}
-				title="How to write workflows as JSON (for people and LLMs)"
+				title={irisT("How to write workflows as JSON (for people and LLMs)", $irisLocale)}
 				data-testid="wf-guide"
 			>
-				<BookOpenIcon size={12} class="mr-1" /> JSON guide
+				<BookOpenIcon size={12} class="mr-1" /> {irisT("JSON guide", $irisLocale)}
 			</Button>
 			<Button
 				variant="outline"
 				size="sm"
 				class="h-7"
 				onclick={() => (libraryOpen = true)}
-				title="Workflows shipped with IRIS, ready to add and adapt"
+				title={irisT("Workflows shipped with IRIS, ready to add and adapt", $irisLocale)}
 				data-testid="wf-library"
 			>
-				<LibraryIcon size={12} class="mr-1" /> Library
+				<LibraryIcon size={12} class="mr-1" /> {irisT("Library", $irisLocale)}
 			</Button>
 			<Button variant="outline" size="sm" class="h-7" onclick={load} disabled={loading}>
 				<RefreshCwIcon size={12} class={`mr-1 ${loading ? 'animate-spin' : ''}`} />
@@ -334,11 +333,11 @@
 					class="h-7"
 					onclick={importWorkflow}
 					disabled={importing}
-					title="Create a workflow from a JSON document"
+					title={irisT("Create a workflow from a JSON document", $irisLocale)}
 					data-testid="wf-import"
 				>
 					<UploadIcon size={12} class="mr-1" />
-					{importing ? 'Importing…' : 'Import'}
+					{importing ? irisT("Importing…", $irisLocale) : irisT("Import", $irisLocale)}
 				</Button>
 				<Button size="sm" class="h-7" href="/settings/ai-workflows/new" data-testid="wf-new">
 					<PlusIcon size={12} class="mr-1" /> {irisT("New workflow", $irisLocale)}
@@ -361,17 +360,17 @@
 					data-testid="wf-empty"
 				>
 					<WorkflowIcon size={32} class="opacity-40" />
-					<p class="text-sm">No workflows yet.</p>
+					<p class="text-sm">{irisT("No workflows yet.", $irisLocale)}</p>
 					<p class="max-w-md text-xs">
-						Triage new alerts, enrich cases from external tools, or ask an analyst before acting.
+						{irisT("Triage new alerts, enrich cases from external tools, or ask an analyst before acting.", $irisLocale)}
 					</p>
 					{#if canWrite}
 						<div class="mt-2 flex gap-1.5">
 							<Button variant="outline" size="sm" class="h-7" onclick={() => (libraryOpen = true)}>
-								<LibraryIcon size={12} class="mr-1" /> Start from the library
+								<LibraryIcon size={12} class="mr-1" /> {irisT("Start from the library", $irisLocale)}
 							</Button>
 							<Button size="sm" class="h-7" href="/settings/ai-workflows/new">
-								<PlusIcon size={12} class="mr-1" /> Create a workflow
+								<PlusIcon size={12} class="mr-1" /> {irisT("Create a workflow", $irisLocale)}
 							</Button>
 						</div>
 					{/if}
@@ -396,7 +395,7 @@
 							/>
 							<Input
 								type="search"
-								placeholder="Search by name, description, owner, trigger…"
+								placeholder={irisT("Search by name, description, owner, trigger…", $irisLocale)}
 								class="h-7 pl-7 pr-7 text-xs"
 								bind:value={search}
 								aria-label={irisT("Search workflows", $irisLocale)}
@@ -418,14 +417,14 @@
 								class="py-10 text-center text-xs text-muted-foreground"
 								data-testid="wf-search-empty"
 							>
-								No workflow matches <span class="font-mono">{search.trim()}</span>.
+								{irisT("No workflow matches", $irisLocale)} <span class="font-mono">{search.trim()}</span>.
 							</p>
 						{:else if shown.length === 0}
 							<p
 								class="py-10 text-center text-xs text-muted-foreground"
 								data-testid="wf-category-empty"
 							>
-								No workflow in this category.
+								{irisT("No workflow in this category.", $irisLocale)}
 							</p>
 						{:else}
 							<div class="overflow-hidden rounded-md border">
@@ -439,8 +438,8 @@
 											<th class="w-48 px-3 py-2">{irisT("Trigger", $irisLocale)}</th>
 											<th class="w-40 px-3 py-2">{irisT("Owner", $irisLocale)}</th>
 											<th class="w-16 px-3 py-2">{irisT("Version", $irisLocale)}</th>
-											<th class="w-48 px-3 py-2" title="Runs started in the last 24 hours"
-												>24h runs</th
+											<th class="w-48 px-3 py-2" title={irisT("Runs started in the last 24 hours", $irisLocale)}
+												>{irisT("24h runs", $irisLocale)}</th
 											>
 											<th class="w-36 px-3 py-2"></th>
 										</tr>
@@ -506,7 +505,7 @@
 													</div>
 													{#if workflow.last_fired_at}
 														<div class="text-2xs text-muted-foreground">
-															Last fired {formatDateTime(workflow.last_fired_at)}
+															{irisT("Last fired", $irisLocale)} {formatDateTime(workflow.last_fired_at)}
 														</div>
 													{/if}
 												</td>
@@ -533,7 +532,7 @@
 													<a
 														class="flex flex-wrap gap-1"
 														href={`/settings/ai-workflows/runs?workflow_id=${workflow.id}`}
-														title="Open the runs of this workflow"
+														title={irisT("Open the runs of this workflow", $irisLocale)}
 													>
 														{#each COUNT_ORDER as status (status)}
 															{#if counts[status]}
@@ -555,7 +554,7 @@
 																: undefined}
 															data-testid={`wf-skipped-${workflow.id}`}
 														>
-															{workflow.skipped_count} skipped{workflow.last_skip_reason
+															{workflow.skipped_count} {irisT("skipped", $irisLocale)}{workflow.last_skip_reason
 																? ` (last: ${workflow.last_skip_reason})`
 																: ''}
 														</div>
@@ -579,7 +578,7 @@
 															variant="ghost"
 															size="icon"
 															class="h-7 w-7"
-															title={canEdit(workflow) ? 'Edit' : 'View'}
+															title={canEdit(workflow) ? irisT("Edit", $irisLocale) : irisT("View", $irisLocale)}
 															href={`/settings/ai-workflows/${workflow.id}`}
 														>
 															<PencilIcon size={13} />
@@ -589,7 +588,7 @@
 																variant="ghost"
 																size="icon"
 																class="h-7 w-7"
-																title="Export (JSON, without secrets)"
+																title={irisT("Export (JSON, without secrets)", $irisLocale)}
 																aria-label={irisT("Export {value1}", $irisLocale, { value1: (workflow.name) })}
 																onclick={() => exportWorkflow(workflow)}
 															>
@@ -601,7 +600,7 @@
 																variant="ghost"
 																size="icon"
 																class="h-7 w-7"
-																title="Share with groups"
+																title={irisT("Share with groups", $irisLocale)}
 																aria-label={irisT("Share {value1}", $irisLocale, { value1: (workflow.name) })}
 																onclick={() => {
 																	shareTarget = workflow;
@@ -622,7 +621,7 @@
 																variant="ghost"
 																size="icon"
 																class="h-7 w-7"
-																title="Publish to the library"
+																title={irisT("Publish to the library", $irisLocale)}
 																aria-label={irisT("Publish {value1} to the library", $irisLocale, { value1: (workflow.name) })}
 																onclick={() => {
 																	publishTarget = workflow;
@@ -663,9 +662,9 @@
 
 <ConfirmationDialog
 	bind:open={confirmDeleteOpen}
-	title="Delete this workflow?"
+	title={irisT("Delete this workflow?", $irisLocale)}
 	message={irisT("“{value1}” is deleted and its active runs are cancelled. The run history is kept.", $irisLocale, { value1: (pendingDelete?.name ?? '') })}
-	confirmText="Delete"
+	confirmText={irisT("Delete", $irisLocale)}
 	onConfirm={remove}
 />
 

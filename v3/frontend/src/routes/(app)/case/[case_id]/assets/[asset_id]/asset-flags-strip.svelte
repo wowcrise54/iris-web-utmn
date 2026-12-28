@@ -133,7 +133,7 @@
 				if (fromForm) {
 					formError = message;
 				} else {
-					toast({ title: 'Flag not changed', description: message, variant: 'destructive' });
+					toast({ title: irisT("Flag not changed", $irisLocale), description: message, variant: 'destructive' });
 				}
 				return;
 			}
@@ -217,7 +217,7 @@
 			class="mr-1 text-2xs uppercase tracking-wide text-muted-foreground"
 			title={`Each change is recorded on the ${ASSET_STATUS_TIMELINE_NAME} timeline`}
 		>
-			Flags
+			{irisT("Flags", $irisLocale)}
 		</span>
 
 		{#each setFlags as row (row.flag.id)}
@@ -311,7 +311,7 @@
 			>
 				<HistoryIcon class="h-3 w-3" aria-hidden="true" />
 				{history.length}
-				{history.length === 1 ? 'change' : 'changes'}
+				{history.length === 1 ? irisT("change", $irisLocale) : irisT("changes", $irisLocale)}
 				<ChevronRightIcon
 					class="h-3 w-3 transition-transform {historyOpen ? 'rotate-90' : ''}"
 					aria-hidden="true"
@@ -327,7 +327,7 @@
 					<span class="font-medium text-foreground/80">{row.flag.name}</span>
 					{#if row.entry.reason}— {row.entry.reason}{/if}
 					{#if row.entry.decision_id}
-						· decision #{row.entry.decision_id}
+						{irisT("· decision #", $irisLocale)}{row.entry.decision_id}
 					{/if}
 				</li>
 			{/each}
@@ -346,7 +346,7 @@
 			data-testid="asset-flag-form"
 		>
 			<div class="flex items-center gap-2 text-xs">
-				{editing ? 'Update' : 'Set'}
+				{editing ? irisT("Update", $irisLocale) : irisT("Set", $irisLocale)}
 				<AssetFlagChip flag={pending.flag} />
 				{#if pending.flag.description}
 					<span class="truncate text-2xs text-muted-foreground">{pending.flag.description}</span>
@@ -357,14 +357,14 @@
 					for="asset-flag-reason"
 					class="text-2xs uppercase tracking-wide text-muted-foreground"
 				>
-					Reason{pending.flag.requires_reason ? ' *' : ' (optional)'}
+					{irisT("Reason", $irisLocale)}{pending.flag.requires_reason ? ' *' : irisT(" (optional)", $irisLocale)}
 				</label>
 				<Textarea
 					id="asset-flag-reason"
 					rows={2}
 					maxlength={FLAG_REASON_MAX}
 					bind:value={reason}
-					placeholder="Context for the timeline event"
+					placeholder={irisT("Context for the timeline event", $irisLocale)}
 					disabled={busy}
 				/>
 			</div>
@@ -374,7 +374,7 @@
 						for="asset-flag-decision"
 						class="text-2xs uppercase tracking-wide text-muted-foreground"
 					>
-						Decision ID{pending.flag.requires_decision ? ' *' : ' (optional)'}
+						{irisT("Decision ID", $irisLocale)}{pending.flag.requires_decision ? ' *' : irisT(" (optional)", $irisLocale)}
 					</label>
 					<Input
 						id="asset-flag-decision"
@@ -390,14 +390,14 @@
 						for="asset-flag-date"
 						class="text-2xs uppercase tracking-wide text-muted-foreground"
 					>
-						Event date (optional)
+						{irisT("Event date (optional)", $irisLocale)}
 					</label>
 					<Input
 						id="asset-flag-date"
 						type="datetime-local"
 						class="h-8 w-52 text-xs"
 						bind:value={eventDate}
-						title="When it happened; now when left empty"
+						title={irisT("When it happened; now when left empty", $irisLocale)}
 						disabled={busy}
 					/>
 				</div>
@@ -417,7 +417,7 @@
 						onclick={() => submit('clear')}
 					>
 						<XIcon size={12} class="mr-0.5" />
-						Remove flag
+						{irisT("Remove flag", $irisLocale)}
 					</Button>
 				{/if}
 				<Button
@@ -433,7 +433,7 @@
 					{irisT("Cancel", $irisLocale)}
 				</Button>
 				<Button type="submit" size="xs" disabled={busy}>
-					{busy ? 'Saving…' : editing ? 'Update' : 'Set flag'}
+					{busy ? irisT("Saving…", $irisLocale) : editing ? irisT("Update", $irisLocale) : irisT("Set flag", $irisLocale)}
 				</Button>
 			</div>
 		</form>
@@ -485,11 +485,11 @@
 				</li>
 			{/each}
 			<li class="pt-1 text-2xs text-muted-foreground">
-				Also on the
+				{irisT("Also on the", $irisLocale)}
 				<a href={`/case/${caseId}/timeline`} class="underline-offset-2 hover:underline">
 					{ASSET_STATUS_TIMELINE_NAME}
 				</a>
-				timeline.
+				{irisT("timeline.", $irisLocale)}
 			</li>
 		</ol>
 	{/if}

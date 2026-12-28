@@ -142,7 +142,7 @@
 				/>
 				<Input
 					class="pl-8"
-					placeholder="Search — kind:ioc type:ip tag:c2 or free text"
+					placeholder={irisT("Search — kind:ioc type:ip tag:c2 or free text", $irisLocale)}
 					bind:value={query}
 					onkeydown={onKeydown}
 					aria-label={irisT("Search objects", $irisLocale)}
@@ -173,21 +173,21 @@
 							</span>
 						</span>
 						{#if onCanvas.has(n.key)}
-							<span class="text-[10px] uppercase text-muted-foreground">on canvas</span>
+							<span class="text-[10px] uppercase text-muted-foreground">{irisT("on canvas", $irisLocale)}</span>
 						{/if}
 					</button>
 				{:else}
 					<div
 						class="flex flex-col items-center gap-2 px-3 py-6 text-center text-sm text-muted-foreground"
 					>
-						<span>No matching object.</span>
+						<span>{irisT("No matching object.", $irisLocale)}</span>
 						{#if allowCreate && query.trim()}
 							<div class="flex gap-2">
 								<Button size="xs" variant="outline" onclick={() => (tab = 'asset')}>
-									<PlusIcon class="mr-1 h-3 w-3" />Asset “{query.trim()}”
+									<PlusIcon class="mr-1 h-3 w-3" />{irisT("Asset “", $irisLocale)}{query.trim()}”
 								</Button>
 								<Button size="xs" variant="outline" onclick={() => (tab = 'ioc')}>
-									<PlusIcon class="mr-1 h-3 w-3" />IOC “{query.trim()}”
+									<PlusIcon class="mr-1 h-3 w-3" />{irisT("IOC “", $irisLocale)}{query.trim()}”
 								</Button>
 							</div>
 						{/if}
@@ -196,11 +196,11 @@
 			</div>
 			{#if results.length === LIMIT}
 				<p class="text-xs text-muted-foreground">
-					Showing the first {LIMIT} objects — refine the search.
+					{irisT("Showing the first", $irisLocale)} {LIMIT} {irisT("objects — refine the search.", $irisLocale)}
 				</p>
 			{/if}
 			<p class="text-xs text-muted-foreground">
-				↑ ↓ to move, Enter to {confirmLabel.toLowerCase()}.
+				{irisT("↑ ↓ to move, Enter to", $irisLocale)} {confirmLabel.toLowerCase()}.
 			</p>
 		{:else}
 			<CreateObjectForm

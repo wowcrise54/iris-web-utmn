@@ -47,9 +47,9 @@
 	async function copy() {
 		try {
 			await navigator.clipboard.writeText(text);
-			toast({ title: 'JSON copied', variant: 'success' });
+			toast({ title: irisT("JSON copied", $irisLocale), variant: 'success' });
 		} catch {
-			toast({ title: 'The clipboard is not available', variant: 'destructive' });
+			toast({ title: irisT("The clipboard is not available", $irisLocale), variant: 'destructive' });
 		}
 	}
 </script>
@@ -58,14 +58,13 @@
 	<Dialog.Content class="flex max-h-[90vh] flex-col sm:max-w-[900px]">
 		<Dialog.Header>
 			<Dialog.Title class="flex items-center gap-2 text-sm">
-				<BracesIcon size={14} /> Workflow JSON
+				<BracesIcon size={14} /> {irisT("Workflow JSON", $irisLocale)}
 			</Dialog.Title>
 			<Dialog.Description class="text-xs">
 				{#if readOnly}
-					The workflow as JSON, with its unsaved changes.
+					{irisT("The workflow as JSON, with its unsaved changes.", $irisLocale)}
 				{:else}
-					Edit the settings and the graph directly. Apply replaces what the editor shows; the
-					workflow is stored when you save it. An exported document can be pasted as it is.
+					{irisT("Edit the settings and the graph directly. Apply replaces what the editor shows; the\n\t\t\t\t\tworkflow is stored when you save it. An exported document can be pasted as it is.", $irisLocale)}
 				{/if}
 			</Dialog.Description>
 		</Dialog.Header>
@@ -89,7 +88,7 @@
 				<CopyIcon size={12} class="mr-1" /> {irisT("Copy", $irisLocale)}
 			</Button>
 			<Button variant="outline" size="sm" class="h-7" onclick={() => (open = false)}>
-				{readOnly ? 'Close' : 'Cancel'}
+				{readOnly ? irisT("Close", $irisLocale) : irisT("Cancel", $irisLocale)}
 			</Button>
 			{#if !readOnly}
 				<Button size="sm" class="h-7" onclick={apply} data-testid="wf-json-apply">{irisT("Apply", $irisLocale)}</Button>

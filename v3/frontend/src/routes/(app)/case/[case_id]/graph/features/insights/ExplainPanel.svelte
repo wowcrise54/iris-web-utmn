@@ -56,9 +56,9 @@
 		if (!ex) return;
 		try {
 			await navigator.clipboard.writeText(ex.markdown);
-			toast({ title: 'Explanation copied', variant: 'success' });
+			toast({ title: irisT("Explanation copied", $irisLocale), variant: 'success' });
 		} catch {
-			toast({ title: 'Could not access the clipboard', variant: 'destructive' });
+			toast({ title: irisT("Could not access the clipboard", $irisLocale), variant: 'destructive' });
 		}
 	};
 
@@ -72,7 +72,7 @@
 <div class="flex flex-col gap-2 p-3">
 	<div class="flex items-center gap-2">
 		<ScrollTextIcon class="h-4 w-4 text-primary" />
-		<h3 class="flex-1 text-sm font-medium">Explain the attack path</h3>
+		<h3 class="flex-1 text-sm font-medium">{irisT("Explain the attack path", $irisLocale)}</h3>
 	</div>
 	<SegmentedSelect
 		class="[&>button]:flex-1 [&>button]:px-1.5 [&>button]:py-1 [&>button]:text-xs"
@@ -93,9 +93,9 @@
 		onclick={() => insights.explain(views.current?.view_id ?? null)}
 	>
 		{#if insights.explaining}
-			<LoaderCircleIcon class="mr-1.5 h-3.5 w-3.5 animate-spin" />Writing…
+			<LoaderCircleIcon class="mr-1.5 h-3.5 w-3.5 animate-spin" />{irisT("Writing…", $irisLocale)}
 		{:else}
-			<ScrollTextIcon class="mr-1.5 h-3.5 w-3.5" />{ex ? 'Explain again' : 'Explain'}
+			<ScrollTextIcon class="mr-1.5 h-3.5 w-3.5" />{ex ? irisT("Explain again", $irisLocale) : irisT("Explain", $irisLocale)}
 		{/if}
 	</Button>
 
@@ -120,7 +120,7 @@
 				<button
 					type="button"
 					class="rounded p-1 hover:bg-accent hover:text-foreground"
-					title="Copy the Markdown"
+					title={irisT("Copy the Markdown", $irisLocale)}
 					aria-label={irisT("Copy the Markdown", $irisLocale)}
 					onclick={copy}
 				>
@@ -129,12 +129,11 @@
 			</div>
 			{#if ex.left}
 				<p class="text-[11px] text-muted-foreground">
-					{ex.left} drawn object{ex.left > 1 ? 's' : ''} (events, tasks, notes…) left out: only assets,
-					IOCs and free nodes are explained outside a saved view.
+					{ex.left} {irisT("drawn object", $irisLocale)}{ex.left > 1 ? 's' : ''} {irisT("(events, tasks, notes…) left out: only assets,\n\t\t\t\t\tIOCs and free nodes are explained outside a saved view.", $irisLocale)}
 				</p>
 			{/if}
 			<p class="text-[11px] italic text-muted-foreground">
-				Written by the AI assistant: check it against the evidence.
+				{irisT("Written by the AI assistant: check it against the evidence.", $irisLocale)}
 			</p>
 			<MarkDownPreview markdown={ex.markdown} untrusted class="text-xs" />
 			<div class="flex flex-wrap items-center gap-2 border-t pt-2">
@@ -143,7 +142,7 @@
 						href={`/case/${caseId}/notes/${ex.noteId}`}
 						class="inline-flex items-center gap-1 text-xs text-primary underline-offset-2 hover:underline"
 					>
-						<ExternalLinkIcon class="h-3.5 w-3.5" />Open the note
+						<ExternalLinkIcon class="h-3.5 w-3.5" />{irisT("Open the note", $irisLocale)}
 					</a>
 				{:else if canEdit()}
 					<Button size="xs" variant="outline" disabled={insights.savingNote} onclick={save}>
@@ -152,7 +151,7 @@
 						{:else}
 							<NotebookPenIcon class="mr-1 h-3.5 w-3.5" />
 						{/if}
-						Save as note
+						{irisT("Save as note", $irisLocale)}
 					</Button>
 				{/if}
 			</div>

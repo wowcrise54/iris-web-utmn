@@ -106,8 +106,8 @@
 	tabindex="-1"
 	aria-label={title ?? irisT("Graph menu", $irisLocale)}
 	class="fixed z-50 min-w-52 max-w-72 rounded-md border bg-popover p-1 text-sm text-popover-foreground shadow-lg"
-	style:left="{pos.x}{irisT("px", $irisLocale)}"
-	style:top="{pos.y}{irisT("px", $irisLocale)}"
+	style:left="{pos.x}px"
+	style:top="{pos.y}px"
 	onkeydown={onKeydown}
 	oncontextmenu={(e) => e.preventDefault()}
 >

@@ -41,7 +41,7 @@
 			links = res.data;
 		} else {
 			links = [];
-			toast({ title: 'Could not load case tasks', variant: 'destructive' });
+			toast({ title: irisT("Could not load case tasks", $irisLocale), variant: 'destructive' });
 		}
 	};
 
@@ -107,7 +107,7 @@
 								? 'text-emerald-700 dark:text-emerald-400'
 								: 'text-muted-foreground'}"
 						>
-							{l.status_name ?? 'No status'}
+							{l.status_name ?? irisT("No status", $irisLocale)}
 						</span>
 						<span
 							class="hidden w-28 shrink-0 truncate text-right text-2xs text-muted-foreground sm:inline"
@@ -121,7 +121,7 @@
 						<a
 							href={caseTaskHref(l)}
 							class="rounded p-1 text-muted-foreground hover:bg-muted hover:text-foreground"
-							title="Open the task in its case"
+							title={irisT("Open the task in its case", $irisLocale)}
 							aria-label={irisT("Open the task in case #{value1}", $irisLocale, { value1: (l.case_id) })}
 						>
 							<ExternalLink class="h-3.5 w-3.5" />
@@ -130,7 +130,7 @@
 							<button
 								type="button"
 								class="rounded p-1 text-muted-foreground hover:bg-muted hover:text-foreground"
-								title="Unlink this case (the case task stays)"
+								title={irisT("Unlink this case (the case task stays)", $irisLocale)}
 								aria-label={irisT("Unlink case #{value1}", $irisLocale, { value1: (l.case_id) })}
 								onclick={() => askUnlink(l)}
 							>
@@ -141,15 +141,15 @@
 				{:else}
 					<li
 						class="flex items-center gap-2 rounded-md px-2 py-1.5 text-sm text-muted-foreground"
-						title="You do not have access to this case"
+						title={irisT("You do not have access to this case", $irisLocale)}
 					>
 						<Lock class="h-3.5 w-3.5 shrink-0" aria-hidden="true" />
 						<span class="font-mono text-xs">#{l.case_id}</span>
-						<span class="italic">Restricted case</span>
+						<span class="italic">{irisT("Restricted case", $irisLocale)}</span>
 					</li>
 				{/if}
 			{:else}
-				<li class="px-2 py-1.5 text-xs text-muted-foreground">Not linked to any case.</li>
+				<li class="px-2 py-1.5 text-xs text-muted-foreground">{irisT("Not linked to any case.", $irisLocale)}</li>
 			{/each}
 			{#if canWrite && onAddCases}
 				<li>
@@ -159,7 +159,7 @@
 						class="mt-1 h-6 gap-1 px-2 text-2xs text-muted-foreground"
 						onclick={onAddCases}
 					>
-						<Plus class="h-3 w-3" /> Add cases
+						<Plus class="h-3 w-3" /> {irisT("Add cases", $irisLocale)}
 					</Button>
 				</li>
 			{/if}
@@ -169,9 +169,9 @@
 
 <ConfirmationDialog
 	bind:open={confirmOpen}
-	title={pendingUnlink ? `Unlink case #${pendingUnlink.case_id}?` : 'Unlink case?'}
+	title={pendingUnlink ? `Unlink case #${pendingUnlink.case_id}?` : irisT("Unlink case?", $irisLocale)}
 	message={irisT("The task stays in the case; it just stops counting towards this war-room task.", $irisLocale)}
-	confirmText="Unlink"
+	confirmText={irisT("Unlink", $irisLocale)}
 	confirmButtonVariant="destructive"
 	onConfirm={doUnlink}
 />

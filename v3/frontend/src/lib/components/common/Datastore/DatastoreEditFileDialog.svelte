@@ -108,7 +108,7 @@
 				</div>
 				{#if isCase}
 					<div>
-						<label for="ds-edit-password" class="text-sm font-medium">Encryption password</label>
+						<label for="ds-edit-password" class="text-sm font-medium">{irisT("Encryption password", $irisLocale)}</label>
 						<Input id="ds-edit-password" bind:value={password} class="mt-1" />
 					</div>
 				{/if}
@@ -118,11 +118,11 @@
 				<div class="flex flex-wrap items-center gap-4 text-sm">
 					<label class="flex items-center gap-2">
 						<Checkbox bind:checked={isIoc} />
-						<span>Mark as IOC</span>
+						<span>{irisT("Mark as IOC", $irisLocale)}</span>
 					</label>
 					<label class="flex items-center gap-2">
 						<Checkbox bind:checked={isEvidence} />
-						<span>Mark as Evidence</span>
+						<span>{irisT("Mark as Evidence", $irisLocale)}</span>
 					</label>
 				</div>
 			{/if}

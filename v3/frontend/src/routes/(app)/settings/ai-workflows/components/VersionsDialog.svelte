@@ -80,7 +80,7 @@
 							<span class="flex items-center gap-1.5 font-medium">
 								v{v.version}
 								{#if v.version === currentVersion}
-									<span class="rounded bg-primary/10 px-1 text-2xs text-primary">current</span>
+									<span class="rounded bg-primary/10 px-1 text-2xs text-primary">{irisT("current", $irisLocale)}</span>
 								{/if}
 								{#if loadingVersion === v.version}
 									<span class="text-2xs text-muted-foreground">…</span>
@@ -94,7 +94,7 @@
 							{/if}
 						</button>
 					{:else}
-						<p class="p-3 text-xs text-muted-foreground">No versions.</p>
+						<p class="p-3 text-xs text-muted-foreground">{irisT("No versions.", $irisLocale)}</p>
 					{/each}
 				{/if}
 			</div>
@@ -102,7 +102,7 @@
 				{#if selected}
 					<JsonBlock label={`Snapshot of v${selected.version}`} value={selected.snapshot} open />
 				{:else}
-					<p class="p-3 text-xs text-muted-foreground">Select a version to view its snapshot.</p>
+					<p class="p-3 text-xs text-muted-foreground">{irisT("Select a version to view its snapshot.", $irisLocale)}</p>
 				{/if}
 			</div>
 		</div>

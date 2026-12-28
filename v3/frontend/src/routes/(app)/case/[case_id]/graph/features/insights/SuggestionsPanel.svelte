@@ -89,7 +89,7 @@
 	<div class="flex items-center gap-2">
 		<SparklesIcon class="h-4 w-4 text-primary" />
 		<h3 class="flex-1 text-sm font-medium">
-			Suggested relations
+			{irisT("Suggested relations", $irisLocale)}
 			{#if insights.suggestions.length}
 				<span class="tabular-nums text-muted-foreground">({insights.suggestions.length})</span>
 			{/if}
@@ -97,7 +97,7 @@
 		<button
 			type="button"
 			class="rounded p-1 text-muted-foreground hover:bg-accent hover:text-foreground disabled:opacity-50"
-			title="Recompute"
+			title={irisT("Recompute", $irisLocale)}
 			aria-label={irisT("Recompute the suggestions", $irisLocale)}
 			disabled={insights.suggestionsState === 'loading'}
 			onclick={() => insights.loadSuggestions()}
@@ -108,8 +108,8 @@
 		</button>
 	</div>
 	<p class="text-[11px] text-muted-foreground">
-		Computed from the timeline, alerts and enrichments. Hover one to see its objects on the canvas.
-		{#if !editable}You can review them, but not accept or dismiss them (read-only access).{/if}
+		{irisT("Computed from the timeline, alerts and enrichments. Hover one to see its objects on the canvas.", $irisLocale)}
+		{#if !editable}{irisT("You can review them, but not accept or dismiss them (read-only access).", $irisLocale)}{/if}
 	</p>
 
 	{#if editable && selected.size}
@@ -118,7 +118,7 @@
 		>
 			<span class="flex-1 tabular-nums">{selected.size} {irisT("selected", $irisLocale)}</span>
 			<Button size="xs" onclick={() => accept([...selected])}>
-				<CheckIcon class="mr-1 h-3.5 w-3.5" />Accept
+				<CheckIcon class="mr-1 h-3.5 w-3.5" />{irisT("Accept", $irisLocale)}
 			</Button>
 			<Button size="xs" variant="outline" onclick={() => dismiss([...selected])}>
 				<XIcon class="mr-1 h-3.5 w-3.5" />{irisT("Dismiss", $irisLocale)}
@@ -136,7 +136,7 @@
 
 	{#if insights.suggestionsState === 'loading' && !insights.suggestions.length}
 		<div class="flex items-center gap-2 py-6 text-xs text-muted-foreground" role="status">
-			<LoaderCircleIcon class="h-4 w-4 animate-spin" />Looking for relations…
+			<LoaderCircleIcon class="h-4 w-4 animate-spin" />{irisT("Looking for relations…", $irisLocale)}
 		</div>
 	{:else if insights.suggestionsError}
 		<p
@@ -145,7 +145,7 @@
 			{insights.suggestionsError}
 		</p>
 	{:else if !groups.length}
-		<p class="py-6 text-center text-xs text-muted-foreground">No suggestion for now.</p>
+		<p class="py-6 text-center text-xs text-muted-foreground">{irisT("No suggestion for now.", $irisLocale)}</p>
 	{:else}
 		{#each groups as g (g.kind)}
 			{@const all = g.items.every((s) => selected.has(s.key))}
@@ -202,7 +202,7 @@
 								<div class="flex items-center gap-2 text-[10px] text-muted-foreground">
 									<span
 										class="rounded bg-muted px-1 tabular-nums text-foreground"
-										title="Confidence score">{s.score}</span
+										title={irisT("Confidence score", $irisLocale)}>{s.score}</span
 									>
 									{#if evidenceOf(s)}<span>{evidenceOf(s)}</span>{/if}
 								</div>
@@ -211,7 +211,7 @@
 								<button
 									type="button"
 									class="rounded p-1 text-muted-foreground hover:bg-accent hover:text-foreground"
-									title="Show on the canvas"
+									title={irisT("Show on the canvas", $irisLocale)}
 									aria-label={irisT("Show on the canvas", $irisLocale)}
 									onclick={() =>
 										locateOnCanvas(graph, [s.source, s.target], [], { details: false })}
@@ -222,7 +222,7 @@
 									<button
 										type="button"
 										class="rounded p-1 text-emerald-600 hover:bg-emerald-500/10 disabled:opacity-50 dark:text-emerald-400"
-										title="Accept: create the relation"
+										title={irisT("Accept: create the relation", $irisLocale)}
 										aria-label={irisT("Accept", $irisLocale)}
 										disabled={busy}
 										onclick={() => accept([s.key])}
@@ -232,7 +232,7 @@
 									<button
 										type="button"
 										class="rounded p-1 text-muted-foreground hover:bg-destructive/10 hover:text-destructive disabled:opacity-50"
-										title="Dismiss: do not suggest it again"
+										title={irisT("Dismiss: do not suggest it again", $irisLocale)}
 										aria-label={irisT("Dismiss", $irisLocale)}
 										disabled={busy}
 										onclick={() => dismiss([s.key])}

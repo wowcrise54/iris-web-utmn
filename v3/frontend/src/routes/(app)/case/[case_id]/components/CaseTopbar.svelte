@@ -812,7 +812,7 @@
 								+{totalTags - visibleTagCount}
 							</Popover.Trigger>
 							<Popover.Content align="start" class="w-64 p-3">
-								<div class="mb-2 text-xs font-semibold">Tags</div>
+								<div class="mb-2 text-xs font-semibold">{irisT("Tags", $irisLocale)}</div>
 								<div class="flex flex-wrap gap-1">
 									{#each caseData.tags as tag}
 										<div
@@ -1284,7 +1284,7 @@
 					caseId={caseData.case_id}
 					targets={[caseData.case_id]}
 					options={hookOptions}
-					label="Run on this case"
+					label={irisT("Run on this case", $irisLocale)}
 					align="end"
 				>
 					{#snippet trigger({ props, disabled })}
@@ -1297,7 +1297,7 @@
 							data-testid="case-run-hooks"
 						>
 							<ZapIcon size={16} />
-							<span class="hidden lg:inline">Run</span>
+							<span class="hidden lg:inline">{irisT("Run", $irisLocale)}</span>
 							<ChevronDownIcon size={14} class="opacity-70" />
 						</Button>
 					{/snippet}

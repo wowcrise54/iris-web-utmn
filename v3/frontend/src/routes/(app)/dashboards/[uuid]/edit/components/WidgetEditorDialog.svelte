@@ -266,7 +266,7 @@
 							<span>›</span>
 						{/if}
 						<Badge variant="secondary">{draft.chart_type}</Badge>
-						<span class="font-medium text-foreground">{draft.name || 'Untitled'}</span>
+						<span class="font-medium text-foreground">{draft.name || irisT("Untitled", $irisLocale)}</span>
 					</div>
 				{/if}
 			</div>
@@ -419,7 +419,7 @@
 												onValueChange={(v) => updateSortEntry(idx, { key: v })}
 												type="single"
 											>
-												<SelectTrigger>{entry.key || 'Field'}</SelectTrigger>
+												<SelectTrigger>{entry.key || irisT("Field", $irisLocale)}</SelectTrigger>
 												<SelectContent>
 													{#each sortableKeys as k (k.key)}
 														<SelectItem value={k.key}>{k.label}</SelectItem>
@@ -469,16 +469,15 @@
 						</section>
 						{@const rowLink = parseWidgetRowLink(draft.options?.row_link)}
 						<section class="flex flex-col gap-2">
-							<Label>Row link</Label>
+							<Label>{irisT("Row link", $irisLocale)}</Label>
 							{#if linkableKeys.length === 0}
 								<p class="text-xs text-muted-foreground">
-									Add a non-aggregated field holding a case or alert identifier (e.g.
-									<span class="font-mono">cases.case_id</span>) to make rows clickable.
+									{irisT("Add a non-aggregated field holding a case or alert identifier (e.g.", $irisLocale)}
+									<span class="font-mono">{irisT("cases.case_id", $irisLocale)}</span>{irisT(") to make rows clickable.", $irisLocale)}
 								</p>
 							{:else}
 								<p class="text-xs text-muted-foreground">
-									Clicking a row opens the case or alert whose identifier is in the chosen column.
-									Ctrl/Cmd-click opens it in a new tab.
+									{irisT("Clicking a row opens the case or alert whose identifier is in the chosen column.\n\t\t\t\t\t\t\t\t\tCtrl/Cmd-click opens it in a new tab.", $irisLocale)}
 								</p>
 								<div class="grid gap-2 sm:grid-cols-2">
 									<Select
@@ -487,10 +486,10 @@
 										type="single"
 									>
 										<SelectTrigger>
-											{ROW_LINK_TARGETS.find((t) => t.value === rowLink?.target)?.label ?? '(none)'}
+											{ROW_LINK_TARGETS.find((t) => t.value === rowLink?.target)?.label ?? irisT("(none)", $irisLocale)}
 										</SelectTrigger>
 										<SelectContent>
-											<SelectItem value="">(none)</SelectItem>
+											<SelectItem value="">{irisT("(none)", $irisLocale)}</SelectItem>
 											{#each ROW_LINK_TARGETS as t (t.value)}
 												<SelectItem value={t.value}>{t.label}</SelectItem>
 											{/each}
@@ -524,7 +523,7 @@
 							onValueChange={(v) => (draft.time_bucket = v || null)}
 							type="single"
 						>
-							<SelectTrigger>{draft.time_bucket || '(none)'}</SelectTrigger>
+							<SelectTrigger>{draft.time_bucket || irisT("(none)", $irisLocale)}</SelectTrigger>
 							<SelectContent>
 								<SelectItem value="">{irisT("(none)", $irisLocale)}</SelectItem>
 								{#each schema?.time_buckets ?? [] as b (b)}

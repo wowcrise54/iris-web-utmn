@@ -666,7 +666,19 @@ class IRISApp(FastAPI):
         kwargs.setdefault("base_url", "http://" + (self.config.get("SERVER_NAME") or "localhost"))
         builder = EnvironBuilder(*args, **kwargs)
         try:
-            return self.request_context(builder.get_environ())
+            ctx = self.request_context(builder.get_environ())
+            req = ctx.request
+            try:
+                rule, args = self.url_map.bind_to_environ(req.environ).match(return_rule=True)
+            except HTTPException as error:
+                req.routing_exception = error
+            else:
+                req.url_rule = rule
+                req.endpoint = rule.endpoint
+                req.view_args = args
+                req.blueprint = rule.endpoint.rpartition(".")[0] or None
+                req.blueprints = _blueprint_chain(req.blueprint)
+            return ctx
         finally:
             builder.close()
 

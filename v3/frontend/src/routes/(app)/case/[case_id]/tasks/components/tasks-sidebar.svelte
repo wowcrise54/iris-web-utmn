@@ -499,6 +499,6 @@
 	message={`${irisT("Delete", $irisLocale)} ${selectedCount} ${irisT(selectedCount === 1
 		? "selected task? This cannot be undone."
 		: "selected tasks? This cannot be undone.", $irisLocale)}`}
-	confirmText="Delete"
+	confirmText={irisT("Delete", $irisLocale)}
 	onConfirm={deleteSelected}
 />

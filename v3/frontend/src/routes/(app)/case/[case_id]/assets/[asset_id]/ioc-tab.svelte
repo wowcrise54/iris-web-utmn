@@ -194,7 +194,7 @@
 			exitSelectionMode();
 
 			toast({
-				title: iocIds.length > 1 ? 'IOCs removed' : 'IOC removed',
+				title: iocIds.length > 1 ? irisT("IOCs removed", $irisLocale) : irisT("IOC removed", $irisLocale),
 				description: `Successfully removed ${iocIds.length} IOC${iocIds.length > 1 ? 's' : ''} from this asset.`,
 				variant: 'success'
 			});

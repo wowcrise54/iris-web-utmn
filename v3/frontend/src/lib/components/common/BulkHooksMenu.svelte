@@ -201,7 +201,7 @@
 						</span>
 					</DropdownMenuItem>
 				{:else}
-					<div class="px-2 py-1.5 text-xs text-muted-foreground">No matching action</div>
+					<div class="px-2 py-1.5 text-xs text-muted-foreground">{irisT("No matching action", $irisLocale)}</div>
 				{/each}
 			</div>
 		</DropdownMenuContent>

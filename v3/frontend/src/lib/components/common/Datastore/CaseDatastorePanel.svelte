@@ -231,7 +231,7 @@
 					{datastore}
 					{caseId}
 					filter={searchTerm}
-					emptyMessage="No files yet — drop one here or use the + button above."
+					emptyMessage={irisT("No files yet — drop one here or use the + button above.", $irisLocale)}
 				/>
 			{/key}
 

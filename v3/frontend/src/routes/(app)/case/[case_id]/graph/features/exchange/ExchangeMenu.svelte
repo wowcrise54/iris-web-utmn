@@ -91,7 +91,7 @@
 <DropdownMenu.Root>
 	<DropdownMenu.Trigger>
 		{#snippet child({ props })}
-			<Button {...props} variant="outline" size="xs" title="Export or import the graph">
+			<Button {...props} variant="outline" size="xs" title={irisT("Export or import the graph", $irisLocale)}>
 				{#if busy}
 					<LoaderCircleIcon class="h-3.5 w-3.5 animate-spin" />
 				{:else}
@@ -103,17 +103,17 @@
 		{/snippet}
 	</DropdownMenu.Trigger>
 	<DropdownMenu.Content align="end" class="w-64">
-		<DropdownMenu.Label class="text-xs">Picture of the canvas</DropdownMenu.Label>
+		<DropdownMenu.Label class="text-xs">{irisT("Picture of the canvas", $irisLocale)}</DropdownMenu.Label>
 		<DropdownMenu.Item disabled={!graph.cy} onclick={() => picture('png')}>
-			<ImageIcon class="mr-2 h-3.5 w-3.5" />PNG
+			<ImageIcon class="mr-2 h-3.5 w-3.5" />{irisT("PNG", $irisLocale)}
 		</DropdownMenu.Item>
 		<DropdownMenu.Item disabled={!graph.cy} onclick={() => picture('svg')}>
-			<ImageIcon class="mr-2 h-3.5 w-3.5" />SVG
-			<span class="ml-auto text-[10px] text-muted-foreground">no icons</span>
+			<ImageIcon class="mr-2 h-3.5 w-3.5" />{irisT("SVG", $irisLocale)}
+			<span class="ml-auto text-[10px] text-muted-foreground">{irisT("no icons", $irisLocale)}</span>
 		</DropdownMenu.Item>
 		<DropdownMenu.Separator />
 		<DropdownMenu.Label class="text-xs">
-			{irisT("Data", $irisLocale)} <span class="font-normal text-muted-foreground">(accepted relations)</span>
+			{irisT("Data", $irisLocale)} <span class="font-normal text-muted-foreground">{irisT("(accepted relations)", $irisLocale)}</span>
 		</DropdownMenu.Label>
 		{#each EXPORT_FORMATS as f (f.format)}
 			<DropdownMenu.Item disabled={!!busy} onclick={() => data(f.format)}>
@@ -127,7 +127,7 @@
 		{#if canEdit()}
 			<DropdownMenu.Separator />
 			<DropdownMenu.Item onclick={() => (importOpen = true)}>
-				<UploadIcon class="mr-2 h-3.5 w-3.5" />Import JSON / STIX…
+				<UploadIcon class="mr-2 h-3.5 w-3.5" />{irisT("Import JSON / STIX…", $irisLocale)}
 			</DropdownMenu.Item>
 		{/if}
 	</DropdownMenu.Content>

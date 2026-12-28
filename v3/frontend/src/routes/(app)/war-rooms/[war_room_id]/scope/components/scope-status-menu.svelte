@@ -5,6 +5,9 @@
   caller's.
 -->
 <script lang="ts">
+	import { translate as irisT, useLocale } from '$lib/i18n/context';
+	const irisLocale = useLocale();
+
 	import type { Snippet } from 'svelte';
 	import { Check } from 'lucide-svelte';
 	import {
@@ -48,7 +51,7 @@
 	</DropdownMenuTrigger>
 	<DropdownMenuContent align="start" class="min-w-[180px]">
 		<DropdownMenuLabel class="text-xs text-muted-foreground">
-			{kind === 'compromise' ? 'Compromise status' : 'Analysis status'}
+			{kind === 'compromise' ? irisT("Compromise status", $irisLocale) : irisT("Analysis status", $irisLocale)}
 		</DropdownMenuLabel>
 		{#each options as o (o.id)}
 			<DropdownMenuItem
@@ -61,7 +64,7 @@
 				{o.name}
 			</DropdownMenuItem>
 		{:else}
-			<DropdownMenuItem disabled class="text-xs">No analysis status available</DropdownMenuItem>
+			<DropdownMenuItem disabled class="text-xs">{irisT("No analysis status available", $irisLocale)}</DropdownMenuItem>
 		{/each}
 	</DropdownMenuContent>
 </DropdownMenu>

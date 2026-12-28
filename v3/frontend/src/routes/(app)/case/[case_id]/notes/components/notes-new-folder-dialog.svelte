@@ -96,7 +96,7 @@
 				/>
 			</div>
 
-			<div class="mt-4 text-sm text-muted-foreground">Parent folder</div>
+			<div class="mt-4 text-sm text-muted-foreground">{irisT("Parent folder", $irisLocale)}</div>
 
 			<div class="mt-1 max-h-64 overflow-auto rounded-md border border-border/50 p-1">
 				<Button
@@ -108,7 +108,7 @@
 					onclick={() => (parentId = null)}
 				>
 					<FolderRootIcon class="h-4 w-4 shrink-0 text-muted-foreground" />
-					<span class="min-w-0 truncate">Top level</span>
+					<span class="min-w-0 truncate">{irisT("Top level", $irisLocale)}</span>
 				</Button>
 
 				{#each tree as folder (folder.id)}

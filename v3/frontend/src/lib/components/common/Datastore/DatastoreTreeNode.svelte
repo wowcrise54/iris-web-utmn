@@ -396,14 +396,14 @@
 									<span
 										class="shrink-0 rounded bg-red-500/15 px-1 text-[10px] uppercase tracking-wide text-red-600 dark:text-red-300"
 									>
-										IOC
+										{irisT("IOC", $irisLocale)}
 									</span>
 								{/if}
 								{#if file.file_is_evidence}
 									<span
 										class="shrink-0 rounded bg-blue-500/15 px-1 text-[10px] uppercase tracking-wide text-blue-600 dark:text-blue-300"
 									>
-										EV
+										{irisT("EV", $irisLocale)}
 									</span>
 								{/if}
 								<MoreHorizontalIcon

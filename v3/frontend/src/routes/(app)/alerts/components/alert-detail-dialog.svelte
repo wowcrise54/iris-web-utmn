@@ -134,7 +134,7 @@
 
 		toast({
 			title: irisT("Could not update alert", $irisLocale),
-			description: response.error?.message ?? 'The change was not saved.',
+			description: response.error?.message ?? irisT("The change was not saved.", $irisLocale),
 			variant: 'destructive'
 		});
 
@@ -203,7 +203,7 @@
 
 		if (failed.length > 0) {
 			toast({
-				title: 'Failed to merge alert',
+				title: irisT("Failed to merge alert", $irisLocale),
 				description: mergeFailureDescription(reasons, 'The alert was left unchanged.'),
 				variant: 'destructive'
 			});
@@ -234,7 +234,7 @@
 		if (!removed) {
 			toast({
 				title: irisT("Could not delete alert", $irisLocale),
-				description: alerts.mutation.error ?? 'The alert was not deleted.',
+				description: alerts.mutation.error ?? irisT("The alert was not deleted.", $irisLocale),
 				variant: 'destructive'
 			});
 

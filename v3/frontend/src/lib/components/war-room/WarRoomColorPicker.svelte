@@ -50,7 +50,7 @@
 			onclick={() => onchange(null)}
 			{disabled}
 			aria-label={irisT("No color", $irisLocale)}
-			title="No color"
+			title={irisT("No color", $irisLocale)}
 		>
 			<BanIcon size={12} />
 		</button>
@@ -79,7 +79,7 @@
 			isCustom && 'ring-2 ring-primary ring-offset-1 ring-offset-background',
 			disabled && 'pointer-events-none opacity-50'
 		]}
-		title="Custom color"
+		title={irisT("Custom color", $irisLocale)}
 	>
 		{#if isCustom}
 			<span class="absolute inset-1 rounded-full" style:background-color={current}></span>

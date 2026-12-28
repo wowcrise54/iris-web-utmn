@@ -74,11 +74,11 @@
 <Dialog.Root bind:open>
 	<Dialog.Content class="sm:max-w-md">
 		<Dialog.Header>
-			<Dialog.Title>{mode === 'create' ? 'Save the view' : 'Rename the view'}</Dialog.Title>
+			<Dialog.Title>{mode === 'create' ? irisT("Save the view", $irisLocale) : irisT("Rename the view", $irisLocale)}</Dialog.Title>
 			<Dialog.Description>
 				{mode === 'create'
-					? 'Positions, viewport, filters, hidden and pinned objects, extra data and time range are saved.'
-					: 'Change the name and description of the view.'}
+					? irisT("Positions, viewport, filters, hidden and pinned objects, extra data and time range are saved.", $irisLocale)
+					: irisT("Change the name and description of the view.", $irisLocale)}
 			</Dialog.Description>
 		</Dialog.Header>
 		<form class="space-y-3" onsubmit={submit}>
@@ -88,7 +88,7 @@
 					bind:value={name}
 					maxlength={VIEW_NAME_MAX}
 					required
-					placeholder="Lateral movement from WS01"
+					placeholder={irisT("Lateral movement from WS01", $irisLocale)}
 					aria-invalid={!!nameError}
 				/>
 				{#if nameError}
@@ -102,9 +102,9 @@
 			{#if mode === 'create'}
 				<label class="flex items-center justify-between gap-3 text-sm">
 					<span>
-						Share with the case team
+						{irisT("Share with the case team", $irisLocale)}
 						<span class="block text-xs text-muted-foreground">
-							Everyone with access to the case can load and update it.
+							{irisT("Everyone with access to the case can load and update it.", $irisLocale)}
 						</span>
 					</span>
 					<Switch bind:checked={shared} />
@@ -116,7 +116,7 @@
 			<Dialog.Footer>
 				<Button type="button" variant="outline" onclick={() => (open = false)}>{irisT("Cancel", $irisLocale)}</Button>
 				<Button type="submit" disabled={saving || !name.trim()}>
-					{mode === 'create' ? 'Save' : 'Rename'}
+					{mode === 'create' ? irisT("Save", $irisLocale) : irisT("Rename", $irisLocale)}
 				</Button>
 			</Dialog.Footer>
 		</form>

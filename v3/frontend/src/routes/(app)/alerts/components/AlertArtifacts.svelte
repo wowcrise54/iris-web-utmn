@@ -103,7 +103,7 @@
 				</div>
 				{#if row.description}<p class="mt-2 whitespace-pre-wrap break-all">{row.description}</p>{/if}
 				<div class="mt-2 text-muted-foreground">{row.created_by_name ?? row.created_by_id} · {mediumDateTimeFormatter(row.created_at)}{row.size_bytes != null ? ` · ${row.size_bytes.toLocaleString()} B` : ''}</div>
-				{#if row.sha256}<div class="mt-1 break-all font-mono text-muted-foreground">SHA-256: {row.sha256}</div>{/if}
+				{#if row.sha256}<div class="mt-1 break-all font-mono text-muted-foreground">{irisT("SHA-256:", $irisLocale)} {row.sha256}</div>{/if}
 				{#if row.include_in_case}<div class="mt-1 text-muted-foreground">{irisT('Copy to case on escalation', $irisLocale)}</div>{/if}
 			</div>
 		{/each}
@@ -120,7 +120,7 @@
 				</select>
 			</label>
 			{#if kind === 'file' && !edited}
-				<label class="block text-sm">{irisT('File', $irisLocale)} (≤ 200 MiB)
+				<label class="block text-sm">{irisT('File', $irisLocale)} {irisT("(≤ 200 MiB)", $irisLocale)}
 					<input type="file" class="mt-1 block w-full text-sm" disabled={busy} required onchange={(e) => file = e.currentTarget.files?.[0] ?? null} />
 				</label>
 			{:else}

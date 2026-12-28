@@ -358,13 +358,13 @@
 		busy = false;
 		if (!res.ok) {
 			toast({
-				title: 'Cancel failed',
+				title: irisT("Cancel failed", $irisLocale),
 				description: describeApiError(res.data, res.error?.message ?? 'Request failed'),
 				variant: 'destructive'
 			});
 			return;
 		}
-		toast({ title: 'Run cancelled', variant: 'success' });
+		toast({ title: irisT("Run cancelled", $irisLocale), variant: 'success' });
 		load(true);
 	}
 
@@ -375,14 +375,14 @@
 		busy = false;
 		if (!res.ok) {
 			toast({
-				title: 'Rerun failed',
+				title: irisT("Rerun failed", $irisLocale),
 				description: describeApiError(res.data, res.error?.message ?? 'Request failed'),
 				variant: 'destructive'
 			});
 			return;
 		}
 		const created = res.data as AiRunSummary;
-		toast({ title: 'Run restarted', variant: 'success' });
+		toast({ title: irisT("Run restarted", $irisLocale), variant: 'success' });
 		goto(`/settings/ai-workflows/runs/${created.uuid}`);
 	}
 
@@ -393,7 +393,7 @@
 		busy = false;
 		if (!res.ok) {
 			toast({
-				title: 'Export failed',
+				title: irisT("Export failed", $irisLocale),
 				description: describeApiError(res.data, res.error?.message ?? 'Request failed'),
 				variant: 'destructive'
 			});
@@ -429,36 +429,36 @@
 			<span class={`${BADGE} ${EXEC_MODE_TONES[call.execution_mode] ?? 'bg-muted'}`}>
 				{EXEC_MODE_LABELS[call.execution_mode] ?? call.execution_mode}
 			</span>
-			<span class="text-2xs text-muted-foreground">as {userLabel(call.acting_user)}</span>
+			<span class="text-2xs text-muted-foreground">{irisT("as", $irisLocale)} {userLabel(call.acting_user)}</span>
 			{#if call.duration_ms !== null}
 				<span class="text-2xs text-muted-foreground">{call.duration_ms} {irisT("ms", $irisLocale)}</span>
 			{/if}
 			{#if call.suggestion_id}
-				<span class="text-2xs text-muted-foreground">suggestion #{call.suggestion_id}</span>
+				<span class="text-2xs text-muted-foreground">{irisT("suggestion #", $irisLocale)}{call.suggestion_id}</span>
 			{/if}
 		</div>
 		{#if call.error}
 			<p class="mt-1 text-2xs text-destructive">{call.error}</p>
 		{/if}
 		<div class="mt-1 flex flex-col gap-1">
-			<JsonBlock label="Arguments" value={call.arguments} />
+			<JsonBlock label={irisT("Arguments", $irisLocale)} value={call.arguments} />
 			{#if call.result_hidden === true}
 				<p
 					class="text-2xs italic text-muted-foreground"
 					data-testid={`wf-tool-call-hidden-${call.id}`}
 				>
-					Result withheld: visible only to the analyst who accepted the action.
+					{irisT("Result withheld: visible only to the analyst who accepted the action.", $irisLocale)}
 				</p>
 			{:else}
-				<JsonBlock label="Result" value={call.result} />
+				<JsonBlock label={irisT("Result", $irisLocale)} value={call.result} />
 			{/if}
 			{#if call.result_truncated === true}
 				<span
 					class={`${BADGE} w-fit bg-amber-500/15 text-amber-700 dark:text-amber-300`}
-					title="The stored result was cut to 16 KB"
+					title={irisT("The stored result was cut to 16 KB", $irisLocale)}
 					data-testid={`wf-tool-call-truncated-${call.id}`}
 				>
-					truncated
+					{irisT("truncated", $irisLocale)}
 				</span>
 			{/if}
 		</div>
@@ -469,16 +469,16 @@
 	<div class="rounded-md border bg-background p-2" data-testid={`wf-llm-call-${call.id}`}>
 		<div class="flex flex-wrap items-center gap-1.5 text-xs">
 			<SparklesIcon size={12} class="text-muted-foreground" />
-			<span class="font-medium">{call.provider ?? 'LLM'}</span>
+			<span class="font-medium">{call.provider ?? irisT("LLM", $irisLocale)}</span>
 			{#if call.model}<span class="font-mono text-2xs">{call.model}</span>{/if}
 			<span class="text-2xs text-muted-foreground">
-				{call.prompt_tokens} in · {call.completion_tokens} out · {call.bytes_sent} bytes sent
+				{call.prompt_tokens} {irisT("in ·", $irisLocale)} {call.completion_tokens} {irisT("out ·", $irisLocale)} {call.bytes_sent} {irisT("bytes sent", $irisLocale)}
 			</span>
 			{#if call.redacted}
 				<span class={`${BADGE} bg-amber-500/15 text-amber-700 dark:text-amber-300`}>{irisT("redacted", $irisLocale)}</span>
 			{/if}
 			{#if call.restriction_level}
-				<span class="text-2xs text-muted-foreground">policy: {call.restriction_level}</span>
+				<span class="text-2xs text-muted-foreground">{irisT("policy:", $irisLocale)} {call.restriction_level}</span>
 			{/if}
 		</div>
 		{#if call.error}
@@ -491,7 +491,7 @@
 			</div>
 		{:else}
 			<p class="mt-1 text-2xs text-muted-foreground">
-				The request and response are only shown to administrators and the workflow owner.
+				{irisT("The request and response are only shown to administrators and the workflow owner.", $irisLocale)}
 			</p>
 		{/if}
 	</div>
@@ -508,21 +508,21 @@
 		</div>
 		<div class="mt-0.5 text-2xs text-muted-foreground">
 			{#if wait.status === 'pending' && wait.expires_at}
-				Expires {formatDateTime(wait.expires_at)}
+				{irisT("Expires", $irisLocale)} {formatDateTime(wait.expires_at)}
 			{:else if wait.resolved_at}
-				Resolved {formatDateTime(wait.resolved_at)}
-				{#if wait.resolved_by}· by {wait.resolved_by.name ||
-						wait.resolved_by.login}{:else if wait.resolved_by_id}· by user #{wait.resolved_by_id}{/if}
-				{#if wait.source_ip}· from {wait.source_ip}{/if}
+				{irisT("Resolved", $irisLocale)} {formatDateTime(wait.resolved_at)}
+				{#if wait.resolved_by}{irisT("· by", $irisLocale)} {wait.resolved_by.name ||
+						wait.resolved_by.login}{:else if wait.resolved_by_id}{irisT("· by user #", $irisLocale)}{wait.resolved_by_id}{/if}
+				{#if wait.source_ip}{irisT("· from", $irisLocale)} {wait.source_ip}{/if}
 			{/if}
 		</div>
 		{#if wait.resolved_payload_hidden === true}
 			<p class="mt-1 text-2xs italic text-muted-foreground">
-				Answer withheld: visible only to the analyst who gave it.
+				{irisT("Answer withheld: visible only to the analyst who gave it.", $irisLocale)}
 			</p>
 		{:else if wait.resolved_payload !== undefined && wait.resolved_payload !== null}
 			<div class="mt-1">
-				<JsonBlock label="Payload" value={wait.resolved_payload} />
+				<JsonBlock label={irisT("Payload", $irisLocale)} value={wait.resolved_payload} />
 			</div>
 		{/if}
 	</li>
@@ -578,7 +578,7 @@
 				<dd><span class={`${BADGE} ${stepTone(step.status)}`}>{step.status}</span></dd>
 			</div>
 			<div>
-				<dt class="text-2xs text-muted-foreground">Exit</dt>
+				<dt class="text-2xs text-muted-foreground">{irisT("Exit", $irisLocale)}</dt>
 				<dd class="font-mono">{step.port ?? '—'}</dd>
 			</div>
 			<div>
@@ -591,7 +591,7 @@
 			</div>
 			{#if step.tokens_used}
 				<div>
-					<dt class="text-2xs text-muted-foreground">Tokens</dt>
+					<dt class="text-2xs text-muted-foreground">{irisT("Tokens", $irisLocale)}</dt>
 					<dd class="font-mono">{step.tokens_used}</dd>
 				</div>
 			{/if}
@@ -606,17 +606,17 @@
 		{/if}
 
 		<section>
-			<h3 class={SECTION_TITLE}>Input</h3>
-			<JsonBlock label="Input" value={step.input} open />
+			<h3 class={SECTION_TITLE}>{irisT("Input", $irisLocale)}</h3>
+			<JsonBlock label={irisT("Input", $irisLocale)} value={step.input} open />
 		</section>
 		<section>
-			<h3 class={SECTION_TITLE}>Output</h3>
-			<JsonBlock label="Output" value={step.output} open />
+			<h3 class={SECTION_TITLE}>{irisT("Output", $irisLocale)}</h3>
+			<JsonBlock label={irisT("Output", $irisLocale)} value={step.output} open />
 		</section>
 
 		{#if llms.length}
 			<section>
-				<h3 class={SECTION_TITLE}>LLM calls · {llms.length}</h3>
+				<h3 class={SECTION_TITLE}>{irisT("LLM calls ·", $irisLocale)} {llms.length}</h3>
 				<div class="flex flex-col gap-1.5">
 					{#each llms as call (call.id)}
 						{@render llmCall(call)}
@@ -626,7 +626,7 @@
 		{/if}
 		{#if tools.length}
 			<section>
-				<h3 class={SECTION_TITLE}>Tool calls · {tools.length}</h3>
+				<h3 class={SECTION_TITLE}>{irisT("Tool calls ·", $irisLocale)} {tools.length}</h3>
 				<div class="flex flex-col gap-1.5">
 					{#each tools as call (call.id)}
 						{@render toolCall(call)}
@@ -636,7 +636,7 @@
 		{/if}
 		{#if waits.length}
 			<section>
-				<h3 class={SECTION_TITLE}>Waits</h3>
+				<h3 class={SECTION_TITLE}>{irisT("Waits", $irisLocale)}</h3>
 				<ul class="flex flex-col gap-1.5">
 					{#each waits as wait (wait.id)}
 						{@render waitItem(wait)}
@@ -652,7 +652,7 @@
 		<div class="flex items-center gap-2">
 			<span class={`${BADGE} ${runTone(detail.status)}`}>{detail.status}</span>
 			<p class="text-xs text-muted-foreground">
-				{steps.length} step{steps.length === 1 ? '' : 's'} · select one on the left or on the canvas
+				{steps.length} {irisT("step", $irisLocale)}{steps.length === 1 ? '' : 's'} {irisT("· select one on the left or on the canvas", $irisLocale)}
 			</p>
 		</div>
 
@@ -668,7 +668,7 @@
 						class="mt-1 text-2xs font-medium underline underline-offset-2"
 						onclick={() => failedStep && selectStep(failedStep.id)}
 					>
-						Show the failing step
+						{irisT("Show the failing step", $irisLocale)}
 					</button>
 				{/if}
 			</div>
@@ -679,22 +679,22 @@
 				class="text-2xs text-amber-700 dark:text-amber-300"
 				data-testid="wf-run-tool-calls-omitted"
 			>
-				{detail.tool_calls_omitted} tool call(s) not shown: only the first 200 of each step are listed.
+				{detail.tool_calls_omitted} {irisT("tool call(s) not shown: only the first 200 of each step are listed.", $irisLocale)}
 			</p>
 		{/if}
 
 		<section>
-			<h3 class={SECTION_TITLE}>Trigger payload</h3>
-			<JsonBlock label="Payload" value={detail.trigger_payload} open />
+			<h3 class={SECTION_TITLE}>{irisT("Trigger payload", $irisLocale)}</h3>
+			<JsonBlock label={irisT("Payload", $irisLocale)} value={detail.trigger_payload} open />
 		</section>
 
 		<section>
-			<h3 class={SECTION_TITLE}>Waits</h3>
+			<h3 class={SECTION_TITLE}>{irisT("Waits", $irisLocale)}</h3>
 			<ul class="flex flex-col gap-1.5" data-testid="wf-run-waits">
 				{#each detail.waits as wait (wait.id)}
 					{@render waitItem(wait)}
 				{:else}
-					<li class="text-xs text-muted-foreground">None.</li>
+					<li class="text-xs text-muted-foreground">{irisT("None.", $irisLocale)}</li>
 				{/each}
 			</ul>
 		</section>
@@ -742,14 +742,14 @@
 						{/if}
 					</li>
 				{:else}
-					<li class="text-xs text-muted-foreground">None.</li>
+					<li class="text-xs text-muted-foreground">{irisT("None.", $irisLocale)}</li>
 				{/each}
 			</ul>
 		</section>
 
 		{#if orphanTools.length || orphanLlm.length}
 			<section>
-				<h3 class={SECTION_TITLE}>Other calls</h3>
+				<h3 class={SECTION_TITLE}>{irisT("Other calls", $irisLocale)}</h3>
 				<div class="flex flex-col gap-1.5">
 					{#each orphanLlm as call (call.id)}
 						{@render llmCall(call)}
@@ -764,7 +764,7 @@
 		<section class="flex flex-col gap-1.5">
 			<h3 class={SECTION_TITLE}>{irisT("Data", $irisLocale)}</h3>
 			<JsonBlock label={irisT("Context", $irisLocale)} value={detail.context} />
-			<JsonBlock label="Definition (as run)" value={detail.definition_snapshot} />
+			<JsonBlock label={irisT("Definition (as run)", $irisLocale)} value={detail.definition_snapshot} />
 		</section>
 	</div>
 {/snippet}
@@ -780,12 +780,12 @@
 					href={run?.workflow_id
 						? `/settings/ai-workflows/runs?workflow_id=${run.workflow_id}`
 						: '/settings/ai-workflows/runs'}
-					title="Back to the runs"
+					title={irisT("Back to the runs", $irisLocale)}
 				>
 					<ArrowLeftIcon size={14} />
 				</Button>
 				<h1 class="flex min-w-0 items-center gap-2 text-sm font-semibold">
-					<span class="truncate">{run?.workflow_name ?? 'Run'}</span>
+					<span class="truncate">{run?.workflow_name ?? irisT("Run", $irisLocale)}</span>
 					{#if run}
 						<span class="font-mono text-2xs font-normal text-muted-foreground">
 							v{run.workflow_version}
@@ -794,7 +794,7 @@
 							{run.status}
 						</span>
 						{#if run.is_dry_run}
-							<span class={`${BADGE} bg-muted font-normal`}>dry run</span>
+							<span class={`${BADGE} bg-muted font-normal`}>{irisT("dry run", $irisLocale)}</span>
 						{/if}
 						{#if live}
 							<RefreshCwIcon size={11} class="animate-spin text-muted-foreground" />
@@ -814,7 +814,7 @@
 							class="h-7"
 							href={`/settings/ai-workflows/${run.workflow_id}`}
 						>
-							Open workflow
+							{irisT("Open workflow", $irisLocale)}
 						</Button>
 					{/if}
 					{#if live && canWrite}
@@ -838,7 +838,7 @@
 							onclick={rerun}
 							data-testid="wf-run-rerun"
 						>
-							<RotateCcwIcon size={12} class="mr-1" /> Rerun
+							<RotateCcwIcon size={12} class="mr-1" /> {irisT("Rerun", $irisLocale)}
 						</Button>
 					{/if}
 					{#if run.can_view_llm_snapshots}
@@ -877,7 +877,7 @@
 				</div>
 				{#if run.entity_type}
 					<div class="flex min-w-0 gap-1">
-						<dt>Entity</dt>
+						<dt>{irisT("Entity", $irisLocale)}</dt>
 						<dd class="max-w-80 truncate">
 							{#if entityLink}
 								<a class="underline-offset-2 hover:underline" href={entityLink}>
@@ -893,11 +893,11 @@
 					</div>
 				{/if}
 				<div class="flex gap-1">
-					<dt>Acting as</dt>
+					<dt>{irisT("Acting as", $irisLocale)}</dt>
 					<dd>{userLabel(run.run_as)}</dd>
 				</div>
 				<div class="flex gap-1">
-					<dt>Triggered by</dt>
+					<dt>{irisT("Triggered by", $irisLocale)}</dt>
 					<dd>{userLabel(run.triggered_by)}</dd>
 				</div>
 				<div class="flex gap-1">
@@ -911,14 +911,14 @@
 					</dd>
 				</div>
 				<div class="flex gap-1">
-					<dt>Tokens</dt>
+					<dt>{irisT("Tokens", $irisLocale)}</dt>
 					<dd class="font-mono">{run.tokens_used}</dd>
 				</div>
 				<div class="flex gap-1">
 					<dt>{irisT("Steps", $irisLocale)}</dt>
 					<dd class="font-mono">
 						{run.step_count}{#if run.chain_depth}
-							<span class="text-muted-foreground"> · chain depth {run.chain_depth}</span>
+							<span class="text-muted-foreground"> {irisT("· chain depth", $irisLocale)} {run.chain_depth}</span>
 						{/if}
 					</dd>
 				</div>
@@ -1001,12 +1001,12 @@
 											<span class="font-mono">#{step.seq}</span>
 											{#if step.port}<span class="truncate">→ {step.port}</span>{/if}
 											{#if llmCount}
-												<span class="flex items-center gap-0.5" title="LLM calls">
+												<span class="flex items-center gap-0.5" title={irisT("LLM calls", $irisLocale)}>
 													<SparklesIcon size={10} />{llmCount}
 												</span>
 											{/if}
 											{#if toolCount}
-												<span class="flex items-center gap-0.5" title="Tool calls">
+												<span class="flex items-center gap-0.5" title={irisT("Tool calls", $irisLocale)}>
 													<WrenchIcon size={10} />{toolCount}
 												</span>
 											{/if}
@@ -1020,7 +1020,7 @@
 								</button>
 							</li>
 						{:else}
-							<li class="px-4 py-2 text-xs text-muted-foreground">No step has run yet.</li>
+							<li class="px-4 py-2 text-xs text-muted-foreground">{irisT("No step has run yet.", $irisLocale)}</li>
 						{/each}
 					</ol>
 
@@ -1039,9 +1039,9 @@
 							{/if}
 						</span>
 						{#if live}
-							{run.status === 'waiting' ? 'Waiting…' : 'Running…'}
+							{run.status === 'waiting' ? irisT("Waiting…", $irisLocale) : irisT("Running…", $irisLocale)}
 						{:else}
-							Ended {run.status}
+							{irisT("Ended", $irisLocale)} {run.status}
 							{#if run.finished_at}· {formatDateTime(run.finished_at)}{/if}
 						{/if}
 					</div>
@@ -1051,7 +1051,7 @@
 				<div class="hidden min-w-0 flex-1 lg:block">
 					{#if !graph}
 						<p class="py-10 text-center text-xs text-muted-foreground">
-							No definition was kept for this run.
+							{irisT("No definition was kept for this run.", $irisLocale)}
 						</p>
 					{:else if flowFor === run.uuid}
 						{#key run.uuid}
@@ -1094,11 +1094,11 @@
 								</div>
 							</div>
 							<p class="rounded-md border border-dashed p-2 text-xs text-muted-foreground">
-								{live ? 'Not reached yet.' : 'Not reached in this run.'}
+								{live ? irisT("Not reached yet.", $irisLocale) : irisT("Not reached in this run.", $irisLocale)}
 							</p>
 							<section>
-								<h3 class={SECTION_TITLE}>Configuration</h3>
-								<JsonBlock label="Config" value={unreachedNode.config} open />
+								<h3 class={SECTION_TITLE}>{irisT("Configuration", $irisLocale)}</h3>
+								<JsonBlock label={irisT("Config", $irisLocale)} value={unreachedNode.config} open />
 							</section>
 						</div>
 					{:else}
@@ -1112,8 +1112,8 @@
 
 <ConfirmationDialog
 	bind:open={confirmCancelOpen}
-	title="Cancel this run?"
+	title={irisT("Cancel this run?", $irisLocale)}
 	message={irisT("Pending waits are closed and no further step runs. Actions already taken are not undone.", $irisLocale)}
-	confirmText="Cancel the run"
+	confirmText={irisT("Cancel the run", $irisLocale)}
 	onConfirm={cancelRun}
 />

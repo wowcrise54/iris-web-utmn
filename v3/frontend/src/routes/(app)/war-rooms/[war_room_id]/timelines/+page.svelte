@@ -481,7 +481,7 @@
 
 	const removeEvent = async (e: WarRoomTimelineEvent) => {
 		if (isProjected(e) || typeof e.id !== 'number') return;
-		if (!confirm('Delete this event?')) return;
+		if (!confirm(irisT("Delete this event?", $irisLocale))) return;
 		const res = await WarRoomTimelinesService.removeEvent(warRoomId, e.id);
 		if (res.ok) {
 			events = events.filter((x) => x.id !== e.id);
@@ -881,7 +881,7 @@
 				<header class="mt-3 flex flex-col gap-1.5 border-b border-t px-3 py-2">
 					<div class="flex items-center justify-between gap-2">
 						<h3 class="text-2xs font-semibold uppercase tracking-wider text-muted-foreground">
-							Linked case timelines
+							{irisT("Linked case timelines", $irisLocale)}
 						</h3>
 						<span class="shrink-0 text-2xs tabular-nums text-muted-foreground">
 							{casesOnCount}/{linkedCases.length}
@@ -893,7 +893,7 @@
 							<Input
 								value={caseSearch}
 								oninput={(e) => (caseSearch = (e.target as HTMLInputElement).value)}
-								placeholder="Filter cases…"
+								placeholder={irisT("Filter cases…", $irisLocale)}
 								class="h-6 pl-6 text-2xs"
 								aria-label={irisT("Filter linked cases", $irisLocale)}
 							/>
@@ -906,7 +906,7 @@
 							disabled={visibleLinkedCases.length === 0}
 							onclick={() => selectVisibleCases(true)}
 						>
-							{caseSearch.trim() ? 'All matching' : 'All'}
+							{caseSearch.trim() ? irisT("All matching", $irisLocale) : irisT("All", $irisLocale)}
 						</button>
 						<span class="text-muted-foreground/50" aria-hidden="true">·</span>
 						<button
@@ -915,10 +915,10 @@
 							disabled={visibleLinkedCases.length === 0}
 							onclick={() => selectVisibleCases(false)}
 						>
-							{caseSearch.trim() ? 'None matching' : 'None'}
+							{caseSearch.trim() ? irisT("None matching", $irisLocale) : irisT("None", $irisLocale)}
 						</button>
 						{#if loadingEvents}
-							<span class="ml-auto italic text-muted-foreground">Loading…</span>
+							<span class="ml-auto italic text-muted-foreground">{irisT("Loading…", $irisLocale)}</span>
 						{/if}
 					</div>
 				</header>
@@ -963,7 +963,7 @@
 										{expanded ? '▾' : '▸'}
 									</button>
 								{:else if lc.timelines.length === 0}
-									<span class="shrink-0 text-2xs italic text-muted-foreground">empty</span>
+									<span class="shrink-0 text-2xs italic text-muted-foreground">{irisT("empty", $irisLocale)}</span>
 								{/if}
 							</div>
 							{#if expanded && lc.timelines.length > 1}
@@ -993,7 +993,7 @@
 													<span
 														class="shrink-0 rounded border bg-muted/60 px-1 text-[9px] uppercase tracking-wider text-muted-foreground"
 													>
-														Default
+														{irisT("Default", $irisLocale)}
 													</span>
 												{/if}
 											</label>
@@ -1004,7 +1004,7 @@
 						</li>
 					{/each}
 					{#if visibleLinkedCases.length === 0}
-						<li class="px-3 py-2 text-2xs italic text-muted-foreground">No matching case.</li>
+						<li class="px-3 py-2 text-2xs italic text-muted-foreground">{irisT("No matching case.", $irisLocale)}</li>
 					{/if}
 				</ul>
 			{/if}

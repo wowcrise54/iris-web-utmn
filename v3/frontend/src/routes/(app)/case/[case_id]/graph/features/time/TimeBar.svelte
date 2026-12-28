@@ -139,9 +139,9 @@
 				aria-label={time.playing ? irisT("Pause the replay", $irisLocale) : irisT("Play the replay", $irisLocale)}
 				title={time.order.length
 					? time.playing
-						? 'Pause'
-						: 'Replay the relations in first-seen order'
-					: 'No dated relation to replay'}
+						? irisT("Pause", $irisLocale)
+						: irisT("Replay the relations in first-seen order", $irisLocale)
+					: irisT("No dated relation to replay", $irisLocale)}
 				disabled={!time.order.length}
 				onclick={() => time.toggle()}
 			>
@@ -162,7 +162,7 @@
 				<SkipForwardIcon class="h-3.5 w-3.5" />
 			</button>
 			<label class="flex items-center gap-1 text-muted-foreground">
-				<span class="sr-only">Replay speed</span>
+				<span class="sr-only">{irisT("Replay speed", $irisLocale)}</span>
 				<select
 					class="h-6 rounded border border-input bg-background px-1 text-xs text-foreground"
 					value={String(time.speed)}
@@ -178,10 +178,10 @@
 				<button
 					type="button"
 					class="flex items-center gap-1 rounded px-1 py-0.5 hover:bg-accent"
-					title="Leave the replay and show every relation"
+					title={irisT("Leave the replay and show every relation", $irisLocale)}
 					onclick={() => time.stop()}
 				>
-					<SquareIcon class="h-3 w-3" />Stop
+					<SquareIcon class="h-3 w-3" />{irisT("Stop", $irisLocale)}
 				</button>
 			{/if}
 			<span class="flex-1"></span>
@@ -191,7 +191,7 @@
 					class="rounded px-1 py-0.5 text-muted-foreground hover:bg-accent hover:text-foreground"
 					onclick={() => time.clearRange()}
 				>
-					Clear range
+					{irisT("Clear range", $irisLocale)}
 				</button>
 			{/if}
 			<button
@@ -253,12 +253,12 @@
 			<div class="mt-1 flex justify-between gap-2 tabular-nums text-muted-foreground">
 				<span>{label(from)}</span>
 				{#if time.range}
-					<span class="text-foreground">Filtered</span>
+					<span class="text-foreground">{irisT("Filtered", $irisLocale)}</span>
 				{/if}
 				<span>{label(to)}</span>
 			</div>
 		{:else}
-			<p class="py-2 text-center text-muted-foreground">No dated object in the graph.</p>
+			<p class="py-2 text-center text-muted-foreground">{irisT("No dated object in the graph.", $irisLocale)}</p>
 		{/if}
 	</div>
 {/if}

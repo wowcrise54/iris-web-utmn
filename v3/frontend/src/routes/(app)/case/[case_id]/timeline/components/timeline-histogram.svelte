@@ -119,7 +119,7 @@
 	<div class="flex items-center gap-2 text-2xs text-muted-foreground">
 		<span class="font-medium tabular-nums text-foreground">
 			{(histogram?.total ?? 0).toLocaleString()}
-			{histogram?.total === 1 ? 'event' : 'events'}
+			{histogram?.total === 1 ? irisT("event", $irisLocale) : irisT("events", $irisLocale)}
 		</span>
 		{#if rangeLabel}
 			<span class="truncate">· {rangeLabel}</span>
@@ -130,7 +130,7 @@
 					onclick={onClearRange}
 					aria-label={irisT("Clear the time range", $irisLocale)}
 				>
-					<XIcon class="size-3" /> clear
+					<XIcon class="size-3" /> {irisT("clear", $irisLocale)}
 				</button>
 			{/if}
 		{/if}
@@ -144,11 +144,11 @@
 				</span>
 			{:else if buckets.length}
 				<span class="hidden items-center gap-1 sm:inline-flex">
-					<ZoomOutIcon class="size-3" /> drag to zoom · double-click a bar
+					<ZoomOutIcon class="size-3" /> {irisT("drag to zoom · double-click a bar", $irisLocale)}
 				</span>
 			{/if}
 			{#if histogram && buckets.length}
-				<span class="tabular-nums">{formatInterval(interval)} per bar</span>
+				<span class="tabular-nums">{formatInterval(interval)} {irisT("per bar", $irisLocale)}</span>
 			{/if}
 			{#if onToggleCollapsed}
 				<button
@@ -156,7 +156,7 @@
 					class="inline-flex size-4 items-center justify-center rounded hover:bg-muted hover:text-foreground"
 					onclick={onToggleCollapsed}
 					aria-label={collapsed ? irisT("Show the histogram", $irisLocale) : irisT("Hide the histogram", $irisLocale)}
-					title={collapsed ? 'Show the histogram' : 'Hide the histogram'}
+					title={collapsed ? irisT("Show the histogram", $irisLocale) : irisT("Hide the histogram", $irisLocale)}
 				>
 					{#if collapsed}
 						<ChevronDownIcon class="size-3" />
@@ -189,7 +189,7 @@
 		>
 			{#if !buckets.length}
 				<div class="flex h-full w-full items-center justify-center text-2xs text-muted-foreground">
-					{loading ? 'Loading…' : 'No events in this window'}
+					{loading ? irisT("Loading…", $irisLocale) : irisT("No events in this window", $irisLocale)}
 				</div>
 			{:else}
 				{#each buckets as bucket, i (bucket.start)}

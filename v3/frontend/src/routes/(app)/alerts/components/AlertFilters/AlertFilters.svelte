@@ -215,7 +215,7 @@
 					value={value.alert_status_id == null ? '' : String(value.alert_status_id)}
 					options={statusOptions}
 					placeholder={irisT("Status", $irisLocale)}
-					searchPlaceholder="Search status..."
+					searchPlaceholder={irisT("Search status...", $irisLocale)}
 					onChange={(next) =>
 						onChange({
 							...value,
@@ -231,7 +231,7 @@
 					value={value.alert_severity_id == null ? '' : String(value.alert_severity_id)}
 					options={severityOptions}
 					placeholder={irisT("Severity", $irisLocale)}
-					searchPlaceholder="Search severity..."
+					searchPlaceholder={irisT("Search severity...", $irisLocale)}
 					onChange={(next) =>
 						onChange({
 							...value,
@@ -247,7 +247,7 @@
 					value={value.alert_classification_id == null ? '' : String(value.alert_classification_id)}
 					options={classificationOptions}
 					placeholder={irisT("Classification", $irisLocale)}
-					searchPlaceholder="Search classification..."
+					searchPlaceholder={irisT("Search classification...", $irisLocale)}
 					onChange={(next) =>
 						onChange({
 							...value,
@@ -263,7 +263,7 @@
 					value={value.resolution_status_id == null ? '' : String(value.resolution_status_id)}
 					options={resolutionOptions}
 					placeholder={irisT("Resolution Status", $irisLocale)}
-					searchPlaceholder="Search resolution status..."
+					searchPlaceholder={irisT("Search resolution status...", $irisLocale)}
 					onChange={(next) =>
 						onChange({
 							...value,
@@ -279,7 +279,7 @@
 					value={value.alert_customer_id == null ? '' : String(value.alert_customer_id)}
 					options={customerOptions}
 					placeholder={irisT("Customer", $irisLocale)}
-					searchPlaceholder="Search customer..."
+					searchPlaceholder={irisT("Search customer...", $irisLocale)}
 					onChange={(next) =>
 						onChange({
 							...value,
@@ -295,7 +295,7 @@
 					value={value.alert_owner_id == null ? '' : String(value.alert_owner_id)}
 					options={ownerOptions}
 					placeholder={irisT("Owner", $irisLocale)}
-					searchPlaceholder="Search owner..."
+					searchPlaceholder={irisT("Search owner...", $irisLocale)}
 					onChange={(next) =>
 						onChange({
 							...value,

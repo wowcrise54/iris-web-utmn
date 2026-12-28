@@ -247,7 +247,7 @@
 				form = formFromWebhook(saved);
 				baseline = formSignature(form);
 				errors = {};
-				toast({ title: created ? 'Webhook created' : 'Webhook saved', variant: 'success' });
+				toast({ title: created ? irisT("Webhook created", $irisLocale) : irisT("Webhook saved", $irisLocale), variant: 'success' });
 				onSaved(saved);
 			} else if (res.status === 400) {
 				showErrors(res.data, 'The webhook was not saved');
@@ -335,7 +335,7 @@
 			</Button>
 			<div class="min-w-0 leading-tight">
 				<h1 class="truncate text-sm font-semibold">
-					{form.name.trim() || (current ? current.name : 'New webhook')}
+					{form.name.trim() || (current ? current.name : irisT("New webhook", $irisLocale))}
 				</h1>
 				<p class="text-2xs text-muted-foreground">
 					{#if current}{irisT("Webhook #", $irisLocale)}{current.id}{:else}{irisT("Not saved yet", $irisLocale)}{/if}
@@ -839,6 +839,6 @@
 	bind:open={confirmLeaveOpen}
 	title={irisT("Discard unsaved changes?", $irisLocale)}
 	message={irisT("Your changes to this webhook have not been saved.", $irisLocale)}
-	confirmText="Discard"
+	confirmText={irisT("Discard", $irisLocale)}
 	onConfirm={onClose}
 />

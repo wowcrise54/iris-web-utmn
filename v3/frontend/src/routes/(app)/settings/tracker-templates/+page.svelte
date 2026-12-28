@@ -216,7 +216,7 @@
 			<div class="leading-tight">
 				<h1 class="text-sm font-semibold">{irisT("Tracker templates", $irisLocale)}</h1>
 				<p class="text-2xs text-muted-foreground">
-					Steps and trackers a war room can apply from its scope. Steps are merged by name.
+					{irisT("Steps and trackers a war room can apply from its scope. Steps are merged by name.", $irisLocale)}
 				</p>
 			</div>
 		</div>
@@ -251,13 +251,13 @@
 						{#snippet child({ props })}
 							<Button {...props} variant="outline" size="sm" class="h-7" disabled={busy}>
 								<LayersIcon size={12} class="mr-1" />
-								Add preset
+								{irisT("Add preset", $irisLocale)}
 								<ChevronDownIcon size={12} />
 							</Button>
 						{/snippet}
 					</DropdownMenu.Trigger>
 					<DropdownMenu.Content align="end" class="w-72">
-						<DropdownMenu.Label>Create from a preset</DropdownMenu.Label>
+						<DropdownMenu.Label>{irisT("Create from a preset", $irisLocale)}</DropdownMenu.Label>
 						<DropdownMenu.Separator />
 						{#each presets as preset (preset.key)}
 							<DropdownMenu.Item onclick={() => fromPreset(preset)}>
@@ -298,7 +298,7 @@
 					</div>
 				{:else if templates.length === 0}
 					<p class="px-3 py-6 text-center text-xs text-muted-foreground">
-						No tracker template yet. Add one, import a file or start from a preset.
+						{irisT("No tracker template yet. Add one, import a file or start from a preset.", $irisLocale)}
 					</p>
 				{:else}
 					<ul aria-label={irisT("Tracker templates", $irisLocale)} data-testid="tracker-templates-list">
@@ -319,9 +319,9 @@
 									<span class="truncate text-xs font-medium">{template.name}</span>
 									<span class="truncate text-2xs text-muted-foreground">
 										{template.steps.length}
-										{template.steps.length === 1 ? 'step' : 'steps'} ·
+										{template.steps.length === 1 ? irisT("step", $irisLocale) : irisT("steps", $irisLocale)} ·
 										{template.trackers.length}
-										{template.trackers.length === 1 ? 'tracker' : 'trackers'}
+										{template.trackers.length === 1 ? irisT("tracker", $irisLocale) : irisT("trackers", $irisLocale)}
 										{template.description ? ` · ${template.description}` : ''}
 									</span>
 								</button>
@@ -375,7 +375,7 @@
 
 			<div class="flex-1 overflow-y-auto p-4">
 				{#if !selected}
-					<p class="py-6 text-center text-xs text-muted-foreground">Select a template.</p>
+					<p class="py-6 text-center text-xs text-muted-foreground">{irisT("Select a template.", $irisLocale)}</p>
 				{:else}
 					<div class="flex flex-col gap-5">
 						{#if selected.description}
@@ -391,14 +391,14 @@
 									{/each}
 								</div>
 							{:else}
-								<p class="text-2xs text-muted-foreground">No step.</p>
+								<p class="text-2xs text-muted-foreground">{irisT("No step.", $irisLocale)}</p>
 							{/if}
 						</div>
 
 						<div class="flex flex-col gap-2">
 							<h3 class="text-2xs uppercase tracking-wide text-muted-foreground">{irisT("Trackers", $irisLocale)}</h3>
 							{#if selected.trackers.length === 0}
-								<p class="text-2xs text-muted-foreground">No tracker.</p>
+								<p class="text-2xs text-muted-foreground">{irisT("No tracker.", $irisLocale)}</p>
 							{/if}
 							{#each selected.trackers as tracker, i (i)}
 								{@const Icon = getTrackerIcon(tracker.icon)}
@@ -410,21 +410,21 @@
 											{sourceLabel(tracker.source)}
 										</span>
 										{#if tracker.show_asset_flags}
-											<span class="text-2xs text-muted-foreground">· asset flags</span>
+											<span class="text-2xs text-muted-foreground">{irisT("· asset flags", $irisLocale)}</span>
 										{/if}
 									</div>
 									{#if tracker.description}
 										<p class="mt-1 text-2xs text-muted-foreground">{tracker.description}</p>
 									{/if}
 									<p class="mt-2 text-2xs text-muted-foreground">
-										Steps:
+										{irisT("Steps:", $irisLocale)}
 										{tracker.step_names === null
-											? 'every step of the war room'
-											: tracker.step_names.join(', ') || 'none'}
+											? irisT("every step of the war room", $irisLocale)
+											: tracker.step_names.join(', ') || irisT("none", $irisLocale)}
 									</p>
 									{#if tracker.columns.length}
 										<p class="mt-1 text-2xs text-muted-foreground">
-											Columns:
+											{irisT("Columns:", $irisLocale)}
 											{tracker.columns
 												.map((c) => `${c.label} (${columnTypeLabel(c.type)})`)
 												.join(', ')}
@@ -444,10 +444,10 @@
 
 <ConfirmationDialog
 	bind:open={confirmOpen}
-	title="Delete the template?"
+	title={irisT("Delete the template?", $irisLocale)}
 	message={selected
 		? irisT("\"{value1}\" will no longer be offered to war rooms. Trackers already created from it are kept.", $irisLocale, { value1: (selected.name) })
 		: ''}
-	confirmText="Delete"
+	confirmText={irisT("Delete", $irisLocale)}
 	onConfirm={remove}
 />

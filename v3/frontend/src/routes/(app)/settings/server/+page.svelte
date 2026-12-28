@@ -452,24 +452,22 @@
 								for="srv-no-proxy"
 								class="text-2xs font-medium uppercase tracking-wide text-muted-foreground"
 							>
-								No proxy for
+								{irisT("No proxy for", $irisLocale)}
 							</label>
 							<Textarea
 								id="srv-no-proxy"
 								class="min-h-0 font-mono text-xs"
 								rows={3}
-								placeholder={'localhost, 127.0.0.1\n.corp.example, 10.0.0.0/8'}
+								placeholder={irisT("localhost, 127.0.0.1\n.corp.example, 10.0.0.0/8", $irisLocale)}
 								value={String(form.no_proxy ?? '')}
 								disabled={saving}
 								oninput={(e) =>
 									(form.no_proxy = (e.currentTarget as HTMLTextAreaElement).value || null)}
 							/>
 							<p class="text-2xs text-muted-foreground">
-								Reached directly, without any proxy. Separate entries with commas or new lines:
-								<code>corp.example</code> matches the domain and its subdomains,
-								<code>.corp.example</code> the subdomains only, <code>10.0.0.0/8</code> IP addresses
-								written in the URL (host names are not resolved), <code>&lt;local&gt;</code> host
-								names without a dot, <code>*</code> everything. Add <code>:port</code> to match one port.
+								{irisT("Reached directly, without any proxy. Separate entries with commas or new lines:", $irisLocale)}
+								<code>corp.example</code> {irisT("matches the domain and its subdomains,", $irisLocale)}
+								<code>.corp.example</code> {irisT("the subdomains only,", $irisLocale)} <code>10.0.0.0/8</code> {irisT("IP addresses\n\t\t\t\t\t\t\t\twritten in the URL (host names are not resolved),", $irisLocale)} <code>&lt;local&gt;</code> {irisT("host\n\t\t\t\t\t\t\t\tnames without a dot,", $irisLocale)} <code>*</code> {irisT("everything. Add", $irisLocale)} <code>:port</code> {irisT("to match one port.", $irisLocale)}
 							</p>
 						</div>
 						<p class="text-2xs text-muted-foreground sm:col-span-2">
@@ -1212,6 +1210,6 @@
 	bind:open={confirmOpen}
 	title={confirmTitle}
 	message={confirmMessage}
-	confirmText="Run backup"
+	confirmText={irisT("Run backup", $irisLocale)}
 	onConfirm={runConfirm}
 />

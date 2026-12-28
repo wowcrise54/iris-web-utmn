@@ -273,8 +273,8 @@
 			</span>
 			{#if groups.length > 0}
 				<div class="flex gap-1">
-					<Button variant="ghost" size="xs" onclick={() => setAllImports(kind, true)}>All</Button>
-					<Button variant="ghost" size="xs" onclick={() => setAllImports(kind, false)}>None</Button>
+					<Button variant="ghost" size="xs" onclick={() => setAllImports(kind, true)}>{irisT("All", $irisLocale)}</Button>
+					<Button variant="ghost" size="xs" onclick={() => setAllImports(kind, false)}>{irisT("None", $irisLocale)}</Button>
 				</div>
 			{/if}
 		</div>
@@ -282,7 +282,7 @@
 		<div class="max-h-48 overflow-auto rounded-md border bg-background">
 			{#if groups.length === 0}
 				<div class="p-3 text-sm text-muted-foreground">
-					No {title} on the selected alert{selectedAlertIds.length > 1 ? 's' : ''}.
+					{irisT("No", $irisLocale)} {title} {irisT("on the selected alert", $irisLocale)}{selectedAlertIds.length > 1 ? 's' : ''}.
 				</div>
 			{:else}
 				<ul class="py-1">
@@ -298,8 +298,8 @@
 								<span class="truncate font-mono" title={group.label}>{group.label}</span>
 								{#if group.detail || group.uuids.length > 1}
 									<span class="truncate text-xs text-muted-foreground">
-										{group.detail}{#if group.uuids.length > 1}{group.detail ? ' · ' : ''}on {group
-												.uuids.length} alerts{/if}
+										{group.detail}{#if group.uuids.length > 1}{group.detail ? ' · ' : ''}{irisT("on", $irisLocale)} {group
+												.uuids.length} {irisT("alerts", $irisLocale)}{/if}
 									</span>
 								{/if}
 							</Label>
@@ -363,7 +363,7 @@
 							value={caseTemplateId}
 							options={caseTemplateOptions}
 							placeholder={irisT("Select a template", $irisLocale)}
-							searchPlaceholder="Search template..."
+							searchPlaceholder={irisT("Search template...", $irisLocale)}
 							onChange={(value) => (caseTemplateId = value as string)}
 						/>
 					</div>
@@ -450,13 +450,13 @@
 				{/if}
 
 				<div class="space-y-2">
-					<Label class="block text-sm font-medium">IOCs and assets to import</Label>
+					<Label class="block text-sm font-medium">{irisT("IOCs and assets to import", $irisLocale)}</Label>
 
 					{#if importLoading}
-						<p class="text-sm text-muted-foreground">Loading IOCs and assets…</p>
+						<p class="text-sm text-muted-foreground">{irisT("Loading IOCs and assets…", $irisLocale)}</p>
 					{:else if importError}
 						<p class="text-sm text-destructive">
-							{importError} — every IOC and asset of the alerts will be imported.
+							{importError} {irisT("— every IOC and asset of the alerts will be imported.", $irisLocale)}
 						</p>
 					{:else}
 						<div class="grid gap-4 md:grid-cols-2">
@@ -467,7 +467,7 @@
 				</div>
 
 				<div class="space-y-2">
-					<Label for="merge-alert-note" class="block text-sm font-medium">Escalation note</Label>
+					<Label for="merge-alert-note" class="block text-sm font-medium">{irisT("Escalation note", $irisLocale)}</Label>
 					<textarea
 						id="merge-alert-note"
 						class="min-h-28 w-full rounded-md border bg-background px-3 py-2 text-sm outline-none ring-0 placeholder:text-muted-foreground focus:border-ring"

@@ -396,7 +396,7 @@
 				.map((id) => ({ value: String(id), label: `#${id}` }))
 		]}
 		values={list<number>(c.user_ids).map(String)}
-		placeholder="Select users…"
+		placeholder={irisT("Select users…", $irisLocale)}
 		disabled={readOnly}
 		onChange={(v) => set('user_ids', v.map(Number))}
 		testId="wf-cfg-users"
@@ -413,9 +413,9 @@
 	>
 		<option value="">Select a tool…</option>
 		{#each ['read', 'write'] as cls (cls)}
-			<optgroup label={cls === 'read' ? 'Read tools' : 'Write tools'}>
+			<optgroup label={cls === 'read' ? irisT("Read tools", $irisLocale) : irisT("Write tools", $irisLocale)}>
 				{#each tools.filter((t) => t.classification === cls) as t (t.name)}
-					<option value={t.name}>{t.name}{t.enabled === false ? ' (disabled)' : ''}</option>
+					<option value={t.name}>{t.name}{t.enabled === false ? irisT(" (disabled)", $irisLocale) : ''}</option>
 				{/each}
 			</optgroup>
 		{/each}
@@ -431,10 +431,10 @@
 			<li data-testid="wf-tool-arg">
 				<span class="font-mono font-medium">{arg.name}</span>
 				{#if arg.type}<span class="text-muted-foreground"> {arg.type}</span>{/if}
-				{#if arg.required}<span class="text-destructive"> required</span>{/if}
+				{#if arg.required}<span class="text-destructive"> {irisT("required", $irisLocale)}</span>{/if}
 				{#if arg.values}
 					<span class="text-muted-foreground">
-						— one of {arg.values.map((v) => JSON.stringify(v)).join(', ')}
+						{irisT("— one of", $irisLocale)} {arg.values.map((v) => JSON.stringify(v)).join(', ')}
 					</span>
 				{/if}
 				{#if arg.description}<span class="text-muted-foreground"> — {arg.description}</span>{/if}
@@ -464,14 +464,13 @@
 			</p>
 			{#if args.length}
 				<details class="mt-1" open>
-					<summary class="cursor-pointer text-muted-foreground">Arguments</summary>
+					<summary class="cursor-pointer text-muted-foreground">{irisT("Arguments", $irisLocale)}</summary>
 					<div class="mt-1 max-h-64 overflow-auto" data-testid="wf-tool-args">
 						{@render argumentList(args)}
 					</div>
 					<p class="mt-1 text-muted-foreground">
-						Ids come from <span class="font-mono">iris_taxonomies_list</span> (types, statuses,
-						TLPs) or from the trigger / earlier nodes, e.g.
-						<span class="font-mono">{'{{ trigger.entity_id }}'}</span>.
+						{irisT("Ids come from", $irisLocale)} <span class="font-mono">iris_taxonomies_list</span> {irisT("(types, statuses,\n\t\t\t\t\t\tTLPs) or from the trigger / earlier nodes, e.g.", $irisLocale)}
+						<span class="font-mono">{irisT("{{ trigger.entity_id }}", $irisLocale)}</span>.
 					</p>
 					{#if !readOnly}
 						<Button
@@ -482,12 +481,12 @@
 								onFill(toolArgumentsSkeleton(current, info.input_schema, info.classification))}
 							data-testid="wf-tool-args-fill"
 						>
-							Add the required arguments
+							{irisT("Add the required arguments", $irisLocale)}
 						</Button>
 					{/if}
 				</details>
 			{:else}
-				<p class="mt-1 text-muted-foreground">No arguments.</p>
+				<p class="mt-1 text-muted-foreground">{irisT("No arguments.", $irisLocale)}</p>
 			{/if}
 		</div>
 	{/if}
@@ -507,7 +506,7 @@
 				type="button"
 				class="text-muted-foreground hover:text-destructive"
 				aria-label={irisT("Delete node", $irisLocale)}
-				title="Delete node"
+				title={irisT("Delete node", $irisLocale)}
 				onclick={onDelete}
 				data-testid="wf-node-delete"
 			>
@@ -556,7 +555,7 @@
 
 		<label class="flex flex-col gap-1">
 			<span class={LABEL_CLASS}>
-				Id, read as <code class="font-mono">nodes.{nodeId}.output</code>
+				{irisT("Id, read as", $irisLocale)} <code class="font-mono">nodes.{nodeId}.output</code>
 			</span>
 			<Input
 				class="h-8 font-mono text-xs"
@@ -573,8 +572,8 @@
 				<p class="text-2xs text-destructive">{idError}</p>
 			{:else if idDraft.trim() !== nodeId}
 				<p class="text-2xs text-muted-foreground">
-					Press Enter: the links and every <code class="font-mono">nodes.{nodeId}</code>
-					reference follow.
+					{irisT("Press Enter: the links and every", $irisLocale)} <code class="font-mono">nodes.{nodeId}</code>
+					{irisT("reference follow.", $irisLocale)}
 				</p>
 			{/if}
 		</label>
@@ -587,29 +586,29 @@
 					class="flex items-start gap-1 rounded-md border border-amber-500/50 bg-amber-500/10 p-2 text-2xs"
 				>
 					<TriangleAlertIcon size={12} class="mt-0.5 shrink-0 text-amber-600" />
-					No LLM provider is configured (Settings › Chatbot): this node will fail at run time.
+					{irisT("No LLM provider is configured (Settings › Chatbot): this node will fail at run time.", $irisLocale)}
 				</p>
 			{/if}
 			{@render area('prompt', 'Prompt (template)', 'Triage {{ entity.alert_title }}…', 8)}
 			<div class="flex flex-col gap-1">
-				<span class={LABEL_CLASS}>Tools the agent may call</span>
+				<span class={LABEL_CLASS}>{irisT("Tools the agent may call", $irisLocale)}</span>
 				<MultiSelect
 					items={toolItems}
 					values={list<string>(c.tools)}
-					placeholder="No tools"
+					placeholder={irisT("No tools", $irisLocale)}
 					disabled={readOnly}
 					onChange={(v) => set('tools', v)}
 					testId="wf-cfg-tools"
 				/>
 				{#if agentWriteTools.length}
 					<p class="text-2xs text-amber-700 dark:text-amber-400">
-						Not in the write allowlist, so they become suggestions instead of running:
+						{irisT("Not in the write allowlist, so they become suggestions instead of running:", $irisLocale)}
 						<span class="font-mono">{agentWriteTools.join(', ')}</span>
 					</p>
 				{/if}
 			</div>
 			<div class="flex flex-col gap-1">
-				<span class={LABEL_CLASS}>Output JSON schema (optional)</span>
+				<span class={LABEL_CLASS}>{irisT("Output JSON schema (optional)", $irisLocale)}</span>
 				{#key nodeId}
 					<JsonField
 						value={c.output_schema}
@@ -627,13 +626,13 @@
 				{@render num('timeout_minutes', 'Timeout (min)', 1)}
 			</div>
 			<p class="-mt-1 text-2xs text-muted-foreground">
-				The agent fails (its error port) past the timeout: 10 minutes by default, 60 at most.
+				{irisT("The agent fails (its error port) past the timeout: 10 minutes by default, 60 at most.", $irisLocale)}
 			</p>
 			<label class="flex flex-col gap-1">
-				<span class={LABEL_CLASS}>Model override (optional)</span>
+				<span class={LABEL_CLASS}>{irisT("Model override (optional)", $irisLocale)}</span>
 				<Input
 					class="h-8 font-mono text-xs"
-					placeholder={catalogue?.llm?.model ?? 'Default model'}
+					placeholder={catalogue?.llm?.model ?? irisT("Default model", $irisLocale)}
 					disabled={readOnly}
 					value={str(c.model)}
 					oninput={(e) => set('model', inputValue(e).trim() || null)}
@@ -718,7 +717,7 @@
 							onclick={() =>
 								set('rules', [...list<Rule>(c.rules), { path: '', operator: 'eq', value: '' }])}
 						>
-							<PlusIcon size={12} /> Add rule
+							<PlusIcon size={12} /> {irisT("Add rule", $irisLocale)}
 						</Button>
 					{/if}
 				</div>
@@ -786,9 +785,8 @@
 					])}
 				</div>
 				<p class="text-2xs text-muted-foreground">
-					The token is fetched over https, cached until it expires and sent as a bearer token.
-					Reference the client secret with <code class="font-mono">{"{{ key('NAME') }}"}</code>
-					and restrict that key to the token endpoint's host.
+					{irisT("The token is fetched over https, cached until it expires and sent as a bearer token.\n\t\t\t\t\tReference the client secret with", $irisLocale)} <code class="font-mono">{"{{ key('NAME') }}"}</code>
+					{irisT("and restrict that key to the token endpoint's host.", $irisLocale)}
 				</p>
 			{/if}
 			{#if c.auth_type === 'basic'}
@@ -802,8 +800,8 @@
 					true
 				)}
 				<p class="text-2xs text-muted-foreground">
-					Reference a keystore secret with <code class="font-mono">{"{{ key('NAME') }}"}</code>
-					rather than pasting it: the graph is stored in clear.
+					{irisT("Reference a keystore secret with", $irisLocale)} <code class="font-mono">{"{{ key('NAME') }}"}</code>
+					{irisT("rather than pasting it: the graph is stored in clear.", $irisLocale)}
 				</p>
 			{/if}
 			{@render choice('body_mode', 'Body', [
@@ -827,9 +825,8 @@
 			</div>
 			{#if c.mode === 'async'}
 				<p class="text-2xs text-muted-foreground">
-					The request carries <code class="font-mono">{'{{ callback.url }}'}</code> /
-					<code class="font-mono">{'{{ callback.token }}'}</code>; the run waits until the external
-					system POSTs there with
+					{irisT("The request carries", $irisLocale)} <code class="font-mono">{'{{ callback.url }}'}</code> /
+					<code class="font-mono">{'{{ callback.token }}'}</code>{irisT("; the run waits until the external\n\t\t\t\t\tsystem POSTs there with", $irisLocale)}
 					<code class="font-mono">Authorization: Bearer &lt;token&gt;</code>.
 				</p>
 			{/if}
@@ -845,7 +842,7 @@
 			{@render text('title', 'Title', 'Confirm the escalation')}
 			{@render area('question', 'Question (template)', '', 4)}
 			<div class="flex flex-col gap-1.5">
-				<span class={LABEL_CLASS}>Answer fields</span>
+				<span class={LABEL_CLASS}>{irisT("Answer fields", $irisLocale)}</span>
 				{#each list<Field>(c.fields) as field, index (index)}
 					<div class="flex flex-col gap-1 rounded-md border p-1.5">
 						<div class="grid grid-cols-[minmax(0,1fr)_minmax(0,1fr)_90px_auto] items-center gap-1">
@@ -892,7 +889,7 @@
 							{#if field.type === 'select'}
 								<Input
 									class="h-7 flex-1 text-xs"
-									placeholder="Options, comma separated"
+									placeholder={irisT("Options, comma separated", $irisLocale)}
 									disabled={readOnly}
 									value={list<string>(field.options).join(', ')}
 									onchange={(e) =>
@@ -948,16 +945,15 @@
 			])}
 			<p class="text-2xs text-muted-foreground">
 				{#if c.audience === 'triggerer'}
-					Whoever started the run, or whose action fired the event.
+					{irisT("Whoever started the run, or whose action fired the event.", $irisLocale)}
 				{/if}
-				Only active users who can see the entity are asked; when none of them can, the question goes
-				to the suggestion audience of the workflow.
+				{irisT("Only active users who can see the entity are asked; when none of them can, the question goes\n\t\t\t\tto the suggestion audience of the workflow.", $irisLocale)}
 			</p>
 			{#if c.audience === 'users'}
 				{@render userPicker()}
 			{/if}
 			<label class="flex items-center justify-between gap-2 text-xs">
-				<span>Pop up the question to the users asked</span>
+				<span>{irisT("Pop up the question to the users asked", $irisLocale)}</span>
 				<Switch
 					checked={c.popup !== false}
 					disabled={readOnly}
@@ -966,8 +962,7 @@
 				/>
 			</label>
 			<p class="text-2xs text-muted-foreground">
-				Opens the form in a dialog wherever they are in IRIS. Either way the question is listed on
-				the entity and in the suggestions inbox.
+				{irisT("Opens the form in a dialog wherever they are in IRIS. Either way the question is listed on\n\t\t\t\tthe entity and in the suggestions inbox.", $irisLocale)}
 			</p>
 			{@render num('timeout_minutes', 'Timeout (minutes)', 1)}
 		{:else if nodeType === 'find_related'}
@@ -1025,22 +1020,20 @@
 				{#if (c.audience ?? 'entity') === 'entity'}
 					{workflowAudience
 						? `Currently: ${workflowAudience.charAt(0).toLowerCase()}${workflowAudience.slice(1)}. Set it in the workflow settings.`
-						: 'Set in the workflow settings.'}
+						: irisT("Set in the workflow settings.", $irisLocale)}
 				{:else}
 					{#if c.audience === 'triggerer'}
-						Whoever started the run, or whose action fired the event.
+						{irisT("Whoever started the run, or whose action fired the event.", $irisLocale)}
 					{/if}
-					Only active users who can see the entity receive it; when none of them can, it goes to the
-					suggestion audience of the workflow.
+					{irisT("Only active users who can see the entity receive it; when none of them can, it goes to the\n\t\t\t\t\tsuggestion audience of the workflow.", $irisLocale)}
 				{/if}
-				They are notified and find it in their suggestions inbox; administrators see every suggestion.
-				A dry run only goes to whoever started it.
+				{irisT("They are notified and find it in their suggestions inbox; administrators see every suggestion.\n\t\t\t\tA dry run only goes to whoever started it.", $irisLocale)}
 			</p>
 			{#if c.audience === 'users'}
 				{@render userPicker()}
 			{/if}
 			<label class="flex items-center justify-between gap-2 text-xs">
-				<span>Propose one action the analyst can accept</span>
+				<span>{irisT("Propose one action the analyst can accept", $irisLocale)}</span>
 				<Switch
 					checked={proposed !== null}
 					disabled={readOnly || bundled.length > 0}
@@ -1057,7 +1050,7 @@
 					argumentsRevision += 1;
 				})}
 				<div class="flex flex-col gap-1">
-					<span class={LABEL_CLASS}>Arguments (JSON, string values are templates)</span>
+					<span class={LABEL_CLASS}>{irisT("Arguments (JSON, string values are templates)", $irisLocale)}</span>
 					{#key `${nodeId}:${argumentsRevision}`}
 						<JsonField
 							value={proposed.arguments ?? {}}
@@ -1077,7 +1070,7 @@
 			{#if !proposed}
 				<div class="flex flex-col gap-2" data-testid="wf-cfg-actions">
 					<div class="flex items-center justify-between gap-2">
-						<span class={LABEL_CLASS}>Bundled actions</span>
+						<span class={LABEL_CLASS}>{irisT("Bundled actions", $irisLocale)}</span>
 						{#if !readOnly}
 							<Button
 								variant="outline"
@@ -1089,13 +1082,12 @@
 								data-testid="wf-cfg-actions-add"
 							>
 								<PlusIcon size={12} />
-								Add an action
+								{irisT("Add an action", $irisLocale)}
 							</Button>
 						{/if}
 					</div>
 					<p class="text-2xs text-muted-foreground">
-						Several actions in one suggestion (up to 10): the analyst accepts all of them or ticks
-						some. An action whose condition is false is left out.
+						{irisT("Several actions in one suggestion (up to 10): the analyst accepts all of them or ticks\n\t\t\t\t\t\tsome. An action whose condition is false is left out.", $irisLocale)}
 					</p>
 					{#each bundled as action, index (index)}
 						<div class="flex flex-col gap-1.5 rounded-md border p-2" data-testid="wf-cfg-action">
@@ -1104,7 +1096,7 @@
 									class="flex-1"
 									size="sm"
 									mono={false}
-									placeholder="Label, e.g. Set the severity to High"
+									placeholder={irisT("Label, e.g. Set the severity to High", $irisLocale)}
 									disabled={readOnly}
 									value={str(action.label)}
 									onInput={(v) => setAction(index, { label: v })}
@@ -1130,7 +1122,7 @@
 								setAction(index, { arguments: args });
 								argumentsRevision += 1;
 							})}
-							<span class={LABEL_CLASS}>Arguments (JSON, string values are templates)</span>
+							<span class={LABEL_CLASS}>{irisT("Arguments (JSON, string values are templates)", $irisLocale)}</span>
 							{#key `${nodeId}:${index}:${argumentsRevision}`}
 								<JsonField
 									value={action.arguments ?? {}}
@@ -1145,7 +1137,7 @@
 								mode="expression"
 								size="sm"
 								mono
-								placeholder="Only when (optional), e.g. nodes.checks.output.fix_severity"
+								placeholder={irisT("Only when (optional), e.g. nodes.checks.output.fix_severity", $irisLocale)}
 								disabled={readOnly}
 								value={str(action.when)}
 								onInput={(v) => setAction(index, { when: v })}
@@ -1156,7 +1148,7 @@
 			{/if}
 		{:else if nodeType === 'action'}
 			<div class="flex flex-col gap-1">
-				<span class={LABEL_CLASS}>Tool</span>
+				<span class={LABEL_CLASS}>{irisT("Tool", $irisLocale)}</span>
 				{@render toolSelect(c.tool, (name) => set('tool', name))}
 			</div>
 			{@render toolHelp(c.tool, c.arguments, (args) => {
@@ -1168,12 +1160,11 @@
 					class="flex items-start gap-1 rounded-md border border-amber-500/50 bg-amber-500/10 p-2 text-2xs"
 				>
 					<TriangleAlertIcon size={12} class="mt-0.5 shrink-0 text-amber-600" />
-					Write tool not in the workflow's write allowlist: validation will reject it. Add it to the
-					allowlist, or use a Suggest node so an analyst accepts it.
+					{irisT("Write tool not in the workflow's write allowlist: validation will reject it. Add it to the\n\t\t\t\t\tallowlist, or use a Suggest node so an analyst accepts it.", $irisLocale)}
 				</p>
 			{/if}
 			<div class="flex flex-col gap-1">
-				<span class={LABEL_CLASS}>Arguments (JSON, string values are templates)</span>
+				<span class={LABEL_CLASS}>{irisT("Arguments (JSON, string values are templates)", $irisLocale)}</span>
 				{#key `${nodeId}:${argumentsRevision}`}
 					<JsonField
 						value={c.arguments ?? {}}
@@ -1194,19 +1185,17 @@
 			])}
 			<p class="text-2xs text-muted-foreground">
 				{#if (c.audience ?? 'entity') === 'entity'}
-					The owner of the alert, cluster or case (a war room: its members) and the user who
-					triggered the run or whose action fired the event. When none of them can see the entity,
-					the workflow owner is notified instead.
+					{irisT("The owner of the alert, cluster or case (a war room: its members) and the user who\n\t\t\t\t\ttriggered the run or whose action fired the event. When none of them can see the entity,\n\t\t\t\t\tthe workflow owner is notified instead.", $irisLocale)}
 				{:else if c.audience === 'triggerer'}
-					Whoever started the run, or whose action fired the event, if they can see the entity.
+					{irisT("Whoever started the run, or whose action fired the event, if they can see the entity.", $irisLocale)}
 				{:else}
-					Only active users who can see the entity are notified.
+					{irisT("Only active users who can see the entity are notified.", $irisLocale)}
 				{/if}
-				The node's output lists who was notified.
+				{irisT("The node's output lists who was notified.", $irisLocale)}
 			</p>
 			{#if c.audience === 'users'}
 				{@render userPicker()}
-				<span class={LABEL_CLASS}>Users from the run (optional)</span>
+				<span class={LABEL_CLASS}>{irisT("Users from the run (optional)", $irisLocale)}</span>
 				<div class="grid grid-cols-[6rem_minmax(0,1fr)] items-center gap-1">
 					<select
 						class={SELECT_CLASS}
@@ -1221,7 +1210,7 @@
 									: current
 							);
 						}}
-						title="A template renders the users; a path reads them as is (a list, …)"
+						title={irisT("A template renders the users; a path reads them as is (a list, …)", $irisLocale)}
 					>
 						<option value="template">{irisT("Template", $irisLocale)}</option>
 						<option value="path">{irisT("Path", $irisLocale)}</option>
@@ -1230,7 +1219,7 @@
 						mode={isPath(c.users_from) ? 'path' : 'template'}
 						placeholder={isPath(c.users_from)
 							? 'nodes.lookup.output.result.owners'
-							: '{{ vars.analyst }}'}
+							: irisT("{{ vars.analyst }}", $irisLocale)}
 						disabled={readOnly}
 						value={inputText(c.users_from)}
 						onInput={(v) => set('users_from', isPath(c.users_from) ? { $path: v } : v)}
@@ -1238,8 +1227,7 @@
 					/>
 				</div>
 				<p class="text-2xs text-muted-foreground">
-					User ids, logins or emails, separated by commas, or a list of them or of users (up to 50).
-					They are notified with the users selected above.
+					{irisT("User ids, logins or emails, separated by commas, or a list of them or of users (up to 50).\n\t\t\t\t\tThey are notified with the users selected above.", $irisLocale)}
 				</p>
 			{/if}
 			{@render choice('delivery', 'Deliver as', [
@@ -1249,10 +1237,9 @@
 			])}
 			<p class="text-2xs text-muted-foreground">
 				{#if (c.delivery ?? 'notification') === 'notification'}
-					Kept in the bell, and follows each user's notification settings.
+					{irisT("Kept in the bell, and follows each user's notification settings.", $irisLocale)}
 				{:else}
-					A toast pops up at once in IRIS for the users connected; nothing is kept, so a user who is
-					not connected never sees it.
+					{irisT("A toast pops up at once in IRIS for the users connected; nothing is kept, so a user who is\n\t\t\t\t\tnot connected never sees it.", $irisLocale)}
 				{/if}
 			</p>
 			{@render choice('severity', 'Severity (the icon)', [
@@ -1266,7 +1253,7 @@
 				{@render num('timeout_seconds', 'Toast timeout (seconds, 0 = until closed)', 0)}
 			{/if}
 			<label class="flex flex-col gap-1">
-				<span class={LABEL_CLASS}>About</span>
+				<span class={LABEL_CLASS}>{irisT("About", $irisLocale)}</span>
 				<select
 					class={SELECT_CLASS}
 					disabled={readOnly}
@@ -1295,7 +1282,7 @@
 										: current
 							});
 						}}
-						title="A template renders the identifier; a path reads it as is"
+						title={irisT("A template renders the identifier; a path reads it as is", $irisLocale)}
 					>
 						<option value="template">{irisT("Template", $irisLocale)}</option>
 						<option value="path">{irisT("Path", $irisLocale)}</option>
@@ -1303,8 +1290,8 @@
 					<TemplateField
 						mode={isPath(notifyAbout.entity_id) ? 'path' : 'template'}
 						placeholder={isPath(notifyAbout.entity_id)
-							? 'nodes.room.output.result.war_room_id'
-							: '{{ vars.war_room_id }}'}
+							? irisT("nodes.room.output.result.war_room_id", $irisLocale)
+							: irisT("{{ vars.war_room_id }}", $irisLocale)}
 						disabled={readOnly}
 						value={inputText(notifyAbout.entity_id)}
 						onInput={(v) =>
@@ -1313,8 +1300,7 @@
 					/>
 				</div>
 				<p class="text-2xs text-muted-foreground">
-					The notification links to this entity, and only users who can see it are notified. It must
-					be in the scope of the run: one the run's workflow created, or of its customers.
+					{irisT("The notification links to this entity, and only users who can see it are notified. It must\n\t\t\t\t\tbe in the scope of the run: one the run's workflow created, or of its customers.", $irisLocale)}
 				</p>
 			{/if}
 			{@render text('title', 'Title (template)')}
@@ -1323,7 +1309,7 @@
 			{@render num('minutes', 'Minutes', 1)}
 		{:else if nodeType === 'run_workflow'}
 			<label class="flex flex-col gap-1">
-				<span class={LABEL_CLASS}>Workflow to call</span>
+				<span class={LABEL_CLASS}>{irisT("Workflow to call", $irisLocale)}</span>
 				<select
 					class={SELECT_CLASS}
 					disabled={readOnly}
@@ -1334,11 +1320,11 @@
 					}}
 					data-testid="wf-cfg-workflow-id"
 				>
-					<option value="">{callable === null ? 'Loading…' : 'Pick a workflow…'}</option>
+					<option value="">{callable === null ? irisT("Loading…", $irisLocale) : irisT("Pick a workflow…", $irisLocale)}</option>
 					<option value={SELF}>This workflow (calls itself)</option>
 					{#each callable ?? [] as w (w.id)}
 						<option value={String(w.id)}>
-							{w.name}{w.is_active ? '' : ' (inactive)'}
+							{w.name}{w.is_active ? '' : irisT(" (inactive)", $irisLocale)}
 						</option>
 					{/each}
 					{#if callsSelfById}
@@ -1348,30 +1334,28 @@
 					{/if}
 				</select>
 				<span class="text-2xs text-muted-foreground">
-					Only workflows with a "Called by a workflow" trigger are listed. The called run acts as
-					this run's user, on the same entity.
+					{irisT("Only workflows with a \"Called by a workflow\" trigger are listed. The called run acts as\n\t\t\t\t\tthis run's user, on the same entity.", $irisLocale)}
 				</span>
 				{#if callsSelf}
 					<span class="text-2xs text-muted-foreground">
-						Runs this workflow from its "Called by a workflow" trigger, which it needs. The chain
-						depth limit stops it from calling itself forever.
+						{irisT("Runs this workflow from its \"Called by a workflow\" trigger, which it needs. The chain\n\t\t\t\t\t\tdepth limit stops it from calling itself forever.", $irisLocale)}
 					</span>
 				{:else if callsSelfById}
 					<span class="flex items-center gap-1 text-2xs text-amber-600">
 						<TriangleAlertIcon class="size-3 shrink-0" />
-						Picked by id: choose "This workflow" so the call still works after an export and import.
+						{irisT("Picked by id: choose \"This workflow\" so the call still works after an export and import.", $irisLocale)}
 					</span>
 				{/if}
 				{#if calledWorkflow && !calledWorkflow.is_active}
 					<span class="flex items-center gap-1 text-2xs text-destructive">
 						<TriangleAlertIcon class="size-3 shrink-0" />
-						This workflow is inactive: the call fails until it is activated.
+						{irisT("This workflow is inactive: the call fails until it is activated.", $irisLocale)}
 					</span>
 				{/if}
 			</label>
 			<div class="flex flex-col gap-1">
 				<span class={LABEL_CLASS}
-					>Inputs (available to it as <code>trigger.payload.inputs.NAME</code>)</span
+					>{irisT("Inputs (available to it as", $irisLocale)} <code>trigger.payload.inputs.NAME</code>)</span
 				>
 				<PairsEditor
 					rows={c.inputs}
@@ -1388,12 +1372,10 @@
 			])}
 			<p class="text-2xs text-muted-foreground">
 				{#if (c.mode ?? 'wait') === 'wait'}
-					The output is the called run's result: <code>status</code>, <code>vars</code>,
-					<code>output</code>. A failed run goes to the error port when it is connected, else fails
-					this run.
+					{irisT("The output is the called run's result:", $irisLocale)} <code>status</code>, <code>vars</code>,
+					<code>output</code>{irisT(". A failed run goes to the error port when it is connected, else fails\n\t\t\t\t\tthis run.", $irisLocale)}
 				{:else}
-					The output is the started run's <code>run_uuid</code> {irisT("and", $irisLocale)} <code>status</code>; its result
-					is not awaited.
+					{irisT("The output is the started run's", $irisLocale)} <code>run_uuid</code> {irisT("and", $irisLocale)} <code>status</code>{irisT("; its result\n\t\t\t\t\tis not awaited.", $irisLocale)}
 				{/if}
 			</p>
 			{#if (c.mode ?? 'wait') === 'wait'}
@@ -1401,7 +1383,7 @@
 			{/if}
 		{:else if nodeType === 'set_variables'}
 			<div class="flex flex-col gap-1">
-				<span class={LABEL_CLASS}>Variables (available as <code>vars.NAME</code>)</span>
+				<span class={LABEL_CLASS}>{irisT("Variables (available as", $irisLocale)} <code>vars.NAME</code>)</span>
 				<PairsEditor
 					rows={c.variables}
 					{readOnly}
@@ -1413,7 +1395,7 @@
 			</div>
 		{:else if nodeType === 'python'}
 			<div class="flex flex-col gap-1">
-				<span class={LABEL_CLASS}>Inputs (available as <code>inputs['NAME']</code>)</span>
+				<span class={LABEL_CLASS}>{irisT("Inputs (available as", $irisLocale)} <code>inputs['NAME']</code>)</span>
 				{#each list<ScriptInput>(c.inputs) as row, index (index)}
 					<div
 						class="grid grid-cols-[6rem_minmax(0,1fr)_auto] items-center gap-1"
@@ -1456,21 +1438,19 @@
 						onclick={() => set('inputs', [...list<ScriptInput>(c.inputs), { name: '', value: '' }])}
 						data-testid="wf-cfg-python-add-input"
 					>
-						<PlusIcon class="mr-1 h-3.5 w-3.5" /> Add input
+						<PlusIcon class="mr-1 h-3.5 w-3.5" /> {irisT("Add input", $irisLocale)}
 					</Button>
 				{/if}
 			</div>
 			<div class="flex flex-col gap-1">
-				<span class={LABEL_CLASS}>Script</span>
+				<span class={LABEL_CLASS}>{irisT("Script", $irisLocale)}</span>
 				<PythonEditor value={str(c.code)} {readOnly} onInput={(v) => set('code', v)} />
 			</div>
 			<p class="text-[11px] text-muted-foreground">
-				A restricted Python subset, interpreted in a sandbox: plain data only, no imports, no
-				classes, no file, network or process access. The script reads <code>inputs</code>,
+				{irisT("A restricted Python subset, interpreted in a sandbox: plain data only, no imports, no\n\t\t\t\tclasses, no file, network or process access. The script reads", $irisLocale)} <code>inputs</code>,
 				<code>entity</code>,
-				<code>trigger</code>, <code>nodes</code>, <code>vars</code> {irisT("and", $irisLocale)} <code>run</code>, and
-				assigns its output to <code>result</code> (available as
-				<code>nodes.{nodeId}.output.result</code>). An exception follows the <code>error</code> port.
+				<code>trigger</code>, <code>nodes</code>, <code>vars</code> {irisT("and", $irisLocale)} <code>run</code>{irisT(", and\n\t\t\t\tassigns its output to", $irisLocale)} <code>result</code> {irisT("(available as", $irisLocale)}
+				<code>nodes.{nodeId}.output.result</code>{irisT("). An exception follows the", $irisLocale)} <code>error</code> {irisT("port.", $irisLocale)}
 			</p>
 			<div class="grid grid-cols-2 gap-2">
 				{@render num('timeout_seconds', 'Timeout (seconds)', 1)}
@@ -1478,12 +1458,12 @@
 			</div>
 		{:else if nodeType === NOTE_TYPE}
 			<label class="flex flex-col gap-1">
-				<span class={LABEL_CLASS}>Note (Markdown)</span>
+				<span class={LABEL_CLASS}>{irisT("Note (Markdown)", $irisLocale)}</span>
 				<Textarea
 					rows={10}
 					class="text-xs"
 					disabled={readOnly}
-					placeholder="What this part of the workflow does, and why…"
+					placeholder={irisT("What this part of the workflow does, and why…", $irisLocale)}
 					value={str(c.text)}
 					oninput={(e) => set('text', (e.currentTarget as HTMLTextAreaElement).value)}
 					data-testid="wf-cfg-text"
@@ -1510,9 +1490,7 @@
 				</div>
 			</div>
 			<p class="text-2xs text-muted-foreground">
-				A note is never connected nor run. Markdown is rendered without images, and only with https
-				or relative links. Select it on the canvas and drag its corners to resize it; it stays
-				behind the other nodes.
+				{irisT("A note is never connected nor run. Markdown is rendered without images, and only with https\n\t\t\t\tor relative links. Select it on the canvas and drag its corners to resize it; it stays\n\t\t\t\tbehind the other nodes.", $irisLocale)}
 			</p>
 		{:else if nodeType === 'stop'}
 			{@render choice('status', 'End the run as', [
@@ -1522,7 +1500,7 @@
 			{@render text('reason', 'Reason (template)')}
 		{:else}
 			<div class="flex flex-col gap-1">
-				<span class={LABEL_CLASS}>Config (JSON)</span>
+				<span class={LABEL_CLASS}>{irisT("Config (JSON)", $irisLocale)}</span>
 				{#key nodeId}
 					<JsonField
 						value={c}

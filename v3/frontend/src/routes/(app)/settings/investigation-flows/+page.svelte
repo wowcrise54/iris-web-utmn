@@ -427,7 +427,7 @@
 								<span
 									class="shrink-0 rounded bg-muted px-1.5 py-0.5 text-2xs text-muted-foreground"
 								>
-									{flow.flow_target ?? 'alert'}
+									{flow.flow_target ?? irisT("alert", $irisLocale)}
 								</span>
 							</button>
 						</li>
@@ -518,7 +518,7 @@
 														? irisT("font-medium text-foreground", $irisLocale)
 														: 'text-muted-foreground'}"
 												>
-													{step.step_title || 'Untitled step'}
+													{step.step_title || irisT("Untitled step", $irisLocale)}
 												</span>
 												{#if dirtyStepId === step.step_id}
 													<span
@@ -772,7 +772,7 @@
 	message={selected
 		? irisT("Delete \"{value1}\" and all its steps? Alerts and clusters using it lose their checklist and its progress. This cannot be undone.", $irisLocale, { value1: (selected.flow_name) })
 		: irisT("Delete this flow?", $irisLocale)}
-	confirmText="Delete"
+	confirmText={irisT("Delete", $irisLocale)}
 	confirmButtonVariant="destructive"
 	onConfirm={confirmDelete}
 />
@@ -783,7 +783,7 @@
 	message={stepToDelete
 		? irisT("Delete \"{name}\" and its description? This cannot be undone.", $irisLocale, { name: stepToDelete.step_title || irisT("Untitled step", $irisLocale) })
 		: irisT("Delete this step?", $irisLocale)}
-	confirmText="Delete"
+	confirmText={irisT("Delete", $irisLocale)}
 	confirmButtonVariant="destructive"
 	onConfirm={() => {
 		if (stepToDelete) void removeStep(stepToDelete);

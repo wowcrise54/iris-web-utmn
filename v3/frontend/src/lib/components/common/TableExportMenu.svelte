@@ -4,6 +4,9 @@
   (e.g. an IOC blocklist) go in `children`, below a separator.
 -->
 <script lang="ts">
+	import { translate as irisT, useLocale } from '$lib/i18n/context';
+	const irisLocale = useLocale();
+
 	import type { Snippet } from 'svelte';
 	import { ClipboardCopy, Download, FileSpreadsheet } from 'lucide-svelte';
 	import { Button } from '$lib/components/ui/button';
@@ -40,12 +43,12 @@
 <Popover bind:open>
 	<PopoverTrigger>
 		<Button variant="outline" size="sm" class="gap-1.5" data-testid={testId}>
-			<Download class="h-3.5 w-3.5" /> Export
+			<Download class="h-3.5 w-3.5" /> {irisT("Export", $irisLocale)}
 		</Button>
 	</PopoverTrigger>
 	<PopoverContent align="end" class="w-64 p-3">
-		<p class="text-xs font-semibold uppercase tracking-wider text-muted-foreground">Table</p>
-		<p class="mt-1 text-2xs text-muted-foreground">The {noun} listed, in the columns you pick.</p>
+		<p class="text-xs font-semibold uppercase tracking-wider text-muted-foreground">{irisT("Table", $irisLocale)}</p>
+		<p class="mt-1 text-2xs text-muted-foreground">{irisT("The", $irisLocale)} {noun} {irisT("listed, in the columns you pick.", $irisLocale)}</p>
 		<div class="mt-2 flex flex-col gap-1">
 			<Button
 				variant="ghost"
@@ -55,7 +58,7 @@
 				onclick={() => run(onCopy)}
 				data-testid={`${testId}-copy`}
 			>
-				<ClipboardCopy class="h-3.5 w-3.5" /> Copy as table…
+				<ClipboardCopy class="h-3.5 w-3.5" /> {irisT("Copy as table…", $irisLocale)}
 			</Button>
 			<Button
 				variant="ghost"
@@ -65,7 +68,7 @@
 				onclick={() => run(onCsv)}
 				data-testid={`${testId}-csv`}
 			>
-				<FileSpreadsheet class="h-3.5 w-3.5" /> Download CSV…
+				<FileSpreadsheet class="h-3.5 w-3.5" /> {irisT("Download CSV…", $irisLocale)}
 			</Button>
 		</div>
 		{#if children}

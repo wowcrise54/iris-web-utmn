@@ -216,7 +216,7 @@
 		if (!(await caseEvidences.removeEvidence(evidenceId, { fetch }))) {
 			toast({
 				title: irisT("Failed to delete evidence", $irisLocale),
-				description: caseEvidences.mutation.error ?? 'The evidence is still in this case.',
+				description: caseEvidences.mutation.error ?? irisT("The evidence is still in this case.", $irisLocale),
 				variant: 'destructive'
 			});
 

@@ -220,7 +220,7 @@
 				await fn();
 				if (success) toast({ title: success, variant: 'success' });
 			} catch (e) {
-				toast({ title: 'Graph', description: errorMessage(e), variant: 'destructive' });
+				toast({ title: irisT("Graph", $irisLocale), description: errorMessage(e), variant: 'destructive' });
 			}
 		},
 		connectFrom: (key) => {
@@ -276,8 +276,8 @@
 			const stored = edges.filter(isStoredEdge);
 			if (!stored.length) {
 				toast({
-					title: 'Nothing to delete',
-					description: 'Relations derived from the timeline are removed from the timeline itself.',
+					title: irisT("Nothing to delete", $irisLocale),
+					description: irisT("Relations derived from the timeline are removed from the timeline itself.", $irisLocale),
 					variant: 'warning'
 				});
 				return;
@@ -308,13 +308,13 @@
 				await graph.expand(key);
 				const added = graph.visibility.nodes.size - before;
 				toast({
-					title: added > 0 ? `${added} neighbour${added > 1 ? 's' : ''} added` : 'No new neighbour',
+					title: added > 0 ? `${added} neighbour${added > 1 ? 's' : ''} added` : irisT("No new neighbour", $irisLocale),
 					variant: 'default'
 				});
 			}),
 		collapse: (key) => {
 			const n = graph.collapse(key);
-			toast({ title: n ? `${n} neighbour${n > 1 ? 's' : ''} hidden` : 'Nothing to collapse' });
+			toast({ title: n ? `${n} neighbour${n > 1 ? 's' : ''} hidden` : irisT("Nothing to collapse", $irisLocale) });
 		},
 		pathFrom: (key) => {
 			if (graph.path.source && graph.path.source !== key && !graph.path.target) {
@@ -405,8 +405,8 @@
 		toast({
 			title:
 				edge.timeline_event_id !== undefined
-					? 'Relation created and recorded in the timeline'
-					: 'Relation created',
+					? irisT("Relation created and recorded in the timeline", $irisLocale)
+					: irisT("Relation created", $irisLocale),
 			variant: 'success'
 		});
 	};
@@ -867,7 +867,7 @@
 				if (edges.some(isStoredEdge)) actions.deleteEdges(edges);
 				else if (free.length === 1 && free[0]) actions.deleteFreeNode(free[0].key);
 				else if (free.length > 1) {
-					toast({ title: 'Delete free nodes one at a time', variant: 'warning' });
+					toast({ title: irisT("Delete free nodes one at a time", $irisLocale), variant: 'warning' });
 				} else return;
 				e.preventDefault();
 				break;
@@ -1035,7 +1035,7 @@
 					role="status"
 				>
 					<LoaderCircleIcon class="h-6 w-6 animate-spin" />
-					Loading the investigation graph…
+					{irisT("Loading the investigation graph…", $irisLocale)}
 				</div>
 			{:else if graph.error && !graph.graph}
 				<div
@@ -1043,7 +1043,7 @@
 					role="alert"
 				>
 					<TriangleAlertIcon class="h-8 w-8 text-destructive" />
-					<div class="text-sm font-medium">The graph could not be loaded.</div>
+					<div class="text-sm font-medium">{irisT("The graph could not be loaded.", $irisLocale)}</div>
 					<div class="max-w-md text-xs text-muted-foreground">{graph.error}</div>
 					<Button size="sm" variant="outline" onclick={() => graph.load()}>{irisT("Retry", $irisLocale)}</Button>
 				</div>
@@ -1052,11 +1052,10 @@
 					class="absolute inset-0 flex flex-col items-center justify-center gap-3 p-6 text-center"
 				>
 					<SplineIcon class="h-8 w-8 text-muted-foreground" />
-					<div class="text-sm font-medium">Nothing to draw yet</div>
+					<div class="text-sm font-medium">{irisT("Nothing to draw yet", $irisLocale)}</div>
 					<div class="max-w-md text-xs text-muted-foreground">
-						The graph shows the assets and IOCs of the case, the relations between them and those
-						derived from the timeline.{canEdit
-							? ' Start by placing an object or pasting indicators.'
+						{irisT("The graph shows the assets and IOCs of the case, the relations between them and those\n\t\t\t\t\t\tderived from the timeline.", $irisLocale)}{canEdit
+							? irisT(" Start by placing an object or pasting indicators.", $irisLocale)
 							: ''}
 					</div>
 					{#if canEdit}
@@ -1065,13 +1064,13 @@
 								<PlusIcon class="mr-1 h-3.5 w-3.5" />{irisT("New asset", $irisLocale)}
 							</Button>
 							<Button size="sm" variant="outline" onclick={() => actions.createObject('ioc')}>
-								<PlusIcon class="mr-1 h-3.5 w-3.5" />New IOC
+								<PlusIcon class="mr-1 h-3.5 w-3.5" />{irisT("New IOC", $irisLocale)}
 							</Button>
 							<Button size="sm" variant="outline" onclick={() => actions.createFreeNode()}>
-								<CircleDotIcon class="mr-1 h-3.5 w-3.5" />Free node
+								<CircleDotIcon class="mr-1 h-3.5 w-3.5" />{irisT("Free node", $irisLocale)}
 							</Button>
 							<Button size="sm" variant="outline" onclick={() => actions.paste()}>
-								<ClipboardPasteIcon class="mr-1 h-3.5 w-3.5" />Paste indicators
+								<ClipboardPasteIcon class="mr-1 h-3.5 w-3.5" />{irisT("Paste indicators", $irisLocale)}
 							</Button>
 						</div>
 					{/if}
@@ -1082,27 +1081,27 @@
 				>
 					<div class="text-sm text-muted-foreground">
 						{graph.focus
-							? 'Nothing around the focused node.'
-							: 'Every object is hidden or filtered out.'}
+							? irisT("Nothing around the focused node.", $irisLocale)
+							: irisT("Every object is hidden or filtered out.", $irisLocale)}
 					</div>
 					<div class="pointer-events-auto flex gap-2">
 						{#if graph.hidden.size}
 							<Button size="xs" variant="outline" onclick={() => graph.unhideAll()}>
-								Show the {graph.hidden.size} hidden
+								{irisT("Show the", $irisLocale)} {graph.hidden.size} {irisT("hidden", $irisLocale)}
 							</Button>
 						{/if}
 						{#if graph.offCanvas.length}
 							<Button size="xs" variant="outline" onclick={() => (showPalette = true)}>
-								Open the palette
+								{irisT("Open the palette", $irisLocale)}
 							</Button>
 						{/if}
 						{#if graph.focus}
 							<Button size="xs" variant="outline" onclick={() => graph.setFocus(null)}
-								>Exit focus</Button
+								>{irisT("Exit focus", $irisLocale)}</Button
 							>
 						{/if}
 						<Button size="xs" variant="ghost" onclick={() => graph.resetView()}
-							>Reset the view</Button
+							>{irisT("Reset the view", $irisLocale)}</Button
 						>
 					</div>
 				</div>
@@ -1115,7 +1114,7 @@
 						class="pointer-events-auto flex items-center gap-2 rounded-md border bg-background/90 px-2 py-1 text-xs shadow-sm backdrop-blur"
 					>
 						<CrosshairIcon class="h-3.5 w-3.5 text-primary" />
-						<span class="max-w-40 truncate">Focus: {focusNode.label}</span>
+						<span class="max-w-40 truncate">{irisT("Focus:", $irisLocale)} {focusNode.label}</span>
 						<label class="flex items-center gap-1 text-muted-foreground">
 							<input
 								type="range"
@@ -1127,7 +1126,7 @@
 								oninput={(e) =>
 									graph.setFocus(graph.focus?.key ?? null, Number(e.currentTarget.value))}
 							/>
-							{graph.focus.hops} hop{graph.focus.hops > 1 ? 's' : ''}
+							{graph.focus.hops} {irisT("hop", $irisLocale)}{graph.focus.hops > 1 ? 's' : ''}
 						</label>
 						<button
 							type="button"
@@ -1166,14 +1165,14 @@
 					<div
 						class="flex items-center gap-2 rounded-md border bg-background/80 px-2 py-1 text-[11px] text-muted-foreground shadow-sm backdrop-blur"
 					>
-						<span class="tabular-nums">{visibleCount} objects · {edgeCount} relations</span>
+						<span class="tabular-nums">{visibleCount} {irisT("objects ·", $irisLocale)} {edgeCount} {irisT("relations", $irisLocale)}</span>
 						{#if graph.hidden.size}
 							<button
 								type="button"
 								class="underline-offset-2 hover:underline"
 								onclick={() => graph.unhideAll()}
 							>
-								{graph.hidden.size} hidden
+								{graph.hidden.size} {irisT("hidden", $irisLocale)}
 							</button>
 						{/if}
 						{#if graph.locked}
@@ -1216,10 +1215,10 @@
 	{caseId}
 	title={picker.type === 'connect'
 		? `Connect “${nodeLabel(picker.source)}” to…`
-		: 'Add to the graph'}
+		: irisT("Add to the graph", $irisLocale)}
 	description={picker.type === 'connect'
-		? 'Pick the other end of the relation, or create it.'
-		: 'Place an existing asset or IOC on the canvas, or create one.'}
+		? irisT("Pick the other end of the relation, or create it.", $irisLocale)
+		: irisT("Place an existing asset or IOC on the canvas, or create one.", $irisLocale)}
 	nodes={pickerNodes}
 	{refs}
 	onCanvas={graph.visibility.nodes}

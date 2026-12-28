@@ -64,7 +64,7 @@
 			selected = new Set(cases.filter((c) => !linked.has(c.case_id)).map((c) => c.case_id));
 		} else {
 			cases = [];
-			toast({ title: 'Could not load attached cases', variant: 'destructive' });
+			toast({ title: irisT("Could not load attached cases", $irisLocale), variant: 'destructive' });
 		}
 	};
 
@@ -151,11 +151,10 @@
 <Dialog bind:open>
 	<DialogContent class="max-w-lg">
 		<DialogHeader>
-			<DialogTitle>Fan out to cases</DialogTitle>
+			<DialogTitle>{irisT("Fan out to cases", $irisLocale)}</DialogTitle>
 			<DialogDescription>
 				{#if task}
-					Creates one linked task per selected case for “{task.title}”, visible in each case's own
-					task list.
+					{irisT("Creates one linked task per selected case for “", $irisLocale)}{task.title}{irisT("”, visible in each case's own\n\t\t\t\t\ttask list.", $irisLocale)}
 				{/if}
 			</DialogDescription>
 		</DialogHeader>
@@ -200,9 +199,9 @@
 			<div class="flex min-w-0 flex-col gap-3 py-2">
 				<div class="flex items-center justify-between gap-3 rounded-md border px-3 py-2">
 					<label for="fan-out-assign-owner" class="min-w-0">
-						<span class="block text-sm font-medium">Assign to case owner</span>
+						<span class="block text-sm font-medium">{irisT("Assign to case owner", $irisLocale)}</span>
 						<span class="block text-xs text-muted-foreground">
-							Each case task goes to the owner of its case
+							{irisT("Each case task goes to the owner of its case", $irisLocale)}
 						</span>
 					</label>
 					<Switch id="fan-out-assign-owner" bind:checked={assignToOwner} />
@@ -219,7 +218,7 @@
 								class="text-2xs text-muted-foreground hover:text-foreground"
 								onclick={toggleAll}
 							>
-								{allSelected ? 'Clear' : 'Select all'}
+								{allSelected ? irisT("Clear", $irisLocale) : irisT("Select all", $irisLocale)}
 							</button>
 						{/if}
 					</div>
@@ -230,7 +229,7 @@
 							{/each}
 						</div>
 					{:else if cases.length === 0}
-						<p class="text-sm text-muted-foreground">No cases are attached to this war room.</p>
+						<p class="text-sm text-muted-foreground">{irisT("No cases are attached to this war room.", $irisLocale)}</p>
 					{:else}
 						<ul class="flex max-h-[45vh] flex-col gap-0.5 overflow-y-auto rounded-md border p-1">
 							{#each cases as c (c.case_id)}
@@ -262,10 +261,10 @@
 										{/if}
 									</label>
 									{#if isLinked}
-										<span class="shrink-0 text-2xs text-muted-foreground">Linked</span>
+										<span class="shrink-0 text-2xs text-muted-foreground">{irisT("Linked", $irisLocale)}</span>
 									{:else if assignToOwner}
 										<span class="max-w-[30%] shrink-0 truncate text-2xs text-muted-foreground">
-											{c.owner_name || c.owner_login || 'No owner'}
+											{c.owner_name || c.owner_login || irisT("No owner", $irisLocale)}
 										</span>
 									{/if}
 								</li>
@@ -279,7 +278,7 @@
 				<Button onclick={submit} disabled={submitting || selected.size === 0 || !task}>
 					<Network class="mr-1 h-4 w-4" />
 					{submitting
-						? 'Fanning out…'
+						? irisT("Fanning out…", $irisLocale)
 						: `Fan out to ${selected.size} case${selected.size === 1 ? '' : 's'}`}
 				</Button>
 			</DialogFooter>

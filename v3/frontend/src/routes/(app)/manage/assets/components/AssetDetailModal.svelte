@@ -200,14 +200,14 @@
 				<div class="flex min-h-0 min-w-0 flex-1 flex-col">
 					<Tabs.Root bind:value={tab} class="flex min-h-0 flex-1 flex-col">
 						<Tabs.List class="w-full justify-start rounded-none border-b px-5 pr-12">
-							<Tabs.Trigger value="overview">Overview</Tabs.Trigger>
-							<Tabs.Trigger value="sightings">Sightings ({sightingTotal})</Tabs.Trigger>
-							<Tabs.Trigger value="timeline">Timeline</Tabs.Trigger>
+							<Tabs.Trigger value="overview">{irisT("Overview", $irisLocale)}</Tabs.Trigger>
+							<Tabs.Trigger value="sightings">{irisT("Sightings (", $irisLocale)}{sightingTotal})</Tabs.Trigger>
+							<Tabs.Trigger value="timeline">{irisT("Timeline", $irisLocale)}</Tabs.Trigger>
 							{#if canReadVulns}
-								<Tabs.Trigger value="vulnerabilities">Vulnerabilities</Tabs.Trigger>
+								<Tabs.Trigger value="vulnerabilities">{irisT("Vulnerabilities", $irisLocale)}</Tabs.Trigger>
 							{/if}
-							<Tabs.Trigger value="audit">Changes</Tabs.Trigger>
-							<Tabs.Trigger value="attributes">Attributes</Tabs.Trigger>
+							<Tabs.Trigger value="audit">{irisT("Changes", $irisLocale)}</Tabs.Trigger>
+							<Tabs.Trigger value="attributes">{irisT("Attributes", $irisLocale)}</Tabs.Trigger>
 						</Tabs.List>
 
 						<div class="min-h-0 flex-1 overflow-y-auto px-5 py-4">

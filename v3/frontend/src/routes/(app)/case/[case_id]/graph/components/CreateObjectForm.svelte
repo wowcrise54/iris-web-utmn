@@ -98,8 +98,8 @@
 
 <form class="space-y-3" onsubmit={submit}>
 	<label class="block space-y-1 text-xs font-medium">
-		<span>{kind === 'asset' ? 'Asset name' : 'IOC value'}</span>
-		<Input bind:value={name} required placeholder={kind === 'asset' ? 'DC01' : '203.0.113.7'} />
+		<span>{kind === 'asset' ? irisT("Asset name", $irisLocale) : irisT("IOC value", $irisLocale)}</span>
+		<Input bind:value={name} required placeholder={kind === 'asset' ? irisT("DC01", $irisLocale) : '203.0.113.7'} />
 	</label>
 	<div class="grid grid-cols-2 gap-2">
 		<label class="block space-y-1 text-xs font-medium">
@@ -142,7 +142,7 @@
 		{/if}
 	</div>
 	<label class="block space-y-1 text-xs font-medium">
-		<span>{irisT("Tags", $irisLocale)} <span class="font-normal text-muted-foreground">(comma separated)</span></span>
+		<span>{irisT("Tags", $irisLocale)} <span class="font-normal text-muted-foreground">{irisT("(comma separated)", $irisLocale)}</span></span>
 		<Input bind:value={tags} />
 	</label>
 	<label class="block space-y-1 text-xs font-medium">
@@ -157,7 +157,7 @@
 			<Button type="button" variant="ghost" size="sm" onclick={onCancel}>{irisT("Back", $irisLocale)}</Button>
 		{/if}
 		<Button type="submit" size="sm" disabled={!valid || saving}>
-			{saving ? 'Creating…' : kind === 'asset' ? 'Create asset' : 'Create IOC'}
+			{saving ? irisT("Creating…", $irisLocale) : kind === 'asset' ? irisT("Create asset", $irisLocale) : irisT("Create IOC", $irisLocale)}
 		</Button>
 	</div>
 </form>

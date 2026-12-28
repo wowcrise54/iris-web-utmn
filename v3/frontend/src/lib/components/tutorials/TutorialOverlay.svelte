@@ -14,7 +14,7 @@
 	import { toast } from '$lib/components/ui/toast';
 	import { tutorial } from '$lib/stores/tutorial.store.svelte';
 	import { fillElement, findAnchor, findFirstAnchor } from '$lib/tutorials/dom';
-	import { interpolate, normalisePath, parseInline } from '$lib/tutorials/logic';
+	import { interpolate, atTutorialDestination, parseInline } from '$lib/tutorials/logic';
 	import type { TutorialFill } from '$lib/tutorials/types';
 	import { TutorialsService } from '$lib/services/tutorials.service';
 	import { TUTORIALS, tutorialById } from '$lib/tutorials';
@@ -39,20 +39,20 @@
 	const RING_PADDING = 6;
 
 	let target = $state<Rect | null>(null);
-	let pathname = $state('');
 	let scrolledFor = '';
 
 	const run = $derived(tutorial.run);
 	const current = $derived(tutorial.tutorial);
+	const bundled = $derived(!run?.definition);
 	const step = $derived(tutorial.step);
 	const vars = $derived(tutorial.vars);
 	const total = $derived(current?.steps.length ?? 0);
 	const index = $derived(run?.step ?? 0);
 	const isLast = $derived(index === total - 1);
-	const segments = $derived(step ? parseInline(interpolate(step.body, vars)) : []);
+	const segments = $derived(step ? parseInline(interpolate(bundled ? irisT(step.body, $irisLocale) : step.body, vars)) : []);
 	const goTo = $derived(step?.goTo ? interpolate(step.goTo, vars) : null);
 	const showGoTo = $derived(
-		!!goTo && !goTo.includes('{') && normalisePath(goTo) !== normalisePath(pathname)
+		!!goTo && !goTo.includes('{') && !atTutorialDestination(page.url, goTo)
 	);
 	// Keep the panel clear of a target sitting in the bottom-right corner.
 	const dockLeft = $derived(
@@ -81,8 +81,7 @@
 	};
 
 	const tick = () => {
-		pathname = window.location.pathname;
-		tutorial.observe(pathname);
+		tutorial.observe(window.location.pathname);
 		const el = run ? locate() : null;
 		let next: Rect | null = null;
 		if (el) {
@@ -135,7 +134,7 @@
 			found = tutorialById(id);
 		}
 		if (found) tutorial.start(startSource(found));
-		else toast({ title: 'This tutorial is not available', variant: 'warning' });
+		else toast({ title: irisT("This tutorial is not available", $irisLocale), variant: 'warning' });
 	};
 
 	const fill = (item: TutorialFill) => {
@@ -144,7 +143,7 @@
 		if (!el || !fillElement(el, value)) {
 			toast({
 				title: `"${item.label}" is not on screen`,
-				description: 'Open the form this step is about, then try again.',
+				description: irisT("Open the form this step is about, then try again.", $irisLocale),
 				variant: 'warning'
 			});
 		}
@@ -160,17 +159,17 @@
 			aria-hidden="true"
 			data-testid="tutorial-spotlight"
 			class="pointer-events-none fixed z-[200] rounded-xl ring-2 ring-primary ring-offset-2 ring-offset-background transition-all duration-200 motion-safe:animate-pulse"
-			style:top="{target.top}{irisT("px", $irisLocale)}"
-			style:left="{target.left}{irisT("px", $irisLocale)}"
-			style:width="{target.width}{irisT("px", $irisLocale)}"
-			style:height="{target.height}{irisT("px", $irisLocale)}"
+			style:top="{target.top}px"
+			style:left="{target.left}px"
+			style:width="{target.width}px"
+			style:height="{target.height}px"
 		></div>
 	{/if}
 
 	<section
 		data-tutorial-ui
 		data-testid="tutorial-panel"
-		aria-label="{irisT("Tutorial:", $irisLocale)} {current.title}"
+		aria-label="{irisT("Tutorial:", $irisLocale)} {bundled ? irisT(current.title, $irisLocale) : current.title}"
 		aria-live="polite"
 		class="shadow-elevation-3 pointer-events-auto fixed bottom-4 z-[210] w-[min(400px,calc(100vw-2rem))] rounded-xl border border-border/60 bg-card text-card-foreground"
 		class:right-4={!dockLeft}
@@ -179,7 +178,7 @@
 		<header class="flex items-center gap-2 px-4 pt-3">
 			<GraduationCap class="size-4 shrink-0 text-primary" />
 			<span class="min-w-0 grow truncate text-xs font-medium text-muted-foreground">
-				{current.title} · {index + 1}/{total}
+				{bundled ? irisT(current.title, $irisLocale) : current.title} · {index + 1}/{total}
 			</span>
 			<Button
 				variant="ghost"
@@ -211,7 +210,7 @@
 
 		{#if !tutorial.minimised}
 			<div class="space-y-3 px-4 pb-4 pt-3">
-				<h2 class="text-sm font-semibold" data-testid="tutorial-step-title">{step.title}</h2>
+				<h2 class="text-sm font-semibold" data-testid="tutorial-step-title">{bundled ? irisT(step.title, $irisLocale) : step.title}</h2>
 				<p class="text-sm leading-relaxed text-muted-foreground">
 					{#each segments as segment, i (i)}
 						{#if segment.kind === 'strong'}
@@ -231,7 +230,7 @@
 						{#each step.fills as item (item.anchor)}
 							<li class="flex items-center gap-2 rounded-lg bg-muted/50 px-2.5 py-1.5">
 								<div class="min-w-0 grow">
-									<div class="text-xs text-muted-foreground">{item.label}</div>
+									<div class="text-xs text-muted-foreground">{bundled ? irisT(item.label, $irisLocale) : item.label}</div>
 									<code class="block truncate font-mono text-xs">{displayValue(item)}</code>
 								</div>
 								<Button
@@ -257,7 +256,7 @@
 							data-testid="tutorial-go-to"
 							onclick={() => goto(goTo)}
 						>
-							Take me there
+							{irisT("Take me there", $irisLocale)}
 						</Button>
 					{/if}
 					<span class="grow"></span>
@@ -270,11 +269,11 @@
 							data-testid="tutorial-waiting"
 						>
 							<span class="size-2 rounded-full bg-primary motion-safe:animate-pulse"></span>
-							Waiting for you…
+							{irisT("Waiting for you…", $irisLocale)}
 						</span>
 					{:else}
 						<Button size="sm" data-testid="tutorial-next" onclick={() => tutorial.next()}>
-							{isLast ? 'Finish' : 'Next'}
+							{isLast ? irisT("Finish", $irisLocale) : irisT("Next", $irisLocale)}
 						</Button>
 					{/if}
 				</footer>

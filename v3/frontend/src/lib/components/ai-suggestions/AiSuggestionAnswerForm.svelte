@@ -3,6 +3,9 @@
   `form_schema.fields` (text / textarea / number / boolean / select / date).
 -->
 <script lang="ts">
+	import { translate as irisT, useLocale } from '$lib/i18n/context';
+	const irisLocale = useLocale();
+
 	import { Button } from '$lib/components/ui/button';
 	import { Checkbox } from '$lib/components/ui/checkbox';
 	import { Input } from '$lib/components/ui/input';
@@ -44,7 +47,7 @@
 
 <form class="flex flex-col gap-2 text-sm" onsubmit={submit} novalidate>
 	{#if fields.length === 0}
-		<p class="text-xs text-muted-foreground">No fields: the reply is just your note.</p>
+		<p class="text-xs text-muted-foreground">{irisT("No fields: the reply is just your note.", $irisLocale)}</p>
 	{/if}
 	{#each fields as field, i (`${i}:${field.name}`)}
 		{@const label = field.label || field.name}
@@ -100,7 +103,7 @@
 		</div>
 	{/each}
 	<div class="flex flex-col gap-1">
-		<label class="text-xs text-muted-foreground" for="ai-answer-note">Note (optional)</label>
+		<label class="text-xs text-muted-foreground" for="ai-answer-note">{irisT("Note (optional)", $irisLocale)}</label>
 		<Input id="ai-answer-note" class="h-8 text-sm" bind:value={note} disabled={busy} />
 	</div>
 	<div class="flex justify-end gap-1.5">
@@ -109,6 +112,6 @@
 				{cancelLabel}
 			</Button>
 		{/if}
-		<Button type="submit" size="xs" disabled={busy}>{busy ? 'Sending…' : 'Send answer'}</Button>
+		<Button type="submit" size="xs" disabled={busy}>{busy ? irisT("Sending…", $irisLocale) : irisT("Send answer", $irisLocale)}</Button>
 	</div>
 </form>

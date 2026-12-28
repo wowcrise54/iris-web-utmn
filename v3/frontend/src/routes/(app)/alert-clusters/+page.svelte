@@ -92,8 +92,8 @@
 			const res = await AlertClustersService.batchClose(ids);
 			if (!res.ok) {
 				toast({
-					title: 'Failed to close the alert clusters',
-					description: res.error?.message ?? 'Request failed',
+					title: irisT("Failed to close the alert clusters", $irisLocale),
+					description: res.error?.message ?? irisT("Request failed", $irisLocale),
 					variant: 'destructive'
 				});
 				return;
@@ -276,20 +276,20 @@
 			class="flex shrink-0 flex-col gap-2 border-b border-border/60 bg-muted/30 px-5 py-2 xl:flex-row xl:items-center xl:justify-between xl:gap-4"
 		>
 			<div class="flex shrink-0 items-center gap-2">
-				<h1 class="text-sm font-semibold tracking-tight">Alert Clusters</h1>
+				<h1 class="text-sm font-semibold tracking-tight">{irisT("Alert Clusters", $irisLocale)}</h1>
 				<span class="whitespace-nowrap text-xs text-muted-foreground">
 					{total} {irisT("total — awaiting triage", $irisLocale)}
 				</span>
 				{#if canClose}
 					{#if selecting}
-						<span class="whitespace-nowrap text-xs font-medium">{selectedIds.length} selected</span>
+						<span class="whitespace-nowrap text-xs font-medium">{selectedIds.length} {irisT("selected", $irisLocale)}</span>
 						<Button
 							variant="outline"
 							size="xs"
 							disabled={closing || allSelected || closableIds.length === 0}
 							onclick={() => (selectedIds = [...closableIds])}
 						>
-							Select All
+							{irisT("Select All", $irisLocale)}
 						</Button>
 						<Button
 							size="xs"
@@ -298,10 +298,10 @@
 							data-testid="alert-clusters-close-selected"
 						>
 							<CircleCheckIcon size={14} />
-							{closing ? 'Closing…' : 'Close'}
+							{closing ? irisT("Closing…", $irisLocale) : irisT("Close", $irisLocale)}
 						</Button>
 						<Button variant="ghost" size="xs" disabled={closing} onclick={cancelSelect}>
-							Cancel
+							{irisT("Cancel", $irisLocale)}
 						</Button>
 					{:else}
 						<Button
@@ -310,7 +310,7 @@
 							onclick={() => (selecting = true)}
 							data-testid="alert-clusters-select"
 						>
-							Select
+							{irisT("Select", $irisLocale)}
 						</Button>
 					{/if}
 				{/if}
@@ -331,7 +331,7 @@
 							<SelectTrigger>
 								{statusFilter
 									? (statuses.find((s) => String(s.status_id) === statusFilter)?.status_name ??
-										'Any status')
+										irisT("Any status", $irisLocale))
 									: irisT("Any status", $irisLocale)}
 							</SelectTrigger>
 							<SelectContent>
@@ -356,7 +356,7 @@
 							<SelectTrigger>
 								{severityFilter
 									? (severities.find((s) => String(s.severity_id) === severityFilter)
-											?.severity_name ?? 'Any severity')
+											?.severity_name ?? irisT("Any severity", $irisLocale))
 									: irisT("Any severity", $irisLocale)}
 							</SelectTrigger>
 							<SelectContent>
@@ -381,7 +381,7 @@
 							<SelectTrigger>
 								{customerFilter
 									? (customers.find((c) => String(c.customer_id) === customerFilter)
-											?.customer_name ?? 'Any customer')
+											?.customer_name ?? irisT("Any customer", $irisLocale))
 									: irisT("Any customer", $irisLocale)}
 							</SelectTrigger>
 							<SelectContent>
@@ -449,14 +449,14 @@
 									/>
 								</th>
 							{/if}
-							<th class="px-4 py-2.5 font-medium">Alert Cluster</th>
-							<th class="px-4 py-2.5 font-medium">Severity</th>
-							<th class="px-4 py-2.5 font-medium">Status</th>
-							<th class="px-4 py-2.5 text-center font-medium">Alerts</th>
-							<th class="px-4 py-2.5 font-medium">Customer</th>
-							<th class="px-4 py-2.5 font-medium">Owner</th>
-							<th class="px-4 py-2.5 font-medium">Source rule</th>
-							<th class="px-4 py-2.5 font-medium">Opened</th>
+							<th class="px-4 py-2.5 font-medium">{irisT("Alert Cluster", $irisLocale)}</th>
+							<th class="px-4 py-2.5 font-medium">{irisT("Severity", $irisLocale)}</th>
+							<th class="px-4 py-2.5 font-medium">{irisT("Status", $irisLocale)}</th>
+							<th class="px-4 py-2.5 text-center font-medium">{irisT("Alerts", $irisLocale)}</th>
+							<th class="px-4 py-2.5 font-medium">{irisT("Customer", $irisLocale)}</th>
+							<th class="px-4 py-2.5 font-medium">{irisT("Owner", $irisLocale)}</th>
+							<th class="px-4 py-2.5 font-medium">{irisT("Source rule", $irisLocale)}</th>
+							<th class="px-4 py-2.5 font-medium">{irisT("Opened", $irisLocale)}</th>
 						</tr>
 					</thead>
 					<tbody>
@@ -535,7 +535,7 @@
 												inc.status?.status_name ?? ''
 											)}"
 										>
-											{inc.status?.status_name ?? 'Unknown'}
+											{inc.status?.status_name ?? irisT("Unknown", $irisLocale)}
 										</span>
 									</td>
 

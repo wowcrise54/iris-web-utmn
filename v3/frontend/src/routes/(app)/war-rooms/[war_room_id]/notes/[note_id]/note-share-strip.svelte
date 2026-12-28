@@ -5,6 +5,9 @@
   the shared dialog owned by the notes layout.
 -->
 <script lang="ts">
+	import { translate as irisT, useLocale } from '$lib/i18n/context';
+	const irisLocale = useLocale();
+
 	import { RefreshCwIcon, Share2Icon } from 'lucide-svelte';
 	import type { NoteShare } from '$lib/services/war-room-note-shares.service';
 
@@ -37,19 +40,19 @@
 	>
 		<Share2Icon class="size-3.5 text-primary" aria-hidden="true" />
 		<span>
-			Shared with <b>{caseCount} case{caseCount === 1 ? '' : 's'}</b>
-			{#if hasMirror}· live mirror{/if}
+			{irisT("Shared with", $irisLocale)} <b>{caseCount} {irisT("case", $irisLocale)}{caseCount === 1 ? '' : 's'}</b>
+			{#if hasMirror}{irisT("· live mirror", $irisLocale)}{/if}
 			{#if folderNames.length > 0}
-				<span class="text-muted-foreground">· via folder {folderNames.join(', ')}</span>
+				<span class="text-muted-foreground">{irisT("· via folder", $irisLocale)} {folderNames.join(', ')}</span>
 			{/if}
 		</span>
 		{#if hasMirror}
 			{#if pending}
 				<span class="inline-flex items-center gap-1 text-amber-700 dark:text-amber-300">
-					<RefreshCwIcon class="size-3" aria-hidden="true" />sync pending
+					<RefreshCwIcon class="size-3" aria-hidden="true" />{irisT("sync pending", $irisLocale)}
 				</span>
 			{:else}
-				<span class="text-emerald-700 dark:text-emerald-400">in sync</span>
+				<span class="text-emerald-700 dark:text-emerald-400">{irisT("in sync", $irisLocale)}</span>
 			{/if}
 		{/if}
 		{#if onManage}
@@ -58,7 +61,7 @@
 				class="ml-auto font-medium text-primary hover:underline"
 				onclick={onManage}
 			>
-				Manage
+				{irisT("Manage", $irisLocale)}
 			</button>
 		{/if}
 	</div>

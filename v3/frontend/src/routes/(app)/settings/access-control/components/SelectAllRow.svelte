@@ -35,6 +35,6 @@
 		disabled={disabled || ids.length === 0}
 		aria-label={irisT("Select all", $irisLocale)}
 	/>
-	<span class="flex-1">Select all ({ids.length})</span>
+	<span class="flex-1">{irisT("Select all (", $irisLocale)}{ids.length})</span>
 	<span>{selected.size} {irisT("selected", $irisLocale)}</span>
 </label>

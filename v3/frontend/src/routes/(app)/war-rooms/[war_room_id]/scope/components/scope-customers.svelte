@@ -38,20 +38,20 @@
 			<tr class="border-b">
 				<th class={TH}>{irisT("Customer", $irisLocale)}</th>
 				<th class={TH}>{irisT("Cases", $irisLocale)}</th>
-				<th class={`${TH} text-right`} title="Assets of the cases">{irisT("Assets", $irisLocale)}</th>
+				<th class={`${TH} text-right`} title={irisT("Assets of the cases", $irisLocale)}>{irisT("Assets", $irisLocale)}</th>
 				{#if showRegistry}
 					<th
 						class={`${TH} text-right`}
-						title="Assets Manager assets put in scope, with or without a case"
+						title={irisT("Assets Manager assets put in scope, with or without a case", $irisLocale)}
 					>
-						Assets Manager
+						{irisT("Assets Manager", $irisLocale)}
 					</th>
 				{/if}
 				<th class={`${TH} text-right`}>{irisT("Compromised", $irisLocale)}</th>
-				<th class={`${TH} text-right`} title="Assets carrying a flag of kind done">{irisT("Done", $irisLocale)}</th>
-				<th class={`${TH} text-right`} title="Distinct IOCs per case, summed">{irisT("IOCs", $irisLocale)}</th>
+				<th class={`${TH} text-right`} title={irisT("Assets carrying a flag of kind done", $irisLocale)}>{irisT("Done", $irisLocale)}</th>
+				<th class={`${TH} text-right`} title={irisT("Distinct IOCs per case, summed", $irisLocale)}>{irisT("IOCs", $irisLocale)}</th>
 				{#if showVulnerabilities}
-					<th class={`${TH} text-right`} title="Open vulnerability findings">Open vulns</th>
+					<th class={`${TH} text-right`} title={irisT("Open vulnerability findings", $irisLocale)}>{irisT("Open vulns", $irisLocale)}</th>
 				{/if}
 				<th class={`${TH} w-10`}><span class="sr-only">{irisT("Actions", $irisLocale)}</span></th>
 			</tr>
@@ -67,7 +67,7 @@
 						<span class="inline-flex items-center gap-1.5 font-medium">
 							<Building2 class="h-3.5 w-3.5 text-muted-foreground" aria-hidden="true" />
 							{#if c.customer_id === null}
-								<span class="text-muted-foreground">No customer</span>
+								<span class="text-muted-foreground">{irisT("No customer", $irisLocale)}</span>
 							{:else}
 								{c.customer_name ?? `Customer #${c.customer_id}`}
 							{/if}
@@ -76,7 +76,7 @@
 					<td class={TD}>
 						<div class="flex max-w-[32rem] flex-wrap items-center gap-1">
 							{#if c.cases.length === 0}
-								<span class="text-2xs text-muted-foreground">No case</span>
+								<span class="text-2xs text-muted-foreground">{irisT("No case", $irisLocale)}</span>
 							{/if}
 							{#each c.cases.slice(0, MAX_CASES) as k (k.case_id)}
 								<a
@@ -143,7 +143,7 @@
 								size="sm"
 								class="h-7 gap-1.5 text-xs"
 								onclick={() => onShowAssets(customerId)}
-								title="Show the assets of this customer"
+								title={irisT("Show the assets of this customer", $irisLocale)}
 								data-testid="scope-customer-assets"
 							>
 								<Server class="h-3.5 w-3.5" /> {irisT("Assets", $irisLocale)}
@@ -158,8 +158,7 @@
 						colspan={7 + (showVulnerabilities ? 1 : 0) + (showRegistry ? 1 : 0)}
 						class="p-6 text-center text-sm text-muted-foreground"
 					>
-						No customer in scope. Attach cases from the Cases tab, or assets from the Assets
-						Manager.
+						{irisT("No customer in scope. Attach cases from the Cases tab, or assets from the Assets\n\t\t\t\t\t\tManager.", $irisLocale)}
 					</td>
 				</tr>
 			{/if}

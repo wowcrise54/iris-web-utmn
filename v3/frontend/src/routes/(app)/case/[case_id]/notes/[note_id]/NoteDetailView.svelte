@@ -102,7 +102,7 @@
 				directoryId = folder?.id;
 			}
 			if (directoryId == null) {
-				toast({ title: 'Could not create a local copy', variant: 'destructive' });
+				toast({ title: irisT("Could not create a local copy", $irisLocale), variant: 'destructive' });
 				return;
 			}
 			const copy = await notes.createNote({
@@ -112,13 +112,13 @@
 			});
 			if (!copy) {
 				toast({
-					title: 'Could not create a local copy',
+					title: irisT("Could not create a local copy", $irisLocale),
 					description: notes.mutation.error ?? undefined,
 					variant: 'destructive'
 				});
 				return;
 			}
-			toast({ title: 'Local copy created', variant: 'success' });
+			toast({ title: irisT("Local copy created", $irisLocale), variant: 'success' });
 			await goto(`/case/${caseId}/notes/${copy.note_id}`);
 		} finally {
 			copying = false;
@@ -224,7 +224,7 @@
 		if (!(await notes.removeNote(note.note_id))) {
 			toast({
 				title: irisT("Failed to delete note", $irisLocale),
-				description: notes.mutation.error ?? 'The note is still in this case.',
+				description: notes.mutation.error ?? irisT("The note is still in this case.", $irisLocale),
 				variant: 'destructive'
 			});
 

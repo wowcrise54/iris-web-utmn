@@ -1,5 +1,8 @@
 <!-- Collapsible, pretty-printed JSON for the run inspector. -->
 <script lang="ts">
+	import { translate as irisT, useLocale } from '$lib/i18n/context';
+	const irisLocale = useLocale();
+
 	import { ChevronRightIcon } from 'lucide-svelte';
 	import ClipboardCopy from '$lib/components/ui/clipboard-copy/clipboard-copy.svelte';
 
@@ -28,7 +31,7 @@
 	>
 		<ChevronRightIcon size={11} class={`transition-transform ${expanded ? 'rotate-90' : ''}`} />
 		{label}
-		{#if empty}<span class="font-normal">(empty)</span>{/if}
+		{#if empty}<span class="font-normal">{irisT("(empty)", $irisLocale)}</span>{/if}
 	</button>
 	{#if expanded && !empty}
 		<div class="relative mt-1">

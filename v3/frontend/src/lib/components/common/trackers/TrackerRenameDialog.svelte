@@ -3,6 +3,9 @@
   custom label of an item row (optional: empty shows the item's name).
 -->
 <script lang="ts">
+	import { translate as irisT, useLocale } from '$lib/i18n/context';
+	const irisLocale = useLocale();
+
 	import { untrack } from 'svelte';
 	import { Button } from '$lib/components/ui/button';
 	import * as Dialog from '$lib/components/ui/dialog';
@@ -55,13 +58,12 @@
 <Dialog.Root bind:open>
 	<Dialog.Content class="sm:max-w-md">
 		<Dialog.Header>
-			<Dialog.Title>Rename the row</Dialog.Title>
+			<Dialog.Title>{irisT("Rename the row", $irisLocale)}</Dialog.Title>
 			<Dialog.Description>
 				{#if isItem}
-					Give this row of <span class="font-medium text-foreground">{itemName}</span> its own label.
-					Leave it empty to show the item's name.
+					{irisT("Give this row of", $irisLocale)} <span class="font-medium text-foreground">{itemName}</span> {irisT("its own label.\n\t\t\t\t\tLeave it empty to show the item's name.", $irisLocale)}
 				{:else}
-					Change the text of this row.
+					{irisT("Change the text of this row.", $irisLocale)}
 				{/if}
 			</Dialog.Description>
 		</Dialog.Header>
@@ -71,7 +73,7 @@
 				for="tracker-rename-label"
 				class="text-2xs uppercase tracking-wide text-muted-foreground"
 			>
-				{isItem ? 'Custom label' : 'Label'}
+				{isItem ? irisT("Custom label", $irisLocale) : irisT("Label", $irisLocale)}
 			</label>
 			<Input
 				id="tracker-rename-label"
@@ -92,17 +94,17 @@
 					onclick={() => void save(null)}
 					data-testid="tracker-rename-reset"
 				>
-					Use the item's name
+					{irisT("Use the item's name", $irisLocale)}
 				</Button>
 			{/if}
-			<Button variant="outline" onclick={() => (open = false)} disabled={busy}>Cancel</Button>
+			<Button variant="outline" onclick={() => (open = false)} disabled={busy}>{irisT("Cancel", $irisLocale)}</Button>
 			<Button
 				type="submit"
 				form="tracker-rename-form"
 				disabled={busy || !valid || !changed}
 				data-testid="tracker-rename-submit"
 			>
-				{busy ? 'Saving…' : 'Save'}
+				{busy ? irisT("Saving…", $irisLocale) : irisT("Save", $irisLocale)}
 			</Button>
 		</Dialog.Footer>
 	</Dialog.Content>

@@ -191,7 +191,7 @@
 						>
 							<CircleAlertIcon class="mt-px h-3 w-3 shrink-0" />
 							<span>
-								{#if p.line}<span class="font-mono">line {p.line}</span>:{/if}
+								{#if p.line}<span class="font-mono">{irisT("line", $irisLocale)} {p.line}</span>:{/if}
 								{p.message}
 							</span>
 						</button>
@@ -200,11 +200,11 @@
 			</ul>
 		{:else if checked}
 			<span class="inline-flex items-center gap-1 text-emerald-700 dark:text-emerald-400">
-				<CircleCheckIcon class="h-3 w-3" /> No problem found
+				<CircleCheckIcon class="h-3 w-3" /> {irisT("No problem found", $irisLocale)}
 			</span>
 		{:else if checkFailed}
 			<span class="text-muted-foreground"
-				>The live check is unavailable; saving still checks it.</span
+				>{irisT("The live check is unavailable; saving still checks it.", $irisLocale)}</span
 			>
 		{/if}
 	</div>

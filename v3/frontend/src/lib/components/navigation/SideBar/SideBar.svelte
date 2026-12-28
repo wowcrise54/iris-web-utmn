@@ -45,7 +45,7 @@
 			class="mx-1 flex items-center justify-center text-white/70 transition-colors hover:text-white"
 			onclick={toggleCollapsed}
 			aria-label={collapsed ? irisT("Unfold the menu", $irisLocale) : irisT("Fold the menu", $irisLocale)}
-			title={collapsed ? 'Unfold the menu' : 'Fold the menu'}
+			title={collapsed ? irisT("Unfold the menu", $irisLocale) : irisT("Fold the menu", $irisLocale)}
 		>
 			<MenuIcon class="size-5" />
 		</button>

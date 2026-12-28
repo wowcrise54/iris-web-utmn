@@ -5,6 +5,9 @@
   one added in Settings shows up without a reload.
 -->
 <script lang="ts">
+	import { translate as irisT, useLocale } from '$lib/i18n/context';
+	const irisLocale = useLocale();
+
 	import * as Dialog from '$lib/components/ui/dialog';
 	import * as RadioGroup from '$lib/components/ui/radio-group';
 	import { Button } from '$lib/components/ui/button';
@@ -67,17 +70,17 @@
 			const result = await CaseReportsService.generateAndSave(caseId, Number(selected), safeMode);
 			if (!result.ok) {
 				toast({
-					title: 'Report generation failed',
+					title: irisT("Report generation failed", $irisLocale),
 					description: result.error,
 					variant: 'destructive'
 				});
 				return;
 			}
-			toast({ title: 'Report generated' });
+			toast({ title: irisT("Report generated", $irisLocale) });
 			open = false;
 		} catch (err) {
 			toast({
-				title: 'Report generation failed',
+				title: irisT("Report generation failed", $irisLocale),
 				description: (err as Error).message,
 				variant: 'destructive'
 			});
@@ -92,7 +95,7 @@
 		<Dialog.Header>
 			<Dialog.Title>{title}</Dialog.Title>
 			<Dialog.Description>
-				Renders this case through a report template and downloads the file.
+				{irisT("Renders this case through a report template and downloads the file.", $irisLocale)}
 			</Dialog.Description>
 		</Dialog.Header>
 
@@ -110,9 +113,9 @@
 					data-testid="case-report-no-template"
 				>
 					<FileTextIcon class="size-6 text-muted-foreground" />
-					<p class="text-sm font-medium">No {kind} report template</p>
+					<p class="text-sm font-medium">{irisT("No", $irisLocale)} {kind} {irisT("report template", $irisLocale)}</p>
 					<p class="text-xs text-muted-foreground">
-						An administrator can add one in Settings → Report templates.
+						{irisT("An administrator can add one in Settings → Report templates.", $irisLocale)}
 					</p>
 				</div>
 			{:else}
@@ -154,9 +157,9 @@
 
 				<div class="flex items-start justify-between gap-4 border-t pt-4">
 					<div class="min-w-0">
-						<Label for="case-report-safe-mode" class="font-medium">Safe mode</Label>
+						<Label for="case-report-safe-mode" class="font-medium">{irisT("Safe mode", $irisLocale)}</Label>
 						<p class="mt-1 text-xs text-muted-foreground">
-							Leaves the images out. Use it when a template fails on an image.
+							{irisT("Leaves the images out. Use it when a template fails on an image.", $irisLocale)}
 						</p>
 					</div>
 					<Switch id="case-report-safe-mode" bind:checked={safeMode} disabled={busy} />
@@ -165,7 +168,7 @@
 		</div>
 
 		<Dialog.Footer>
-			<Button variant="outline" onclick={() => (open = false)} disabled={busy}>Cancel</Button>
+			<Button variant="outline" onclick={() => (open = false)} disabled={busy}>{irisT("Cancel", $irisLocale)}</Button>
 			<Button
 				onclick={generate}
 				disabled={!selected || busy || loading}
@@ -173,10 +176,10 @@
 			>
 				{#if busy}
 					<RefreshCwIcon class="mr-2 size-4 animate-spin" />
-					Generating…
+					{irisT("Generating…", $irisLocale)}
 				{:else}
 					<DownloadIcon class="mr-2 size-4" />
-					Generate
+					{irisT("Generate", $irisLocale)}
 				{/if}
 			</Button>
 		</Dialog.Footer>

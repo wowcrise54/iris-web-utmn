@@ -1,5 +1,8 @@
 <!-- Supporting timeline events, each linking to the event on the timeline. -->
 <script lang="ts">
+	import { translate as irisT, useLocale } from '$lib/i18n/context';
+	const irisLocale = useLocale();
+
 	import { CalendarClockIcon, SquareArrowOutUpRightIcon } from 'lucide-svelte';
 	import type { GraphEvent } from '$lib/types/resources/case-graph';
 	import { formatDateTime } from '$lib/utils/time-formatter';
@@ -28,14 +31,14 @@
 </script>
 
 {#if !events.length && !missing.length}
-	<p class="text-xs text-muted-foreground">No supporting event.</p>
+	<p class="text-xs text-muted-foreground">{irisT("No supporting event.", $irisLocale)}</p>
 {:else}
 	{#if allIds.length > 1}
 		<a
 			href={timelineEventsUrl(caseId, allIds)}
 			class="mb-1 inline-flex items-center gap-1 text-xs text-primary underline-offset-2 hover:underline"
 		>
-			<SquareArrowOutUpRightIcon class="h-3 w-3" />Open the {allIds.length} events in the timeline
+			<SquareArrowOutUpRightIcon class="h-3 w-3" />{irisT("Open the", $irisLocale)} {allIds.length} {irisT("events in the timeline", $irisLocale)}
 		</a>
 	{/if}
 	<ul class="space-y-1">
@@ -52,7 +55,7 @@
 					<span class="min-w-0 flex-1">
 						<span class="block truncate font-medium">{ev.title}</span>
 						<span class="block truncate text-muted-foreground">
-							{ev.date ? formatDateTime(ev.date) : 'No date'}{ev.category
+							{ev.date ? formatDateTime(ev.date) : irisT("No date", $irisLocale)}{ev.category
 								? ` · ${ev.category}`
 								: ''}
 						</span>
@@ -67,7 +70,7 @@
 					class="flex items-center gap-2 rounded px-1 py-0.5 text-xs text-muted-foreground hover:bg-accent"
 				>
 					<CalendarClockIcon class="h-3.5 w-3.5 shrink-0" />
-					Event #{id}
+					{irisT("Event #", $irisLocale)}{id}
 				</a>
 			</li>
 		{/each}
@@ -78,7 +81,7 @@
 			class="text-xs text-muted-foreground hover:text-foreground"
 			onclick={() => (showAll = !showAll)}
 		>
-			{showAll ? 'Show less' : `Show all ${sorted.length}`}
+			{showAll ? irisT("Show less", $irisLocale) : `Show all ${sorted.length}`}
 		</button>
 	{/if}
 {/if}

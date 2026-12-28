@@ -101,8 +101,8 @@
 					type="button"
 					class={`disabled:opacity-40 ${row.secret ? 'text-amber-600' : 'text-muted-foreground hover:text-foreground'}`}
 					title={row.secret
-						? 'Secret: rendered with keystore access and masked in the logs'
-						: 'Mark as secret (needed for key(…))'}
+						? irisT("Secret: rendered with keystore access and masked in the logs", $irisLocale)
+						: irisT("Mark as secret (needed for key(…))", $irisLocale)}
 					aria-label={row.secret ? irisT("Unmark secret", $irisLocale) : irisT("Mark secret", $irisLocale)}
 					aria-pressed={row.secret}
 					disabled={readOnly}
@@ -123,7 +123,7 @@
 		</div>
 		{#if secrets && !row.secret && usesKey(displayText(row.value))}
 			<p class="-mt-1 text-2xs text-amber-600">
-				Uses key(…): mark the row secret so the value is resolved and masked in the logs.
+				{irisT("Uses key(…): mark the row secret so the value is resolved and masked in the logs.", $irisLocale)}
 			</p>
 		{/if}
 	{/each}

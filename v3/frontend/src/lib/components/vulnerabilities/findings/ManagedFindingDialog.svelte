@@ -2,6 +2,9 @@
   Add / edit a vulnerability finding of a registry (managed) asset.
 -->
 <script lang="ts">
+	import { translate as irisT, useLocale } from '$lib/i18n/context';
+	const irisLocale = useLocale();
+
 	import { toast } from '$lib/components/ui/toast';
 	import {
 		VulnerabilitiesService,
@@ -51,7 +54,7 @@
 			);
 			if (!res.ok) {
 				toast({
-					title: 'Failed to update the finding',
+					title: irisT("Failed to update the finding", $irisLocale),
 					description: res.error?.message,
 					variant: 'destructive'
 				});
@@ -69,7 +72,7 @@
 		);
 		if (!res.ok) {
 			toast({
-				title: 'Failed to record the vulnerability',
+				title: irisT("Failed to record the vulnerability", $irisLocale),
 				description: res.error?.message,
 				variant: 'destructive'
 			});
@@ -84,7 +87,7 @@
 <FindingDialog
 	bind:open
 	mode={finding ? 'edit' : 'create'}
-	title={finding ? `Edit ${finding.vulnerability.identifier}` : 'Add a vulnerability'}
+	title={finding ? `Edit ${finding.vulnerability.identifier}` : irisT("Add a vulnerability", $irisLocale)}
 	description={finding
 		? `${finding.vulnerability.title} — on ${assetName}`
 		: `Record a catalogue entry on the registry asset ${assetName}.`}

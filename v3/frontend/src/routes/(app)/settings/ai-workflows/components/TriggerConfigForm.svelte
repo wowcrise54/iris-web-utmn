@@ -143,7 +143,7 @@
 		rotating = false;
 		if (!res.ok) {
 			toast({
-				title: 'Could not rotate the token',
+				title: irisT("Could not rotate the token", $irisLocale),
 				description: describeApiError(res.data, res.error?.message ?? 'Request failed'),
 				variant: 'destructive'
 			});
@@ -164,7 +164,7 @@
 		rotating = false;
 		if (!res.ok) {
 			toast({
-				title: 'Could not rotate the signing secret',
+				title: irisT("Could not rotate the signing secret", $irisLocale),
 				description: describeApiError(res.data, res.error?.message ?? 'Request failed'),
 				variant: 'destructive'
 			});
@@ -178,9 +178,9 @@
 	async function copy(text: string) {
 		try {
 			await navigator.clipboard.writeText(text);
-			toast({ title: 'Copied' });
+			toast({ title: irisT("Copied", $irisLocale) });
 		} catch {
-			toast({ title: 'Copy failed', variant: 'destructive' });
+			toast({ title: irisT("Copy failed", $irisLocale), variant: 'destructive' });
 		}
 	}
 
@@ -189,7 +189,7 @@
 
 <div class="flex flex-col gap-3" data-testid="wf-trigger-form">
 	<label class="flex flex-col gap-1">
-		<span class={LABEL_CLASS}>Starts the run</span>
+		<span class={LABEL_CLASS}>{irisT("Starts the run", $irisLocale)}</span>
 		<select
 			class={SELECT_CLASS}
 			disabled={readOnly}
@@ -202,14 +202,14 @@
 			{/if}
 			{#each TRIGGERS as t (t)}
 				<option value={t} disabled={taken(t)}>
-					{TRIGGER_LABELS[t] ?? t}{taken(t) ? ' (already in this workflow)' : ''}
+					{TRIGGER_LABELS[t] ?? t}{taken(t) ? irisT(" (already in this workflow)", $irisLocale) : ''}
 				</option>
 			{/each}
 		</select>
 		{#if type}
 			<span class="text-2xs text-muted-foreground">
-				{TRIGGER_HINTS[type]} Add more trigger nodes from the palette for other ways to start it;
-				<code class="font-mono">trigger.node_id</code> says which one did.
+				{TRIGGER_HINTS[type]} {irisT("Add more trigger nodes from the palette for other ways to start it;", $irisLocale)}
+				<code class="font-mono">trigger.node_id</code> {irisT("says which one did.", $irisLocale)}
 			</span>
 		{/if}
 	</label>
@@ -218,21 +218,21 @@
 		<section class="flex flex-col gap-3" data-testid={`wf-trigger-card-${type}`}>
 			{#if type === 'event'}
 				<div class="flex flex-col gap-1">
-					<span class={LABEL_CLASS}>Hooks</span>
+					<span class={LABEL_CLASS}>{irisT("Hooks", $irisLocale)}</span>
 					<MultiSelect
 						items={hookItems}
 						values={asStrings(config.hooks)}
-						placeholder="Select hooks…"
+						placeholder={irisT("Select hooks…", $irisLocale)}
 						disabled={readOnly}
 						onChange={(v) => (config.hooks = v)}
 						testId="wf-trigger-hooks"
 					/>
 				</div>
 				<label class="flex flex-col gap-1">
-					<span class={LABEL_CLASS}>Condition (optional Jinja expression)</span>
+					<span class={LABEL_CLASS}>{irisT("Condition (optional Jinja expression)", $irisLocale)}</span>
 					<Input
 						class="h-8 font-mono text-xs"
-						placeholder={'payload.alert_severity_id >= 4'}
+						placeholder={irisT("payload.alert_severity_id >= 4", $irisLocale)}
 						disabled={readOnly}
 						value={String(config.condition ?? '')}
 						oninput={(e) => (config.condition = (e.currentTarget as HTMLInputElement).value)}
@@ -240,7 +240,7 @@
 				</label>
 				<label class="flex flex-col gap-1">
 					<span class={LABEL_CLASS}
-						>De-duplicate: skip a new run on the same entity within (minutes)</span
+						>{irisT("De-duplicate: skip a new run on the same entity within (minutes)", $irisLocale)}</span
 					>
 					<Input
 						type="number"
@@ -254,7 +254,7 @@
 				</label>
 			{:else if type === 'cron'}
 				<label class="flex flex-col gap-1">
-					<span class={LABEL_CLASS}>Cron expression (UTC)</span>
+					<span class={LABEL_CLASS}>{irisT("Cron expression (UTC)", $irisLocale)}</span>
 					<Input
 						class="h-8 font-mono text-xs"
 						placeholder="*/15 * * * *"
@@ -270,11 +270,11 @@
 						data-testid="wf-cron-preview"
 					>
 						{#if preview.ok}
-							<p class="font-medium">{preview.text} (UTC)</p>
+							<p class="font-medium">{preview.text} {irisT("(UTC)", $irisLocale)}</p>
 							{#each preview.next as d (d.getTime())}
 								<p class="text-muted-foreground">{fmtUtc(d)}</p>
 							{:else}
-								<p class="text-muted-foreground">Never fires.</p>
+								<p class="text-muted-foreground">{irisT("Never fires.", $irisLocale)}</p>
 							{/each}
 						{:else}
 							<p class="text-destructive">{preview.error}</p>
@@ -283,7 +283,7 @@
 				{/if}
 				<div class="grid grid-cols-2 gap-2">
 					<label class="flex flex-col gap-1">
-						<span class={LABEL_CLASS}>Run once per</span>
+						<span class={LABEL_CLASS}>{irisT("Run once per", $irisLocale)}</span>
 						<select
 							class={SELECT_CLASS}
 							disabled={readOnly}
@@ -296,7 +296,7 @@
 						</select>
 					</label>
 					<label class="flex flex-col gap-1">
-						<span class={LABEL_CLASS}>Max targets per tick</span>
+						<span class={LABEL_CLASS}>{irisT("Max targets per tick", $irisLocale)}</span>
 						<Input
 							type="number"
 							min="1"
@@ -310,35 +310,33 @@
 				</div>
 			{:else if type === 'manual'}
 				<div class="flex flex-col gap-1">
-					<span class={LABEL_CLASS}>Entity types the Run button accepts (none = no entity)</span>
+					<span class={LABEL_CLASS}>{irisT("Entity types the Run button accepts (none = no entity)", $irisLocale)}</span>
 					<MultiSelect
 						items={entityItems}
 						values={asStrings(config.entity_types)}
-						placeholder="No entity needed"
+						placeholder={irisT("No entity needed", $irisLocale)}
 						disabled={readOnly}
 						onChange={(v) => (config.entity_types = v as AiEntityType[])}
 						testId="wf-trigger-entity-types"
 					/>
 				</div>
 				<div class="flex flex-col gap-1">
-					<span class={LABEL_CLASS}>Show in object menus</span>
+					<span class={LABEL_CLASS}>{irisT("Show in object menus", $irisLocale)}</span>
 					<MultiSelect
 						items={menuItems}
 						values={asStrings(config.menus)}
-						placeholder="Not in any menu"
+						placeholder={irisT("Not in any menu", $irisLocale)}
 						disabled={readOnly}
 						onChange={(v) => (config.menus = v)}
 						testId="wf-trigger-menus"
 					/>
 					<span class="text-2xs text-muted-foreground">
-						Listed next to the module actions of these objects. A click runs the workflow as the
-						analyst who clicked: their access, their personal keys plus the shared ones, and their
-						daily budget. The object is the run's <code class="font-mono">trigger.payload</code>.
+						{irisT("Listed next to the module actions of these objects. A click runs the workflow as the\n\t\t\t\t\t\tanalyst who clicked: their access, their personal keys plus the shared ones, and their\n\t\t\t\t\t\tdaily budget. The object is the run's", $irisLocale)} <code class="font-mono">trigger.payload</code>.
 					</span>
 					{#if missingMenuEntities.length > 0}
 						<span class="flex items-center gap-1 text-2xs text-destructive">
 							<TriangleAlertIcon class="size-3 shrink-0" />
-							These menus need the Run button to accept {missingMenuEntities
+							{irisT("These menus need the Run button to accept", $irisLocale)} {missingMenuEntities
 								.map((e) => ENTITY_LABELS[e])
 								.join(', ')}.
 						</span>
@@ -346,7 +344,7 @@
 				</div>
 				{#if asStrings(config.menus).length > 0}
 					<label class="flex flex-col gap-1">
-						<span class={LABEL_CLASS}>Menu label (optional, defaults to the workflow name)</span>
+						<span class={LABEL_CLASS}>{irisT("Menu label (optional, defaults to the workflow name)", $irisLocale)}</span>
 						<Input
 							class="h-8 text-xs"
 							maxlength={64}
@@ -358,10 +356,10 @@
 					</label>
 					<label class="flex items-center justify-between gap-2 text-xs">
 						<span>
-							One run for the whole selection
+							{irisT("One run for the whole selection", $irisLocale)}
 							<span class="block text-2xs text-muted-foreground">
-								Several selected objects start a single run on their case, with their list in
-								<code class="font-mono">trigger.payload.data</code>, instead of one run each.
+								{irisT("Several selected objects start a single run on their case, with their list in", $irisLocale)}
+								<code class="font-mono">trigger.payload.data</code>{irisT(", instead of one run each.", $irisLocale)}
 							</span>
 						</span>
 						<Switch
@@ -374,17 +372,16 @@
 					{#if config.batch === true && singleRunMenus.length > 0}
 						<span class="flex items-center gap-1 text-2xs text-destructive">
 							<TriangleAlertIcon class="size-3 shrink-0" />
-							Not for the {singleRunMenus.join(', ')} menu: their objects each run on their own entity.
+							{irisT("Not for the", $irisLocale)} {singleRunMenus.join(', ')} {irisT("menu: their objects each run on their own entity.", $irisLocale)}
 						</span>
 					{/if}
 				{/if}
 			{:else if type === 'webhook'}
 				<label class="flex items-center justify-between gap-2 text-xs">
 					<span>
-						Require an HMAC signature
+						{irisT("Require an HMAC signature", $irisLocale)}
 						<span class="block text-2xs text-muted-foreground">
-							<code class="font-mono">X-IRIS-Signature</code> over the timestamp and body, keyed by the
-							signing secret shown when the token is generated.
+							<code class="font-mono">X-IRIS-Signature</code> {irisT("over the timestamp and body, keyed by the\n\t\t\t\t\t\t\tsigning secret shown when the token is generated.", $irisLocale)}
 						</span>
 					</span>
 					<Switch
@@ -395,7 +392,7 @@
 				</label>
 				<div class="grid grid-cols-2 gap-2">
 					<label class="flex flex-col gap-1">
-						<span class={LABEL_CLASS}>Entity type (optional)</span>
+						<span class={LABEL_CLASS}>{irisT("Entity type (optional)", $irisLocale)}</span>
 						<select
 							class={SELECT_CLASS}
 							disabled={readOnly}
@@ -410,7 +407,7 @@
 						</select>
 					</label>
 					<label class="flex flex-col gap-1">
-						<span class={LABEL_CLASS}>Entity id path in the payload</span>
+						<span class={LABEL_CLASS}>{irisT("Entity id path in the payload", $irisLocale)}</span>
 						<Input
 							class="h-8 font-mono text-xs"
 							placeholder="data.alert.id"
@@ -424,7 +421,7 @@
 				<div class="flex flex-col gap-1.5 rounded-md border bg-muted/20 p-2 text-2xs">
 					{#if !savedTriggerTypes.includes('webhook') || !workflowId}
 						<p class="text-muted-foreground">
-							Save the workflow with the webhook trigger to generate its inbound token.
+							{irisT("Save the workflow with the webhook trigger to generate its inbound token.", $irisLocale)}
 						</p>
 					{:else}
 						{#if inboundUrl}
@@ -438,13 +435,13 @@
 						{/if}
 						<p class="text-muted-foreground">
 							{hasInboundToken
-								? 'A token is set. Rotating it invalidates the current one immediately.'
-								: 'No token yet: the endpoint rejects every call until one is generated.'}
+								? irisT("A token is set. Rotating it invalidates the current one immediately.", $irisLocale)
+								: irisT("No token yet: the endpoint rejects every call until one is generated.", $irisLocale)}
 						</p>
 						<p class="text-muted-foreground" data-testid="wf-signing-secret-state">
 							{hasSigningSecret
-								? 'A signing secret is set.'
-								: 'No signing secret yet: signed requests cannot be verified.'}
+								? irisT("A signing secret is set.", $irisLocale)
+								: irisT("No signing secret yet: signed requests cannot be verified.", $irisLocale)}
 						</p>
 						{#if !readOnly}
 							<div class="flex flex-wrap gap-1">
@@ -458,7 +455,7 @@
 									data-testid="wf-rotate-token"
 								>
 									<RefreshCwIcon size={12} />
-									{hasInboundToken ? 'Rotate inbound token' : 'Generate inbound token'}
+									{hasInboundToken ? irisT("Rotate inbound token", $irisLocale) : irisT("Generate inbound token", $irisLocale)}
 								</Button>
 								{#if hasInboundToken}
 									<Button
@@ -472,7 +469,7 @@
 										data-testid="wf-rotate-signing-secret"
 									>
 										<RefreshCwIcon size={12} />
-										{hasSigningSecret ? 'Rotate signing secret' : 'Generate signing secret'}
+										{hasSigningSecret ? irisT("Rotate signing secret", $irisLocale) : irisT("Generate signing secret", $irisLocale)}
 									</Button>
 								{/if}
 							</div>
@@ -484,7 +481,7 @@
 							>
 								<p class="flex items-center gap-1 font-medium text-amber-700 dark:text-amber-400">
 									<TriangleAlertIcon size={12} />
-									Copy it now: the signing secret is shown only once.
+									{irisT("Copy it now: the signing secret is shown only once.", $irisLocale)}
 								</p>
 								<div class="flex items-center gap-1">
 									<span class="w-10 shrink-0 text-muted-foreground">{irisT("Secret", $irisLocale)}</span>
@@ -507,8 +504,8 @@
 								<p class="flex items-center gap-1 font-medium text-amber-700 dark:text-amber-400">
 									<TriangleAlertIcon size={12} />
 									{token.signing_secret
-										? 'Copy them now: the token and signing secret are shown only once.'
-										: 'Copy it now: the token is shown only once.'}
+										? irisT("Copy them now: the token and signing secret are shown only once.", $irisLocale)
+										: irisT("Copy it now: the token is shown only once.", $irisLocale)}
 								</p>
 								<div class="flex items-center gap-1">
 									<span class="w-10 shrink-0 text-muted-foreground">{irisT("Token", $irisLocale)}</span>
@@ -538,14 +535,14 @@
 									</div>
 								{/if}
 								<p class="text-muted-foreground">
-									Send it as <code class="font-mono">Authorization: Bearer &lt;token&gt;</code>.
+									{irisT("Send it as", $irisLocale)} <code class="font-mono">Authorization: Bearer &lt;token&gt;</code>.
 								</p>
 								{#if token.signing_secret}
 									<p class="text-muted-foreground">
-										Sign requests with HMAC-SHA256(key=signing secret, msg=<code class="font-mono"
+										{irisT("Sign requests with HMAC-SHA256(key=signing secret, msg=", $irisLocale)}<code class="font-mono"
 											>&lt;X-IRIS-Timestamp&gt;.</code
 										>
-										+ raw body) →
+										{irisT("+ raw body) →", $irisLocale)}
 										<code class="font-mono">X-IRIS-Signature: sha256=&lt;hex&gt;</code>.
 									</p>
 								{/if}
@@ -555,12 +552,10 @@
 				</div>
 			{:else if type === 'workflow'}
 				<p class="text-2xs text-muted-foreground" data-testid="wf-trigger-workflow-help">
-					No settings. The caller's inputs are in <code class="font-mono"
+					{irisT("No settings. The caller's inputs are in", $irisLocale)} <code class="font-mono"
 						>trigger.payload.inputs</code
 					>
-					and the calling run in <code class="font-mono">trigger.payload.caller</code>. The run acts
-					as the caller's user, on the caller's entity. Only workflows with the same owner (or owned
-					by an administrator) may call it.
+					{irisT("and the calling run in", $irisLocale)} <code class="font-mono">trigger.payload.caller</code>{irisT(". The run acts\n\t\t\t\t\tas the caller's user, on the caller's entity. Only workflows with the same owner (or owned\n\t\t\t\t\tby an administrator) may call it.", $irisLocale)}
 				</p>
 			{/if}
 		</section>
@@ -569,18 +564,18 @@
 
 <ConfirmationDialog
 	bind:open={confirmRotate}
-	title="Rotate the inbound token?"
+	title={irisT("Rotate the inbound token?", $irisLocale)}
 	message={irisT("The current token stops working immediately. Every caller must be updated with the new one.", $irisLocale)}
-	confirmText="Rotate"
+	confirmText={irisT("Rotate", $irisLocale)}
 	confirmButtonVariant="destructive"
 	onConfirm={rotate}
 />
 
 <ConfirmationDialog
 	bind:open={confirmRotateSecret}
-	title="Rotate the signing secret?"
+	title={irisT("Rotate the signing secret?", $irisLocale)}
 	message={irisT("Signatures made with the current secret stop verifying immediately. Every caller must be updated with the new one.", $irisLocale)}
-	confirmText="Rotate"
+	confirmText={irisT("Rotate", $irisLocale)}
 	confirmButtonVariant="destructive"
 	onConfirm={rotateSecret}
 />

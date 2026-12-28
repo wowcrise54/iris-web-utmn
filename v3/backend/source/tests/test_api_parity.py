@@ -26,8 +26,12 @@ def auth(monkeypatch):
     state = {'authenticated': True, 'permissions': 0}
     monkeypatch.setattr(access_controls, 'is_user_authenticated', lambda _request: state['authenticated'])
     monkeypatch.setattr(access_controls, 'ac_get_effective_permissions_of_user', lambda _user: state['permissions'])
+    monkeypatch.setattr(access_controls, 'iris_current_user', SimpleNamespace(id=1))
+    monkeypatch.setitem(app.config, 'PROPAGATE_EXCEPTIONS', True)
     monkeypatch.setitem(app.config, 'SECRET_KEY', 'isolated-contract-key')
-    return state
+    # Isolate the principal and permission cache from other in-process tests.
+    with app.app_context():
+        yield state
 
 
 def get(path):

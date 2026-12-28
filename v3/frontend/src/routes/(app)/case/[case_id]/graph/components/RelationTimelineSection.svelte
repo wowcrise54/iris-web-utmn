@@ -87,7 +87,7 @@
 	</legend>
 
 	{#if loading}
-		<p class="text-xs text-muted-foreground">Checking the timeline…</p>
+		<p class="text-xs text-muted-foreground">{irisT("Checking the timeline…", $irisLocale)}</p>
 	{:else}
 		{#if loadError}
 			<p class="text-xs text-destructive">{loadError}</p>
@@ -95,9 +95,9 @@
 			<div class="space-y-1">
 				<p class="text-xs text-muted-foreground">
 					{events.length === 1
-						? 'An event already records'
+						? irisT("An event already records", $irisLocale)
 						: `${events.length} events already record`}
-					this link. Ticked events are cited by the relation.
+					{irisT("this link. Ticked events are cited by the relation.", $irisLocale)}
 				</p>
 				<ul class="max-h-32 space-y-0.5 overflow-y-auto">
 					{#each events as ev (ev.event_id)}
@@ -112,11 +112,11 @@
 								<span class="min-w-0 flex-1">
 									<span class="block truncate font-medium" title={ev.title}>{ev.title}</span>
 									<span class="block truncate text-muted-foreground">
-										{ev.date ? formatDateTime(ev.date) : 'No date'}{ev.category
+										{ev.date ? formatDateTime(ev.date) : irisT("No date", $irisLocale)}{ev.category
 											? ` · ${ev.category}`
-											: ''}{ev.edge_keys.length ? ' · cited by a relation' : ''}{ev.in_graph
+											: ''}{ev.edge_keys.length ? irisT(" · cited by a relation", $irisLocale) : ''}{ev.in_graph
 											? ''
-											: ' · hidden from the graph'}
+											: irisT(" · hidden from the graph", $irisLocale)}
 									</span>
 								</span>
 							</label>
@@ -125,7 +125,7 @@
 				</ul>
 			</div>
 		{:else}
-			<p class="text-xs text-muted-foreground">No timeline event records this link yet.</p>
+			<p class="text-xs text-muted-foreground">{irisT("No timeline event records this link yet.", $irisLocale)}</p>
 		{/if}
 
 		<label class="flex items-center gap-2 text-xs font-medium">
@@ -137,7 +137,7 @@
 					if (value.create && !value.date) value.date = nowUtcInput();
 				}}
 			/>
-			{events.length ? 'Also record it as a new timeline event' : 'Record it as a timeline event'}
+			{events.length ? irisT("Also record it as a new timeline event", $irisLocale) : irisT("Record it as a timeline event", $irisLocale)}
 		</label>
 
 		{#if value.create}
@@ -177,13 +177,11 @@
 				</label>
 				{#if linksNothing}
 					<p class="text-xs text-muted-foreground">
-						Only assets and IOCs are linked to timeline events: the event will be cited by the
-						relation but linked to neither node.
+						{irisT("Only assets and IOCs are linked to timeline events: the event will be cited by the\n\t\t\t\t\t\trelation but linked to neither node.", $irisLocale)}
 					</p>
 				{:else if linksOne}
 					<p class="text-xs text-muted-foreground">
-						Only assets and IOCs are linked to timeline events: the event will be linked to one of
-						the two nodes.
+						{irisT("Only assets and IOCs are linked to timeline events: the event will be linked to one of\n\t\t\t\t\t\tthe two nodes.", $irisLocale)}
 					</p>
 				{/if}
 			</div>

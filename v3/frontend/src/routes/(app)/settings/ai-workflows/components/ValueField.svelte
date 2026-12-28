@@ -5,6 +5,9 @@
   stays in the field with an error and is not saved until it does.
 -->
 <script lang="ts">
+	import { translate as irisT, useLocale } from '$lib/i18n/context';
+	const irisLocale = useLocale();
+
 	import { cn } from '$lib/utils';
 	import { Input } from '$lib/components/ui/input';
 	import TemplateField from './TemplateField.svelte';
@@ -82,7 +85,7 @@
 			{disabled}
 			value={mode}
 			onchange={(e) => setMode((e.currentTarget as HTMLSelectElement).value as ValueMode)}
-			title="A template renders text; a path passes the value (object, list, number) as is; JSON is a fixed number, boolean, list or object"
+			title={irisT("A template renders text; a path passes the value (object, list, number) as is; JSON is a fixed number, boolean, list or object", $irisLocale)}
 		>
 			<option value="template">Template</option>
 			<option value="path">Path</option>
@@ -95,7 +98,7 @@
 					size === 'sm' ? 'h-7' : 'h-8',
 					error && 'border-destructive'
 				)}
-				placeholder={'["a", "b"] or {"key": 1}'}
+				placeholder={irisT("[\"a\", \"b\"] or {\"key\": 1}", $irisLocale)}
 				{disabled}
 				value={text}
 				aria-invalid={error ? true : undefined}

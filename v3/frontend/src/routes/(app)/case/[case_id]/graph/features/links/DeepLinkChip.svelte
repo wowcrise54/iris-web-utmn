@@ -26,16 +26,16 @@
 	>
 		<LinkIcon class="h-3.5 w-3.5 text-primary" />
 		{#if count}
-			<span>{what}: {count} object{count > 1 ? 's' : ''} highlighted</span>
+			<span>{what}: {count} {irisT("object", $irisLocale)}{count > 1 ? 's' : ''} {irisT("highlighted", $irisLocale)}</span>
 			<button
 				type="button"
 				class="rounded px-1 text-muted-foreground underline-offset-2 hover:text-foreground hover:underline"
 				onclick={() => graph.fit([...(deepLink.resolved?.nodes ?? [])])}
 			>
-				Fit
+				{irisT("Fit", $irisLocale)}
 			</button>
 		{:else}
-			<span class="text-muted-foreground">{what}: nothing of it is in the graph</span>
+			<span class="text-muted-foreground">{what}{irisT(": nothing of it is in the graph", $irisLocale)}</span>
 		{/if}
 		<button
 			type="button"

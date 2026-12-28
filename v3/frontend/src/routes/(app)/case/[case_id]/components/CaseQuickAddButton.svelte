@@ -179,7 +179,7 @@
 						data-testid="case-add-menu"
 					>
 						<PlusIcon size={16} />
-						<span class="hidden lg:inline">Add</span>
+						<span class="hidden lg:inline">{irisT("Add", $irisLocale)}</span>
 						<ChevronDownIcon size={14} class="opacity-70" />
 					</Button>
 				{/if}

@@ -4,6 +4,9 @@
   The full payload stays one click away in the JSON dialog.
 -->
 <script lang="ts">
+	import { translate as irisT, useLocale } from '$lib/i18n/context';
+	const irisLocale = useLocale();
+
 	import { BracesIcon, ExternalLinkIcon } from 'lucide-svelte';
 	import EnrichmentDialog from '$lib/components/common/EnrichmentDialog.svelte';
 	import { cn } from '$lib/utils';
@@ -31,7 +34,7 @@
 	<section class="mt-6 space-y-2" data-testid="enrichment-panel">
 		<div class="flex items-center justify-between">
 			<h3 class="text-xs font-semibold uppercase tracking-wider text-muted-foreground">
-				Enrichment
+				{irisT("Enrichment", $irisLocale)}
 			</h3>
 			<button
 				type="button"
@@ -39,7 +42,7 @@
 				onclick={() => (rawOpen = true)}
 			>
 				<BracesIcon size={12} />
-				JSON
+				{irisT("JSON", $irisLocale)}
 			</button>
 		</div>
 
@@ -64,7 +67,7 @@
 							rel="noopener noreferrer"
 							class="ml-auto flex items-center gap-1 text-2xs text-primary hover:underline"
 						>
-							Open report
+							{irisT("Open report", $irisLocale)}
 							<ExternalLinkIcon size={11} />
 						</a>
 					{/if}
@@ -89,7 +92,7 @@
 						class="mt-1.5 text-2xs text-muted-foreground hover:text-foreground hover:underline"
 						onclick={() => (rawOpen = true)}
 					>
-						More in the JSON view
+						{irisT("More in the JSON view", $irisLocale)}
 					</button>
 				{/if}
 			</div>

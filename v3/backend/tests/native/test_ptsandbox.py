@@ -302,15 +302,15 @@ def test_chat_tool_reads_summary_and_type_pages_in_current_case():
     }
     tools = load_without_app_imports('app/blueprints/rest/v2/mcp/tools/sandbox.py', namespace)
     args = {'case_identifier': 11, 'scan_id': 5}
-    summary = tools.sandbox_events(args)
+    summary = tools.iris_case_sandbox_events_get(args)
     assert summary['counts'] == source['counts'] and summary['truncated']
     assert 'events' not in summary
-    page = tools.sandbox_events({**args, 'event_type': 'process', 'limit': 1})
+    page = tools.iris_case_sandbox_events_get({**args, 'event_type': 'process', 'limit': 1})
     assert page['next_offset'] == 1 and page['matching_imported'] == 2
     assert page['events'][0]['clipped_fields'] == ['arguments']
-    last = tools.sandbox_events({**args, 'event_type': 'process', 'offset': 1})
+    last = tools.iris_case_sandbox_events_get({**args, 'event_type': 'process', 'offset': 1})
     assert last['next_offset'] is None and last['events'][0]['name'] == 'second'
     business.get_scan.assert_called_with(11, 5)
     business.get_scan.side_effect = LookupError
     with pytest.raises(RuntimeError, match='not found in this case'):
-        tools.sandbox_events({**args, 'case_identifier': 12})
+        tools.iris_case_sandbox_events_get({**args, 'case_identifier': 12})

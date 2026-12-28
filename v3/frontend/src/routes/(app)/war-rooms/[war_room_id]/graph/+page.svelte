@@ -217,28 +217,28 @@
 			/>
 			<Input
 				bind:value={query}
-				placeholder="Search objects…"
+				placeholder={irisT("Search objects…", $irisLocale)}
 				class="h-7 pl-7 text-xs"
 				aria-label={irisT("Search objects", $irisLocale)}
 			/>
 		</div>
 		{#if matches}
 			<span class="text-xs text-muted-foreground">
-				{matches.size} {irisT("match", $irisLocale)}{matches.size === 1 ? '' : 'es'}
+				{matches.size} {irisT("match", $irisLocale)}{matches.size === 1 ? '' : irisT("es", $irisLocale)}
 			</span>
 		{/if}
 
 		<DropdownMenu.Root>
 			<DropdownMenu.Trigger>
 				{#snippet child({ props })}
-					<Button {...props} variant="outline" size="xs" title="Objects shown">
+					<Button {...props} variant="outline" size="xs" title={irisT("Objects shown", $irisLocale)}>
 						<LayersIcon class="mr-1 h-3.5 w-3.5" />{irisT("Show", $irisLocale)}
 						<ChevronDownIcon class="ml-0.5 h-3 w-3" />
 					</Button>
 				{/snippet}
 			</DropdownMenu.Trigger>
 			<DropdownMenu.Content align="start" class="w-56">
-				<DropdownMenu.Label>Always shown: assets, IOCs, free nodes</DropdownMenu.Label>
+				<DropdownMenu.Label>{irisT("Always shown: assets, IOCs, free nodes", $irisLocale)}</DropdownMenu.Label>
 				<DropdownMenu.Separator />
 				{#each WAR_ROOM_GRAPH_INCLUDES as i (i)}
 					<DropdownMenu.CheckboxItem
@@ -257,7 +257,7 @@
 			size="xs"
 			onclick={relayout}
 			disabled={!cy || layoutRunning}
-			title="Lay the graph out again"
+			title={irisT("Lay the graph out again", $irisLocale)}
 		>
 			{#if layoutRunning}
 				<LoaderCircleIcon class="mr-1 h-3.5 w-3.5 animate-spin" />
@@ -271,7 +271,7 @@
 			size="xs"
 			onclick={() => load(true)}
 			disabled={loading || refreshing}
-			title="Reload the graph"
+			title={irisT("Reload the graph", $irisLocale)}
 			aria-label={irisT("Reload the graph", $irisLocale)}
 		>
 			<RefreshCwIcon class="h-3.5 w-3.5 {refreshing ? 'animate-spin' : ''}" />
@@ -279,9 +279,9 @@
 
 		{#if graph}
 			<span class="ml-auto text-xs text-muted-foreground">
-				{graph.meta.node_count} nodes · {graph.meta.edge_count} relations · {readableCount}/{cases.length}
-				cases readable{#if sameAsCount}
-					· {sameAsCount} cross-case link{sameAsCount === 1 ? '' : 's'}{/if}
+				{graph.meta.node_count} {irisT("nodes ·", $irisLocale)} {graph.meta.edge_count} {irisT("relations ·", $irisLocale)} {readableCount}/{cases.length}
+				{irisT("cases readable", $irisLocale)}{#if sameAsCount}
+					· {sameAsCount} {irisT("cross-case link", $irisLocale)}{sameAsCount === 1 ? '' : 's'}{/if}
 			</span>
 		{/if}
 	</div>
@@ -306,14 +306,14 @@
 				<div class="flex h-full flex-col items-center justify-center gap-3 p-8 text-center">
 					<AlertTriangleIcon class="h-8 w-8 text-destructive" />
 					<p class="text-sm">{error}</p>
-					<Button variant="outline" size="sm" onclick={() => load()}>Try again</Button>
+					<Button variant="outline" size="sm" onclick={() => load()}>{irisT("Try again", $irisLocale)}</Button>
 				</div>
 			{:else if graph && !cases.length}
 				<div
 					class="flex h-full flex-col items-center justify-center gap-3 p-8 text-center text-muted-foreground"
 				>
 					<WaypointsIcon class="h-8 w-8" />
-					<p class="text-sm">No case is attached to this war room yet.</p>
+					<p class="text-sm">{irisT("No case is attached to this war room yet.", $irisLocale)}</p>
 					<Button variant="outline" size="sm" href={`/war-rooms/${warRoomId}/cases`}>
 						{irisT("Attach cases", $irisLocale)}
 					</Button>
@@ -356,7 +356,7 @@
 										class="min-w-0 flex-1 truncate text-left {c.accessible
 											? ''
 											: 'italic text-muted-foreground'}"
-										title={c.accessible ? `#${c.id} ${c.name}` : 'You cannot read this case'}
+										title={c.accessible ? `#${c.id} ${c.name}` : irisT("You cannot read this case", $irisLocale)}
 										onclick={() => focusNode(caseNodeKey(c.id))}
 									>
 										#{c.id}
@@ -374,7 +374,7 @@
 									class="w-5 shrink-0 border-t-2 border-dashed"
 									style:border-color={paletteHex('fuchsia', isDark)}
 								></span>
-								Same object in two cases
+								{irisT("Same object in two cases", $irisLocale)}
 							</p>
 						{/if}
 					</div>

@@ -167,7 +167,7 @@
 		if (!(await notes.removeNote(note.note_id))) {
 			toast({
 				title: irisT("Failed to delete note", $irisLocale),
-				description: notes.mutation.error ?? 'The note is still in this war room.',
+				description: notes.mutation.error ?? irisT("The note is still in this war room.", $irisLocale),
 				variant: 'destructive'
 			});
 

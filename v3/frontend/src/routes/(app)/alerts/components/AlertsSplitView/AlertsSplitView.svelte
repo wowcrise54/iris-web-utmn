@@ -379,7 +379,7 @@
 		const text = markdown ? `[<i class="fa-solid fa-bell"></i> #${alert.alert_id}](${url})` : url;
 		await copyValue(text, `share-${alert.alert_id}`);
 		if (copiedKey === `share-${alert.alert_id}`) {
-			toast({ title: 'Link copied', variant: 'success' });
+			toast({ title: irisT("Link copied", $irisLocale), variant: 'success' });
 		}
 	};
 
@@ -1175,8 +1175,7 @@
 		{#if selectionBar && selectionCount > 0}
 			<div class="selection-bar">
 				<span class="selection-count"
-					>{selectionCount.toLocaleString()} selected{#if allSelected && selectionCount === selectedCount}&nbsp;·
-						whole page{/if}</span
+					>{selectionCount.toLocaleString()} {irisT("selected", $irisLocale)}{#if allSelected && selectionCount === selectedCount}{irisT("·\r\n\t\t\t\t\t\twhole page", $irisLocale)}{/if}</span
 				>
 				<button type="button" class="selection-clear" onclick={() => onSelectAll(false)}
 					>{irisT("Clear", $irisLocale)}</button
@@ -1314,7 +1313,7 @@
 									<span class="cluster-title">{unit.cluster.cluster_title}</span>
 									<span class="cluster-count"
 										>{unit.alerts_total}
-										{unit.alerts_total === 1 ? 'alert' : 'alerts'}</span
+										{unit.alerts_total === 1 ? irisT("alert", $irisLocale) : irisT("alerts", $irisLocale)}</span
 									>
 									{#if picked !== 'none'}
 										<!-- Folding a cluster shut hides its ticked rows, so the
@@ -1395,7 +1394,7 @@
 				<div class="detail-head-row">
 					<span class="sev-pill">
 						<span class="sev-dot" style="color:{sev}">●</span>
-						<span class="sev-pill-label">{f.severity?.severity_name ?? 'Unspecified'}</span>
+						<span class="sev-pill-label">{f.severity?.severity_name ?? irisT("Unspecified", $irisLocale)}</span>
 					</span>
 					<span class="detail-ref copy-row">
 						#A-{f.alert_id}
@@ -1422,11 +1421,11 @@
 							  escalation (#1169). Merge… still adds it to another.
 							-->
 							{#each f.cases as caseId (caseId)}
-								<a class="btn-outline" href={`/case/${caseId}`}>Escalated to case #{caseId}</a>
+								<a class="btn-outline" href={`/case/${caseId}`}>{irisT("Escalated to case #", $irisLocale)}{caseId}</a>
 							{/each}
 						{:else}
 							<button type="button" class="btn-accent" onclick={() => onEscalate(f)}
-								>Escalate to case</button
+								>{irisT("Escalate to case", $irisLocale)}</button
 							>
 						{/if}
 						{#if canSetStatus}
@@ -1450,7 +1449,7 @@
 										style="color:{statusVar(f.status?.status_name)}"
 										aria-hidden="true">●</span
 									>
-									{f.status?.status_name ?? 'Unspecified'} ▾
+									{f.status?.status_name ?? irisT("Unspecified", $irisLocale)} ▾
 								</button>
 								{#if showStatusMenu}
 									<div class="menu-dropdown" role="menu">
@@ -1481,7 +1480,7 @@
 								class="btn-outline"
 								onclick={() => (showAssignMenu = !showAssignMenu)}
 								aria-haspopup="true"
-								aria-expanded={showAssignMenu}>Assign ▾</button
+								aria-expanded={showAssignMenu}>{irisT("Assign ▾", $irisLocale)}</button
 							>
 							{#if showAssignMenu}
 								<div class="menu-dropdown" role="menu">
@@ -1492,7 +1491,7 @@
 										onclick={() => {
 											onAssignToMe(f);
 											showAssignMenu = false;
-										}}>Assign to me</button
+										}}>{irisT("Assign to me", $irisLocale)}</button
 									>
 									<button
 										type="button"
@@ -1501,7 +1500,7 @@
 										onclick={() => {
 											onAssign(f);
 											showAssignMenu = false;
-										}}>Assign to…</button
+										}}>{irisT("Assign to…", $irisLocale)}</button
 									>
 									{#if f.alert_owner_id != null}
 										<button
@@ -1511,7 +1510,7 @@
 											onclick={() => {
 												onUnassign(f);
 												showAssignMenu = false;
-											}}>Unassign</button
+											}}>{irisT("Unassign", $irisLocale)}</button
 										>
 									{/if}
 								</div>
@@ -1540,7 +1539,7 @@
 							<button
 								type="button"
 								class="btn-outline btn-icon"
-								title="Share — copy a link to this alert"
+								title={irisT("Share — copy a link to this alert", $irisLocale)}
 								aria-label={irisT("Share", $irisLocale)}
 								onclick={() => (showShareMenu = !showShareMenu)}
 								aria-haspopup="true"
@@ -1554,13 +1553,13 @@
 										type="button"
 										class="menu-item"
 										role="menuitem"
-										onclick={() => shareAlert(f, false)}>Copy link</button
+										onclick={() => shareAlert(f, false)}>{irisT("Copy link", $irisLocale)}</button
 									>
 									<button
 										type="button"
 										class="menu-item"
 										role="menuitem"
-										onclick={() => shareAlert(f, true)}>Copy Markdown link</button
+										onclick={() => shareAlert(f, true)}>{irisT("Copy Markdown link", $irisLocale)}</button
 									>
 								</div>
 							{/if}
@@ -1569,7 +1568,7 @@
 							<button
 								type="button"
 								class="btn-outline btn-icon"
-								title="More actions"
+								title={irisT("More actions", $irisLocale)}
 								aria-label={irisT("More actions", $irisLocale)}
 								onclick={() => (showMoreMenu = !showMoreMenu)}
 								aria-haspopup="true"
@@ -1586,7 +1585,7 @@
 										onclick={() => {
 											showMoreMenu = false;
 											onMerge(f);
-										}}>Merge…</button
+										}}>{irisT("Merge…", $irisLocale)}</button
 									>
 									<button
 										type="button"
@@ -1595,11 +1594,11 @@
 										onclick={() => {
 											showMoreMenu = false;
 											onClose(f);
-										}}>Close…</button
+										}}>{irisT("Close…", $irisLocale)}</button
 									>
 									{#if canTriggerHooks}
 										<!-- Actions contributed by modules. -->
-										<div class="menu-section" role="presentation">Actions</div>
+										<div class="menu-section" role="presentation">{irisT("Actions", $irisLocale)}</div>
 										{#each alertHooks.options as hookOption (hookOptionKey(hookOption))}
 											<button
 												type="button"
@@ -1618,7 +1617,7 @@
 											onclick={() => {
 												showMoreMenu = false;
 												onDelete?.(f);
-											}}>Delete alert</button
+											}}>{irisT("Delete alert", $irisLocale)}</button
 										>
 									{/if}
 								</div>
@@ -1834,7 +1833,7 @@
 										{#each iocs as ioc (ioc.ioc_id)}
 											{@const flag = observableFlag(ioc)}
 											<span class="ioc-chip copy-row">
-												<span class="ioc-kind">{ioc.ioc_type?.type_name ?? 'ioc'}</span>
+												<span class="ioc-kind">{ioc.ioc_type?.type_name ?? irisT("ioc", $irisLocale)}</span>
 												<span class="ioc-val">{ioc.ioc_value}</span>
 												{#if flag.text}
 													<span class="ioc-flag" style="color:{flag.color}">{flag.text}</span>
@@ -1847,7 +1846,7 @@
 							{/if}
 
 							{#if !f.alert_description && !f.alert_source_link && (!f.alert_context || Object.keys(f.alert_context).length === 0) && assets.length === 0 && iocs.length === 0}
-								<p class="section-empty">No overview data for this alert.</p>
+								<p class="section-empty">{irisT("No overview data for this alert.", $irisLocale)}</p>
 							{/if}
 
 							<!--
@@ -1882,9 +1881,9 @@
 
 						{#if activeTab === 'assets'}
 							<section class="section">
-								<h3 class="section-title">Assets</h3>
+								<h3 class="section-title">{irisT("Assets", $irisLocale)}</h3>
 								{#if assets.length === 0}
-									<p class="section-empty">No assets linked to this alert.</p>
+									<p class="section-empty">{irisT("No assets linked to this alert.", $irisLocale)}</p>
 								{:else}
 									<div class="asset-list">
 										{#each assets as a (a.asset_id)}
@@ -2165,7 +2164,7 @@
 								</div>
 								<div class="side-row">
 									<span class="side-label">{irisT("Owner", $irisLocale)}</span>
-									<span class="side-value">{f.owner?.user_name ?? 'Unassigned'}</span>
+									<span class="side-value">{f.owner?.user_name ?? irisT("Unassigned", $irisLocale)}</span>
 								</div>
 								<div class="side-row">
 									<span class="side-label">{irisT("Severity", $irisLocale)}</span>
@@ -2182,7 +2181,7 @@
 								<div class="side-row">
 									<span class="side-label">{irisT("Resolution", $irisLocale)}</span>
 									<span class="side-value"
-										>{f.resolution_status?.resolution_status_name ?? 'Unset'}</span
+										>{f.resolution_status?.resolution_status_name ?? irisT("Unset", $irisLocale)}</span
 									>
 								</div>
 							</div>
@@ -2201,7 +2200,7 @@
 										? ''
 										: 's'} {irisT("by", $irisLocale)}
 									<span class="side-strong"
-										>{cluster.source_rule?.rule_name ?? 'a correlation rule'}</span
+										>{cluster.source_rule?.rule_name ?? irisT("a correlation rule", $irisLocale)}</span
 									>.
 								</p>
 								<button

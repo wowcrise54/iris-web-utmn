@@ -4,6 +4,9 @@
   offers to record it as a new one.
 -->
 <script lang="ts">
+	import { translate as irisT, useLocale } from '$lib/i18n/context';
+	const irisLocale = useLocale();
+
 	import * as Dialog from '$lib/components/ui/dialog';
 	import type { GraphNodeKey, GraphRelationType } from '$lib/types/resources/case-graph';
 	import RelationForm, { type RelationFormValues } from './RelationForm.svelte';
@@ -69,8 +72,8 @@
 <Dialog.Root bind:open>
 	<Dialog.Content class="max-h-[90vh] overflow-y-auto sm:max-w-md">
 		<Dialog.Header>
-			<Dialog.Title>New relation</Dialog.Title>
-			<Dialog.Description>How are these two objects related?</Dialog.Description>
+			<Dialog.Title>{irisT("New relation", $irisLocale)}</Dialog.Title>
+			<Dialog.Description>{irisT("How are these two objects related?", $irisLocale)}</Dialog.Description>
 		</Dialog.Header>
 		{#if open}
 			<RelationForm

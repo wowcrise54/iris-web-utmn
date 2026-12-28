@@ -75,7 +75,7 @@
 <div class="flex flex-col gap-2" data-testid="tracker-columns-editor">
 	{#if columns.length === 0}
 		<p class="text-2xs text-muted-foreground">
-			No extra column. Every row already has its steps and a note.
+			{irisT("No extra column. Every row already has its steps and a note.", $irisLocale)}
 		</p>
 	{/if}
 	{#each columns as column, index (column.key)}
@@ -137,7 +137,7 @@
 			{#if hasOptions(column.type)}
 				<textarea
 					class="min-h-[3.5rem] w-full rounded-md border bg-background px-2 py-1 text-xs"
-					placeholder="One option per line"
+					placeholder={irisT("One option per line", $irisLocale)}
 					aria-label={irisT("Options of {value1}", $irisLocale, { value1: (column.label) })}
 					value={optionsText(column)}
 					{disabled}
@@ -160,7 +160,7 @@
 		</Button>
 		{#if columns.length >= TRACKER_MAX_COLUMNS}
 			<span class="ml-2 text-2xs text-muted-foreground">
-				At most {TRACKER_MAX_COLUMNS} columns.
+				{irisT("At most", $irisLocale)} {TRACKER_MAX_COLUMNS} {irisT("columns.", $irisLocale)}
 			</span>
 		{/if}
 	</div>

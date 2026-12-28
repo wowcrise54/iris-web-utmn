@@ -59,7 +59,7 @@
 		<button
 			type="button"
 			class="rounded p-1 text-muted-foreground hover:bg-accent hover:text-foreground disabled:opacity-50"
-			title="Recompute"
+			title={irisT("Recompute", $irisLocale)}
 			aria-label={irisT("Recompute the gaps", $irisLocale)}
 			disabled={insights.gapsState === 'loading'}
 			onclick={() => insights.loadGaps()}
@@ -68,7 +68,7 @@
 		</button>
 	</div>
 	<p class="text-[11px] text-muted-foreground">
-		Computed on the accepted relations of the default graph. Click one to show its objects.
+		{irisT("Computed on the accepted relations of the default graph. Click one to show its objects.", $irisLocale)}
 	</p>
 	{#if insights.gaps.length}
 		<div class="flex gap-1.5 text-[11px]">
@@ -83,7 +83,7 @@
 
 	{#if insights.gapsState === 'loading' && !insights.gaps.length}
 		<div class="flex items-center gap-2 py-6 text-xs text-muted-foreground" role="status">
-			<LoaderCircleIcon class="h-4 w-4 animate-spin" />Looking for gaps…
+			<LoaderCircleIcon class="h-4 w-4 animate-spin" />{irisT("Looking for gaps…", $irisLocale)}
 		</div>
 	{:else if insights.gapsError}
 		<p
@@ -93,7 +93,7 @@
 		</p>
 	{:else if !insights.gaps.length}
 		<p class="flex flex-col items-center gap-1 py-6 text-center text-xs text-muted-foreground">
-			<CircleCheckIcon class="h-5 w-5 text-emerald-500" />No gap found.
+			<CircleCheckIcon class="h-5 w-5 text-emerald-500" />{irisT("No gap found.", $irisLocale)}
 		</p>
 	{:else}
 		<ul class="space-y-1">

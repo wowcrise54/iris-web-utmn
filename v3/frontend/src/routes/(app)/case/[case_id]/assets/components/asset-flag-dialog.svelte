@@ -4,6 +4,9 @@
   and never opens this dialog.
 -->
 <script lang="ts">
+	import { translate as irisT, useLocale } from '$lib/i18n/context';
+	const irisLocale = useLocale();
+
 	import { Button } from '$lib/components/ui/button';
 	import * as Dialog from '$lib/components/ui/dialog';
 	import { Input } from '$lib/components/ui/input';
@@ -49,13 +52,12 @@
 <Dialog.Root bind:open>
 	<Dialog.Content class="sm:max-w-md">
 		<Dialog.Header>
-			<Dialog.Title>{removing ? 'Remove flag' : 'Set flag'}</Dialog.Title>
+			<Dialog.Title>{removing ? irisT("Remove flag", $irisLocale) : irisT("Set flag", $irisLocale)}</Dialog.Title>
 			<Dialog.Description>
-				{removing ? 'Remove' : 'Set'}
+				{removing ? irisT("Remove", $irisLocale) : irisT("Set", $irisLocale)}
 				{#if flag}<AssetFlagChip {flag} />{/if}
-				{removing ? 'from' : 'on'}
-				{count} asset{count === 1 ? '' : 's'}. Each change is recorded on the case "Asset status"
-				timeline.
+				{removing ? irisT("from", $irisLocale) : irisT("on", $irisLocale)}
+				{count} {irisT("asset", $irisLocale)}{count === 1 ? '' : 's'}{irisT(". Each change is recorded on the case \"Asset status\"\n\t\t\t\ttimeline.", $irisLocale)}
 			</Dialog.Description>
 		</Dialog.Header>
 
@@ -65,14 +67,14 @@
 					for="bulk-flag-reason"
 					class="text-2xs uppercase tracking-wide text-muted-foreground"
 				>
-					Reason{!removing && flag?.requires_reason ? ' *' : ' (optional)'}
+					{irisT("Reason", $irisLocale)}{!removing && flag?.requires_reason ? ' *' : irisT(" (optional)", $irisLocale)}
 				</label>
 				<Textarea
 					id="bulk-flag-reason"
 					rows={3}
 					maxlength={FLAG_REASON_MAX}
 					bind:value={reason}
-					placeholder="Context for the timeline events"
+					placeholder={irisT("Context for the timeline events", $irisLocale)}
 					disabled={busy}
 				/>
 			</div>
@@ -82,26 +84,26 @@
 						for="bulk-flag-decision"
 						class="text-2xs uppercase tracking-wide text-muted-foreground"
 					>
-						Decision ID{flag?.requires_decision ? ' *' : ' (optional)'}
+						{irisT("Decision ID", $irisLocale)}{flag?.requires_decision ? ' *' : irisT(" (optional)", $irisLocale)}
 					</label>
 					<Input
 						id="bulk-flag-decision"
 						inputmode="numeric"
 						bind:value={decisionId}
-						placeholder="War-room decision backing this change"
+						placeholder={irisT("War-room decision backing this change", $irisLocale)}
 						disabled={busy}
 					/>
 				</div>
 			{/if}
 			<div class="flex flex-col gap-1">
 				<label for="bulk-flag-date" class="text-2xs uppercase tracking-wide text-muted-foreground">
-					Event date (optional)
+					{irisT("Event date (optional)", $irisLocale)}
 				</label>
 				<Input
 					id="bulk-flag-date"
 					type="datetime-local"
 					bind:value={eventDate}
-					title="When it happened; now when left empty"
+					title={irisT("When it happened; now when left empty", $irisLocale)}
 					disabled={busy}
 				/>
 			</div>
@@ -111,9 +113,9 @@
 		</div>
 
 		<Dialog.Footer class="pt-3">
-			<Button variant="outline" onclick={() => (open = false)} disabled={busy}>Cancel</Button>
+			<Button variant="outline" onclick={() => (open = false)} disabled={busy}>{irisT("Cancel", $irisLocale)}</Button>
 			<Button onclick={submit} disabled={busy}>
-				{busy ? 'Saving…' : removing ? 'Remove flag' : 'Set flag'}
+				{busy ? irisT("Saving…", $irisLocale) : removing ? irisT("Remove flag", $irisLocale) : irisT("Set flag", $irisLocale)}
 			</Button>
 		</Dialog.Footer>
 	</Dialog.Content>

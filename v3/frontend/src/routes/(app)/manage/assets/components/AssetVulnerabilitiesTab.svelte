@@ -81,7 +81,7 @@
 		const res = await VulnerabilitiesService.removeManaged(assetId, finding.finding_id);
 		if (!res.ok) {
 			toast({
-				title: 'Failed to delete the finding',
+				title: irisT("Failed to delete the finding", $irisLocale),
 				description: res.error?.message,
 				variant: 'destructive'
 			});
@@ -101,12 +101,12 @@
 	<section class="flex flex-col gap-2">
 		<div class="flex items-center gap-2">
 			<h3 class="text-xs font-semibold uppercase tracking-wide text-muted-foreground">
-				On this asset
+				{irisT("On this asset", $irisLocale)}
 			</h3>
 			<span class="text-xs tabular-nums text-muted-foreground">{findings.length}</span>
 			{#if canWrite}
 				<Button size="sm" variant="outline" class="ml-auto" onclick={() => (addOpen = true)}>
-					<PlusIcon /> Add vulnerability
+					<PlusIcon /> {irisT("Add vulnerability", $irisLocale)}
 				</Button>
 			{/if}
 		</div>
@@ -118,7 +118,7 @@
 			<FindingsList
 				{findings}
 				canEdit={canWrite}
-				emptyMessage="No vulnerability recorded on the registry asset."
+				emptyMessage={irisT("No vulnerability recorded on the registry asset.", $irisLocale)}
 				onHistory={showHistory}
 				onEdit={(f) => {
 					editFinding = asManaged(f);
@@ -136,13 +136,12 @@
 		<section class="flex flex-col gap-2">
 			<div class="flex items-center gap-2">
 				<h3 class="text-xs font-semibold uppercase tracking-wide text-muted-foreground">
-					From cases
+					{irisT("From cases", $irisLocale)}
 				</h3>
 				<span class="text-xs tabular-nums text-muted-foreground">{fromCases.length}</span>
 			</div>
 			<p class="text-2xs text-muted-foreground">
-				Recorded on the cases where this asset was sighted (those you can open). Edit them from
-				their case.
+				{irisT("Recorded on the cases where this asset was sighted (those you can open). Edit them from\n\t\t\t\ttheir case.", $irisLocale)}
 			</p>
 			{#if loading && fromCases.length === 0}
 				<Skeleton class="h-16 w-full" />
@@ -150,7 +149,7 @@
 				<FindingsList
 					findings={fromCases}
 					showCase
-					emptyMessage="No finding on the cases of this asset."
+					emptyMessage={irisT("No finding on the cases of this asset.", $irisLocale)}
 					onHistory={showHistory}
 				/>
 			{/if}
@@ -180,10 +179,10 @@
 
 <ConfirmationDialog
 	bind:open={deleteOpen}
-	title="Delete finding"
+	title={irisT("Delete finding", $irisLocale)}
 	message={deleteFinding
 		? irisT("Remove {value1} from {value2}? Its history goes with it.", $irisLocale, { value1: (deleteFinding.vulnerability.identifier), value2: (assetName) })
 		: ''}
-	confirmText="Delete"
+	confirmText={irisT("Delete", $irisLocale)}
 	onConfirm={confirmDelete}
 />

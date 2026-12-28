@@ -3,6 +3,9 @@
   or one each, how the cards are laid out and what they show.
 -->
 <script lang="ts">
+	import { translate as irisT, useLocale } from '$lib/i18n/context';
+	const irisLocale = useLocale();
+
 	import { untrack } from 'svelte';
 	import { RefreshCwIcon } from 'lucide-svelte';
 	import * as Dialog from '$lib/components/ui/dialog';
@@ -91,22 +94,22 @@
 <Dialog.Root {open} {onOpenChange}>
 	<Dialog.Content class="sm:max-w-[525px]">
 		<Dialog.Header>
-			<Dialog.Title>Export timeline as image</Dialog.Title>
+			<Dialog.Title>{irisT("Export timeline as image", $irisLocale)}</Dialog.Title>
 			<Dialog.Description>
-				A picture of the event cards, every event included. The filters of the cards apply.
+				{irisT("A picture of the event cards, every event included. The filters of the cards apply.", $irisLocale)}
 			</Dialog.Description>
 		</Dialog.Header>
 
 		{#if isProcessing}
 			<div class="flex flex-col items-center justify-center gap-2 p-8">
 				<RefreshCwIcon class="h-8 w-8 animate-spin text-primary" />
-				<p class="text-muted-foreground">Drawing the timeline…</p>
+				<p class="text-muted-foreground">{irisT("Drawing the timeline…", $irisLocale)}</p>
 			</div>
 		{:else}
 			<div class="grid gap-4 py-2">
 				{#if timelines.length}
 					<div class="flex flex-col gap-2">
-						<Label class="font-semibold">Timelines</Label>
+						<Label class="font-semibold">{irisT("Timelines", $irisLocale)}</Label>
 						<div class="max-h-48 overflow-y-auto rounded-md border p-2">
 							{#each timelines as t (t.timeline_id)}
 								<div class="flex items-center gap-2 rounded p-1 hover:bg-muted/50">
@@ -133,22 +136,22 @@
 						</div>
 						<p class="text-xs text-muted-foreground">
 							{timelineIds.size === 0
-								? 'None ticked: every event of the case.'
+								? irisT("None ticked: every event of the case.", $irisLocale)
 								: `Events on any of the ${timelineIds.size === 1 ? 'ticked timeline' : `${timelineIds.size} ticked timelines`}.`}
 						</p>
 					</div>
 
 					{#if timelineIds.size > 1}
 						<div class="flex flex-col gap-2">
-							<Label class="font-semibold">Pictures</Label>
+							<Label class="font-semibold">{irisT("Pictures", $irisLocale)}</Label>
 							<RadioGroup.Root bind:value={arrangement} class="flex gap-4">
 								<div class="flex items-center gap-2">
 									<RadioGroup.Item value="merged" id="image-merged" />
-									<Label for="image-merged" class="font-normal">One for all timelines</Label>
+									<Label for="image-merged" class="font-normal">{irisT("One for all timelines", $irisLocale)}</Label>
 								</div>
 								<div class="flex items-center gap-2">
 									<RadioGroup.Item value="separate" id="image-separate" />
-									<Label for="image-separate" class="font-normal">One per timeline</Label>
+									<Label for="image-separate" class="font-normal">{irisT("One per timeline", $irisLocale)}</Label>
 								</div>
 							</RadioGroup.Root>
 						</div>
@@ -157,50 +160,50 @@
 
 				<div class="grid grid-cols-3 gap-4">
 					<div class="flex flex-col gap-2">
-						<Label class="font-semibold">Format</Label>
+						<Label class="font-semibold">{irisT("Format", $irisLocale)}</Label>
 						<RadioGroup.Root bind:value={format} class="flex flex-col gap-2">
 							<div class="flex items-center gap-2">
 								<RadioGroup.Item value="png" id="image-png" />
-								<Label for="image-png" class="font-normal">PNG</Label>
+								<Label for="image-png" class="font-normal">{irisT("PNG", $irisLocale)}</Label>
 							</div>
 							<div class="flex items-center gap-2">
 								<RadioGroup.Item value="svg" id="image-svg" />
-								<Label for="image-svg" class="font-normal">SVG</Label>
+								<Label for="image-svg" class="font-normal">{irisT("SVG", $irisLocale)}</Label>
 							</div>
 						</RadioGroup.Root>
 					</div>
 
 					<div class="flex flex-col gap-2">
-						<Label class="font-semibold">Layout</Label>
+						<Label class="font-semibold">{irisT("Layout", $irisLocale)}</Label>
 						<RadioGroup.Root bind:value={layout} class="flex flex-col gap-2">
 							<div class="flex items-center gap-2">
 								<RadioGroup.Item value="tree" id="image-tree" />
-								<Label for="image-tree" class="font-normal">Tree</Label>
+								<Label for="image-tree" class="font-normal">{irisT("Tree", $irisLocale)}</Label>
 							</div>
 							<div class="flex items-center gap-2">
 								<RadioGroup.Item value="list" id="image-list" />
-								<Label for="image-list" class="font-normal">List</Label>
+								<Label for="image-list" class="font-normal">{irisT("List", $irisLocale)}</Label>
 							</div>
 						</RadioGroup.Root>
 					</div>
 
 					<div class="flex flex-col gap-2">
-						<Label class="font-semibold">Theme</Label>
+						<Label class="font-semibold">{irisT("Theme", $irisLocale)}</Label>
 						<RadioGroup.Root bind:value={theme} class="flex flex-col gap-2">
 							<div class="flex items-center gap-2">
 								<RadioGroup.Item value="light" id="image-light" />
-								<Label for="image-light" class="font-normal">Light</Label>
+								<Label for="image-light" class="font-normal">{irisT("Light", $irisLocale)}</Label>
 							</div>
 							<div class="flex items-center gap-2">
 								<RadioGroup.Item value="dark" id="image-dark" />
-								<Label for="image-dark" class="font-normal">Dark</Label>
+								<Label for="image-dark" class="font-normal">{irisT("Dark", $irisLocale)}</Label>
 							</div>
 						</RadioGroup.Root>
 					</div>
 				</div>
 
 				<div class="flex flex-col gap-2">
-					<Label class="font-semibold">On the cards</Label>
+					<Label class="font-semibold">{irisT("On the cards", $irisLocale)}</Label>
 					<div class="flex flex-wrap gap-x-4 gap-y-2">
 						<div class="flex items-center gap-2">
 							<Checkbox
@@ -208,7 +211,7 @@
 								checked={descriptions}
 								onCheckedChange={(checked) => (descriptions = checked === true)}
 							/>
-							<Label for="image-descriptions" class="font-normal">Descriptions</Label>
+							<Label for="image-descriptions" class="font-normal">{irisT("Descriptions", $irisLocale)}</Label>
 						</div>
 						<div class="flex items-center gap-2">
 							<Checkbox
@@ -216,7 +219,7 @@
 								checked={links}
 								onCheckedChange={(checked) => (links = checked === true)}
 							/>
-							<Label for="image-links" class="font-normal">Assets and IOCs</Label>
+							<Label for="image-links" class="font-normal">{irisT("Assets and IOCs", $irisLocale)}</Label>
 						</div>
 						<div class="flex items-center gap-2">
 							<Checkbox
@@ -224,15 +227,15 @@
 								checked={tags}
 								onCheckedChange={(checked) => (tags = checked === true)}
 							/>
-							<Label for="image-tags" class="font-normal">Tags</Label>
+							<Label for="image-tags" class="font-normal">{irisT("Tags", $irisLocale)}</Label>
 						</div>
 					</div>
 				</div>
 			</div>
 
 			<Dialog.Footer>
-				<Button variant="outline" onclick={() => onOpenChange(false)}>Cancel</Button>
-				<Button onclick={confirm}>Export</Button>
+				<Button variant="outline" onclick={() => onOpenChange(false)}>{irisT("Cancel", $irisLocale)}</Button>
+				<Button onclick={confirm}>{irisT("Export", $irisLocale)}</Button>
 			</Dialog.Footer>
 		{/if}
 	</Dialog.Content>

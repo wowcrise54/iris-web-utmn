@@ -3,6 +3,9 @@
   the last events of the whole tracker ("Activity").
 -->
 <script lang="ts">
+	import { translate as irisT, useLocale } from '$lib/i18n/context';
+	const irisLocale = useLocale();
+
 	import { untrack } from 'svelte';
 	import { History, Loader2 } from 'lucide-svelte';
 	import {
@@ -98,10 +101,10 @@
 		<DialogHeader class="border-b px-6 py-4">
 			<DialogTitle class="flex items-center gap-2">
 				<History class="h-4 w-4 text-primary" aria-hidden="true" />
-				{row ? trackerRowLabel(row) || 'Row' : `${tracker.name} — activity`}
+				{row ? trackerRowLabel(row) || irisT("Row", $irisLocale) : `${tracker.name} — activity`}
 			</DialogTitle>
 			<DialogDescription>
-				{row ? 'Every change made to this row.' : 'The last changes made in this tracker.'}
+				{row ? irisT("Every change made to this row.", $irisLocale) : irisT("The last changes made in this tracker.", $irisLocale)}
 			</DialogDescription>
 		</DialogHeader>
 
@@ -111,9 +114,9 @@
 					<Loader2 class="h-4 w-4 animate-spin text-muted-foreground" />
 				</div>
 			{:else if failed}
-				<p class="py-6 text-center text-xs text-destructive">Unable to load the history.</p>
+				<p class="py-6 text-center text-xs text-destructive">{irisT("Unable to load the history.", $irisLocale)}</p>
 			{:else if events.length === 0}
-				<p class="py-6 text-center text-xs text-muted-foreground">No change recorded yet.</p>
+				<p class="py-6 text-center text-xs text-muted-foreground">{irisT("No change recorded yet.", $irisLocale)}</p>
 			{:else}
 				<ol class="relative ml-1.5 border-l pl-4">
 					{#each events as e (e.id)}
@@ -124,10 +127,10 @@
 								aria-hidden="true"
 							></span>
 							<p class="text-xs">
-								<span class="font-medium">{e.user?.name ?? 'Someone'}</span>
+								<span class="font-medium">{e.user?.name ?? irisT("Someone", $irisLocale)}</span>
 								{describeTrackerEvent(e, { steps, columns: tracker.columns })}
 								{#if name}
-									<span class="text-muted-foreground">on</span>
+									<span class="text-muted-foreground">{irisT("on", $irisLocale)}</span>
 									<span class="font-medium">{name}</span>
 								{/if}
 							</p>

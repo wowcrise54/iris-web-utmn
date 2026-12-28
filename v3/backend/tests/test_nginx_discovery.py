@@ -67,14 +67,18 @@ class NginxDiscoveryTests(unittest.TestCase):
             self.fail(f'nginx did not route {path} to service generation {generation} without reload')
 
         try:
-            docker('network', 'create', network)
+            # A busy Docker Desktop can exhaust the automatically allocated pools.
+            subnet = os.environ.get('IRIS_NGINX_TEST_SUBNET')
+            options = ['--subnet', str(ipaddress.IPv4Network(subnet))] if subnet else []
+            docker('network', 'create', '--internal', *options, network)
             subnet = json.loads(docker('network', 'inspect', network))[0]['IPAM']['Config'][0]['Subnet']
             addresses = ipaddress.ip_network(subnet)
             start_service(str(addresses[10]), 1)
-            command = ('cp /fixture/nginx-newui.conf /etc/nginx/nginx.conf && '
+            command = ("sed 's/\\r$//' /fixture/entrypoint.sh > /tmp/fixture-entrypoint.sh && "
+                       "sed 's/\\r$//' /fixture/nginx-newui.conf > /etc/nginx/nginx.conf && "
                        'openssl req -x509 -nodes -newkey rsa:2048 -days 1 '
                        '-keyout /www/certs/key.pem -out /www/certs/cert.pem '
-                       '-subj /CN=localhost >/dev/null 2>&1 && exec bash /fixture/entrypoint.sh')
+                       '-subj /CN=localhost >/dev/null 2>&1 && exec bash /tmp/fixture-entrypoint.sh')
             docker('run', '-d', '--pull=never', '--name', proxy, '--network', network,
                    '-v', f'{fixture.as_posix()}:/fixture:ro', '--entrypoint', '/bin/sh',
                    '-e', 'IRIS_UPSTREAM_SERVER=app', '-e', 'IRIS_UPSTREAM_PORT=8000',

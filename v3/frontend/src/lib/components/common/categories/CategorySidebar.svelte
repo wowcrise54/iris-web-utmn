@@ -121,13 +121,13 @@
 <nav class="flex flex-col gap-0.5" aria-label={irisT("Categories", $irisLocale)}>
 	<div class="mb-1 flex items-center justify-between px-2">
 		<span class="text-2xs font-semibold uppercase tracking-wider text-muted-foreground">
-			Categories
+			{irisT("Categories", $irisLocale)}
 		</span>
 		{#if canManage}
 			<button
 				type="button"
 				class="rounded p-0.5 text-muted-foreground transition-colors hover:bg-muted hover:text-foreground"
-				title="New category"
+				title={irisT("New category", $irisLocale)}
 				aria-label={irisT("New category", $irisLocale)}
 				onclick={() => {
 					creating = true;
@@ -259,7 +259,7 @@
 				class="h-6 min-w-0 flex-1 rounded border bg-background px-1.5 text-xs outline-none focus:ring-1 focus:ring-primary"
 				value={newName}
 				maxlength={128}
-				placeholder="Category name"
+				placeholder={irisT("Category name", $irisLocale)}
 				aria-label={irisT("New category name", $irisLocale)}
 				oninput={(e) => (newName = (e.target as HTMLInputElement).value)}
 				onkeydown={(e) => keydown(e, submitCreate, () => (creating = false))}
@@ -286,16 +286,16 @@
 		</div>
 	{:else if canManage && store.categories.length === 0}
 		<p class="px-2 pt-1 text-2xs text-muted-foreground">
-			Create categories to file {itemLabel}, then drag them here or use their Move menu.
+			{irisT("Create categories to file", $irisLocale)} {itemLabel}{irisT(", then drag them here or use their Move menu.", $irisLocale)}
 		</p>
 	{/if}
 </nav>
 
 <ConfirmationDialog
 	bind:open={confirmOpen}
-	title="Delete this category?"
+	title={irisT("Delete this category?", $irisLocale)}
 	message={irisT("\"{value1}\" is deleted for everyone. Its {value2} are kept and become uncategorised.", $irisLocale, { value1: (pendingDelete?.name ?? ''), value2: (itemLabel) })}
-	confirmText="Delete"
+	confirmText={irisT("Delete", $irisLocale)}
 	onConfirm={() => {
 		if (pendingDelete) store.remove(pendingDelete);
 		pendingDelete = null;

@@ -4,6 +4,9 @@
   operator has to opt into knowingly.
 -->
 <script lang="ts">
+	import { translate as irisT, useLocale } from '$lib/i18n/context';
+	const irisLocale = useLocale();
+
 	import { AlertTriangle } from 'lucide-svelte';
 	import { limitedList } from './helpers';
 
@@ -21,8 +24,8 @@
 	>
 		<AlertTriangle class="mt-0.5 h-3.5 w-3.5 shrink-0" aria-hidden="true" />
 		<p>
-			<span class="font-medium">This spans {customers.length} customers</span>
-			({limitedList(customers)}). Make sure the data may be shared between them before going on.
+			<span class="font-medium">{irisT("This spans", $irisLocale)} {customers.length} {irisT("customers", $irisLocale)}</span>
+			({limitedList(customers)}{irisT("). Make sure the data may be shared between them before going on.", $irisLocale)}
 		</p>
 	</div>
 {/if}

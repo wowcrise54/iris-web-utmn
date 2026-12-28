@@ -48,25 +48,25 @@
 
 <div class="grid grid-cols-1 gap-3 sm:grid-cols-2">
 	<div>
-		<label class={labelClass} for={`${idPrefix}-name`}>Name (required)</label>
+		<label class={labelClass} for={`${idPrefix}-name`}>{irisT("Name (required)", $irisLocale)}</label>
 		<Input
 			id={`${idPrefix}-name`}
 			value={form.asset_name}
 			oninput={(e) => (form.asset_name = (e.target as HTMLInputElement).value)}
 			maxlength={155}
-			placeholder="DC01"
+			placeholder={irisT("DC01", $irisLocale)}
 			class="mt-1"
 			aria-required="true"
 		/>
 	</div>
 	<div>
-		<span class={labelClass} id={`${idPrefix}-type-label`}>Type (required)</span>
+		<span class={labelClass} id={`${idPrefix}-type-label`}>{irisT("Type (required)", $irisLocale)}</span>
 		<div class="mt-1" aria-labelledby={`${idPrefix}-type-label`}>
 			<SearchSelect
 				value={form.asset_type_id}
 				options={typeOptions}
 				placeholder={irisT("Select asset type", $irisLocale)}
-				searchPlaceholder="Search asset type..."
+				searchPlaceholder={irisT("Search asset type...", $irisLocale)}
 				onChange={(v) => (form.asset_type_id = Array.isArray(v) ? (v[0] ?? '') : v)}
 			/>
 		</div>
@@ -109,7 +109,7 @@
 			</select>
 		</div>
 		<div>
-			<label class={labelClass} for={`${idPrefix}-analysis`}>Analysis status</label>
+			<label class={labelClass} for={`${idPrefix}-analysis`}>{irisT("Analysis status", $irisLocale)}</label>
 			<select
 				id={`${idPrefix}-analysis`}
 				class={selectClass}
@@ -124,12 +124,12 @@
 		</div>
 	{/if}
 	<div class="sm:col-span-2">
-		<label class={labelClass} for={`${idPrefix}-tags`}>Tags (comma separated)</label>
+		<label class={labelClass} for={`${idPrefix}-tags`}>{irisT("Tags (comma separated)", $irisLocale)}</label>
 		<Input
 			id={`${idPrefix}-tags`}
 			value={form.asset_tags}
 			oninput={(e) => (form.asset_tags = (e.target as HTMLInputElement).value)}
-			placeholder="domain-controller, tier0"
+			placeholder={irisT("domain-controller, tier0", $irisLocale)}
 			class="mt-1"
 		/>
 	</div>

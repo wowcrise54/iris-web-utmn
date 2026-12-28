@@ -35,9 +35,9 @@
 		if (!csv) return;
 		try {
 			await navigator.clipboard.writeText(csv());
-			toast({ title: 'Rows copied as CSV', variant: 'success' });
+			toast({ title: irisT("Rows copied as CSV", $irisLocale), variant: 'success' });
 		} catch {
-			toast({ title: 'Could not access the clipboard', variant: 'destructive' });
+			toast({ title: irisT("Could not access the clipboard", $irisLocale), variant: 'destructive' });
 		}
 	};
 
@@ -70,7 +70,7 @@
 						: 'text-muted-foreground hover:text-foreground'}"
 					onclick={() => (tab = 'nodes')}
 				>
-					Objects <span class="tabular-nums text-muted-foreground">{nodeCount}</span>
+					{irisT("Objects", $irisLocale)} <span class="tabular-nums text-muted-foreground">{nodeCount}</span>
 				</button>
 				<button
 					type="button"
@@ -83,7 +83,7 @@
 						: 'text-muted-foreground hover:text-foreground'}"
 					onclick={() => (tab = 'edges')}
 				>
-					Relations <span class="tabular-nums text-muted-foreground">{edgeCount}</span>
+					{irisT("Relations", $irisLocale)} <span class="tabular-nums text-muted-foreground">{edgeCount}</span>
 				</button>
 			</div>
 			<div class="relative w-56">
@@ -93,12 +93,12 @@
 				<Input
 					bind:value={filter}
 					class="h-7 pl-7 text-xs"
-					placeholder="Filter the rows…"
+					placeholder={irisT("Filter the rows…", $irisLocale)}
 					aria-label={irisT("Filter the rows", $irisLocale)}
 				/>
 			</div>
 			<p class="min-w-0 flex-1 truncate text-[11px] text-muted-foreground">
-				The canvas filters, focus, time range and search apply{graph.query
+				{irisT("The canvas filters, focus, time range and search apply", $irisLocale)}{graph.query
 					? ` — search “${graph.query}”`
 					: ''}.
 				{#if graph.hidden.size}
@@ -107,15 +107,15 @@
 						class="underline-offset-2 hover:underline"
 						onclick={() => graph.unhideAll()}
 					>
-						Show the {graph.hidden.size} hidden
+						{irisT("Show the", $irisLocale)} {graph.hidden.size} {irisT("hidden", $irisLocale)}
 					</button>
 				{/if}
 			</p>
-			<Button size="xs" variant="ghost" disabled={!csv} onclick={copyCsv} title="Copy as CSV">
+			<Button size="xs" variant="ghost" disabled={!csv} onclick={copyCsv} title={irisT("Copy as CSV", $irisLocale)}>
 				<CopyIcon class="mr-1 h-3.5 w-3.5" />{irisT("CSV", $irisLocale)}
 			</Button>
 			<Button size="xs" variant="outline" onclick={() => (graph.viewMode = 'canvas')}>
-				<SplineIcon class="mr-1 h-3.5 w-3.5" />Canvas
+				<SplineIcon class="mr-1 h-3.5 w-3.5" />{irisT("Canvas", $irisLocale)}
 			</Button>
 			<button
 				type="button"

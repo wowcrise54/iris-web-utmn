@@ -98,7 +98,7 @@
 		<span class="text-muted-foreground/60">·</span>
 		<span>
 			{usage.turn_count}
-			{usage.turn_count === 1 ? 'turn' : 'turns'}
+			{usage.turn_count === 1 ? irisT("turn", $irisLocale) : irisT("turns", $irisLocale)}
 		</span>
 
 		{#if cacheHitRate >= 10}

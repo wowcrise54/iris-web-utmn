@@ -122,7 +122,7 @@
 				{irisT("Compromised", $irisLocale)}
 			</span>
 		{:else if node.compromised === false}
-			<span class="{badge} text-muted-foreground">Not compromised</span>
+			<span class="{badge} text-muted-foreground">{irisT("Not compromised", $irisLocale)}</span>
 		{/if}
 		{#if node.analysis_status && analysisStatusColor(node.analysis_status)}
 			<span
@@ -137,7 +137,7 @@
 				class={badge}
 				style="color: {paletteHex(CRITICALITY_COLOR[node.criticality.toLowerCase()], isDark)}"
 			>
-				{node.criticality} criticality
+				{node.criticality} {irisT("criticality", $irisLocale)}
 			</span>
 		{/if}
 		{#if node.tlp}
@@ -146,12 +146,12 @@
 			</span>
 		{/if}
 		{#if node.cross_case_count}
-			<span class={badge} title="Also seen in other cases">
+			<span class={badge} title={irisT("Also seen in other cases", $irisLocale)}>
 				{node.cross_case_count} {irisT("other case", $irisLocale)}{node.cross_case_count > 1 ? 's' : ''}
 			</span>
 		{/if}
 		{#if score !== null}
-			<span class={badge} title="Enrichment score">
+			<span class={badge} title={irisT("Enrichment score", $irisLocale)}>
 				<SparklesIcon class="h-3 w-3" />{score}
 			</span>
 		{/if}
@@ -162,7 +162,7 @@
 
 	{#if node.flags?.length}
 		<section class="space-y-1">
-			<h3 class="text-xs font-semibold uppercase text-muted-foreground">Flags</h3>
+			<h3 class="text-xs font-semibold uppercase text-muted-foreground">{irisT("Flags", $irisLocale)}</h3>
 			<div class="flex flex-wrap gap-1.5">
 				{#each node.flags as f (f.id)}
 					<span class={badge}>
@@ -212,7 +212,7 @@
 			variant={focused ? 'default' : 'outline'}
 			onclick={() => graph.setFocus(focused ? null : node.key)}
 		>
-			<CrosshairIcon class="mr-1 h-3 w-3" />{focused ? 'Unfocus' : 'Focus'}
+			<CrosshairIcon class="mr-1 h-3 w-3" />{focused ? irisT("Unfocus", $irisLocale) : irisT("Focus", $irisLocale)}
 		</Button>
 		{#if expanded}
 			<Button size="xs" variant="outline" onclick={() => actions.collapse(node.key)}>
@@ -234,11 +234,11 @@
 			<EyeOffIcon class="mr-1 h-3 w-3" />{irisT("Hide", $irisLocale)}
 		</Button>
 		<Button size="xs" variant="outline" onclick={() => actions.pathFrom(node.key)}>
-			<RouteIcon class="mr-1 h-3 w-3" />Paths
+			<RouteIcon class="mr-1 h-3 w-3" />{irisT("Paths", $irisLocale)}
 		</Button>
 		{#if canEdit && isLinkable(node)}
 			<Button size="xs" variant="outline" onclick={() => actions.connectFrom(node.key)}>
-				<Link2Icon class="mr-1 h-3 w-3" />Connect
+				<Link2Icon class="mr-1 h-3 w-3" />{irisT("Connect", $irisLocale)}
 			</Button>
 			<Button
 				size="xs"
@@ -246,7 +246,7 @@
 				onclick={() => actions.paste({ linkTo: node.key })}
 				class="col-span-2"
 			>
-				<ClipboardPasteIcon class="mr-1 h-3 w-3" />Paste indicators linked to it
+				<ClipboardPasteIcon class="mr-1 h-3 w-3" />{irisT("Paste indicators linked to it", $irisLocale)}
 			</Button>
 		{/if}
 		{#if canEdit && node.kind === 'node'}
@@ -254,7 +254,7 @@
 				<PencilIcon class="mr-1 h-3 w-3" />{irisT("Edit", $irisLocale)}
 			</Button>
 			<Button size="xs" variant="outline" onclick={() => actions.promote(node.key)}>
-				<SparklesIcon class="mr-1 h-3 w-3" />Promote
+				<SparklesIcon class="mr-1 h-3 w-3" />{irisT("Promote", $irisLocale)}
 			</Button>
 			<Button
 				size="xs"
@@ -262,7 +262,7 @@
 				class="col-span-2"
 				onclick={() => actions.deleteFreeNode(node.key)}
 			>
-				<Trash2Icon class="mr-1 h-3 w-3" />Delete node
+				<Trash2Icon class="mr-1 h-3 w-3" />{irisT("Delete node", $irisLocale)}
 			</Button>
 		{/if}
 	</section>
@@ -270,7 +270,7 @@
 	{#if focused && graph.focus}
 		<label class="block space-y-1 text-xs">
 			<span class="font-medium"
-				>Focus depth: {graph.focus.hops} hop{graph.focus.hops > 1 ? 's' : ''}</span
+				>{irisT("Focus depth:", $irisLocale)} {graph.focus.hops} {irisT("hop", $irisLocale)}{graph.focus.hops > 1 ? 's' : ''}</span
 			>
 			<input
 				type="range"
@@ -286,7 +286,7 @@
 
 	<section class="space-y-1">
 		<h3 class="text-xs font-semibold uppercase text-muted-foreground">
-			Neighbours ({neighbours.length})
+			{irisT("Neighbours (", $irisLocale)}{neighbours.length})
 		</h3>
 		{#if neighbours.length}
 			<ul class="space-y-0.5">
@@ -314,13 +314,13 @@
 				{/each}
 			</ul>
 		{:else}
-			<p class="text-xs text-muted-foreground">No relation yet.</p>
+			<p class="text-xs text-muted-foreground">{irisT("No relation yet.", $irisLocale)}</p>
 		{/if}
 	</section>
 
 	<section class="space-y-1">
 		<h3 class="text-xs font-semibold uppercase text-muted-foreground">
-			Supporting events ({events.length})
+			{irisT("Supporting events (", $irisLocale)}{events.length})
 		</h3>
 		<EventList caseId={graph.caseId} {events} />
 	</section>

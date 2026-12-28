@@ -1,4 +1,7 @@
 <script lang="ts">
+	import { translate as irisT, useLocale } from '$lib/i18n/context';
+	const irisLocale = useLocale();
+
 	import {
 		HistoryIcon,
 		PencilIcon,
@@ -186,7 +189,7 @@
 		{#if historyEvents.length > 0}
 			<Badge variant="secondary" class="px-2 py-0.5">
 				{historyEvents.length}
-				{historyEvents.length === 1 ? 'event' : 'events'}
+				{historyEvents.length === 1 ? irisT("event", $irisLocale) : irisT("events", $irisLocale)}
 			</Badge>
 		{/if}
 	</header>

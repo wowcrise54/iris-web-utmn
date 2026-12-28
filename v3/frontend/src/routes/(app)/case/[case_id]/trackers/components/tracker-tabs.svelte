@@ -63,7 +63,7 @@
 			<DropdownMenu.Trigger
 				class="inline-flex h-7 w-7 items-center justify-center rounded text-muted-foreground transition-colors hover:bg-muted hover:text-foreground"
 				aria-label={irisT("Add a tracker", $irisLocale)}
-				title="Add a tracker"
+				title={irisT("Add a tracker", $irisLocale)}
 				data-testid="case-tracker-add"
 			>
 				<Plus class="h-3.5 w-3.5" />
@@ -72,21 +72,21 @@
 				<DropdownMenu.Label>{irisT("Trackers", $irisLocale)}</DropdownMenu.Label>
 				<DropdownMenu.Separator />
 				<DropdownMenu.Item onclick={() => store.openForm(null)} data-testid="case-tracker-new">
-					New tracker…
+					{irisT("New tracker…", $irisLocale)}
 				</DropdownMenu.Item>
 				<DropdownMenu.Item onclick={() => (applyOpen = true)} data-testid="case-tracker-apply">
-					Apply a template…
+					{irisT("Apply a template…", $irisLocale)}
 				</DropdownMenu.Item>
 				<DropdownMenu.Separator />
 				<DropdownMenu.Item
 					onclick={() => (store.stepsOpen = true)}
 					data-testid="case-tracker-steps"
 				>
-					Manage steps…
+					{irisT("Manage steps…", $irisLocale)}
 				</DropdownMenu.Item>
 				{#if isAdmin && store.trackers.length > 0}
 					<DropdownMenu.Item onclick={() => store.openSaveTemplate(null)}>
-						Save trackers as template…
+						{irisT("Save trackers as template…", $irisLocale)}
 					</DropdownMenu.Item>
 				{/if}
 			</DropdownMenu.Content>

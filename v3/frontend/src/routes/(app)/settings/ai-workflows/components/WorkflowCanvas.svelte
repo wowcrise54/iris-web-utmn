@@ -292,7 +292,7 @@
 			await navigator.clipboard.writeText(text);
 		} catch {
 			toast({
-				title: 'The browser kept the clipboard closed',
+				title: irisT("The browser kept the clipboard closed", $irisLocale),
 				description: `Select the nodes and press ${mod}${cut ? 'X' : 'C'} instead.`,
 				variant: 'warning'
 			});
@@ -301,7 +301,7 @@
 		if (cut) onCut?.();
 		toast({
 			title: `${selectedCount} node${selectedCount === 1 ? '' : 's'} ${cut ? 'cut' : 'copied'}`,
-			description: 'Paste them in this workflow or another one.',
+			description: irisT("Paste them in this workflow or another one.", $irisLocale),
 			variant: 'success'
 		});
 	}
@@ -312,14 +312,14 @@
 			text = await navigator.clipboard.readText();
 		} catch {
 			toast({
-				title: 'The browser kept the clipboard closed',
+				title: irisT("The browser kept the clipboard closed", $irisLocale),
 				description: `Press ${mod}V on the canvas instead.`,
 				variant: 'warning'
 			});
 			return;
 		}
 		if (!clipboardDecode(text)) {
-			toast({ title: 'No workflow nodes in the clipboard', variant: 'warning' });
+			toast({ title: irisT("No workflow nodes in the clipboard", $irisLocale), variant: 'warning' });
 			return;
 		}
 		onPaste?.(text, centerPosition());
@@ -405,7 +405,7 @@
 			style={`width: ${paletteWidth}px`}
 			data-testid="wf-palette"
 		>
-			<p class="px-1 text-2xs text-muted-foreground">Drag onto the canvas, or click to add.</p>
+			<p class="px-1 text-2xs text-muted-foreground">{irisT("Drag onto the canvas, or click to add.", $irisLocale)}</p>
 			{#each palette as [category, items] (category)}
 				<div class="flex flex-col gap-1">
 					<span class="px-1 text-2xs font-semibold uppercase tracking-wide text-muted-foreground">
@@ -439,7 +439,7 @@
 					<span
 						class="flex items-center gap-1 px-1 text-2xs font-semibold uppercase tracking-wide text-muted-foreground"
 					>
-						<BlocksIcon size={11} /> Saved blocks
+						<BlocksIcon size={11} /> {irisT("Saved blocks", $irisLocale)}
 					</span>
 					<div class="flex gap-1">
 						<button
@@ -448,16 +448,16 @@
 							disabled={!selectedCount}
 							title={selectedCount
 								? `Save the ${selectedCount} selected node${selectedCount === 1 ? '' : 's'} as a block`
-								: 'Select nodes on the canvas (shift + drag, or ctrl/cmd + click) to save them as a block'}
+								: irisT("Select nodes on the canvas (shift + drag, or ctrl/cmd + click) to save them as a block", $irisLocale)}
 							onclick={() => onSaveSelection?.()}
 							data-testid="wf-block-save-selection"
 						>
-							<PackagePlusIcon size={11} /> Save selection
+							<PackagePlusIcon size={11} /> {irisT("Save selection", $irisLocale)}
 						</button>
 						<button
 							type="button"
 							class="flex items-center justify-center rounded-md border bg-card px-1.5 py-1 hover:border-primary"
-							title="Import a block (JSON)"
+							title={irisT("Import a block (JSON)", $irisLocale)}
 							aria-label={irisT("Import a block", $irisLocale)}
 							onclick={() => onImportBlock?.()}
 							data-testid="wf-block-import"
@@ -467,7 +467,7 @@
 					</div>
 					{#if !blocks.length}
 						<p class="px-1 text-2xs text-muted-foreground">
-							No saved block yet: select nodes and save them to reuse them in any workflow.
+							{irisT("No saved block yet: select nodes and save them to reuse them in any workflow.", $irisLocale)}
 						</p>
 					{/if}
 					{#each blockGroups as [category, items] (category)}
@@ -495,7 +495,7 @@
 									<button
 										type="button"
 										class="rounded p-0.5 text-muted-foreground hover:text-foreground"
-										title="Export (JSON)"
+										title={irisT("Export (JSON)", $irisLocale)}
 										aria-label={irisT("Export {value1}", $irisLocale, { value1: (block.name) })}
 										onclick={() => onExportBlock?.(block)}
 									>
@@ -526,7 +526,7 @@
 			initial={PALETTE_WIDTH}
 			min={140}
 			max={480}
-			label="Resize the node palette"
+			label={irisT("Resize the node palette", $irisLocale)}
 		/>
 	{/if}
 

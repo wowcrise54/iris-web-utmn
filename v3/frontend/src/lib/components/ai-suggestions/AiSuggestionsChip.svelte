@@ -52,7 +52,7 @@
 				'inline-flex items-center gap-1 rounded-full border border-violet-500/20 bg-violet-500/[0.04] px-2 py-0.5 text-xs text-muted-foreground transition-colors hover:bg-violet-500/10 hover:text-foreground',
 				className
 			)}
-			title="Suggestions: none open"
+			title={irisT("Suggestions: none open", $irisLocale)}
 			data-testid="ai-suggestions-chip"
 		>
 			<SparklesIcon size={12} class="text-violet-600 dark:text-violet-400" />
@@ -61,7 +61,7 @@
 		</Popover.Trigger>
 		<Popover.Content align="end" class="w-[min(36rem,calc(100vw-2rem))] p-2">
 			<div class="mb-1.5 px-1 text-2xs text-muted-foreground">
-				None open · {items.length} in history
+				{irisT("None open ·", $irisLocale)} {items.length} {irisT("in history", $irisLocale)}
 			</div>
 			<div class="flex max-h-96 flex-col gap-1 overflow-y-auto">
 				{#each items as s (s.id)}

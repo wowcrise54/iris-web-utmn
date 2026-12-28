@@ -63,7 +63,7 @@
 	<section>
 		<div class="mb-1 flex items-center justify-between">
 			<p class="text-2xs font-semibold uppercase tracking-wider text-muted-foreground">
-				Where events go
+				{irisT("Where events go", $irisLocale)}
 			</p>
 			{#if prefs.customised}
 				<button
@@ -76,9 +76,9 @@
 			{/if}
 		</div>
 		<p class="mb-2 text-2xs text-muted-foreground">
-			<b class="text-foreground">Rail</b> this panel ·
-			<b class="text-foreground">Chat</b> inline in the conversation ·
-			<b class="text-foreground">{irisT("Off", $irisLocale)}</b> hidden everywhere
+			<b class="text-foreground">{irisT("Rail", $irisLocale)}</b> {irisT("this panel ·", $irisLocale)}
+			<b class="text-foreground">{irisT("Chat", $irisLocale)}</b> {irisT("inline in the conversation ·", $irisLocale)}
+			<b class="text-foreground">{irisT("Off", $irisLocale)}</b> {irisT("hidden everywhere", $irisLocale)}
 		</p>
 		<ul class="divide-y rounded-md border">
 			{#each STREAM_LANES as lane (lane.key)}
@@ -153,16 +153,16 @@
 				</li>
 			{/each}
 		</ul>
-		<p class="mt-1.5 text-2xs text-muted-foreground">Messages and polls always stay in the chat.</p>
+		<p class="mt-1.5 text-2xs text-muted-foreground">{irisT("Messages and polls always stay in the chat.", $irisLocale)}</p>
 	</section>
 
 	<section>
-		<p class="mb-1 text-2xs font-semibold uppercase tracking-wider text-muted-foreground">Noise</p>
+		<p class="mb-1 text-2xs font-semibold uppercase tracking-wider text-muted-foreground">{irisT("Noise", $irisLocale)}</p>
 		<div class="flex items-start gap-3 py-1.5">
 			<div class="min-w-0 flex-1">
-				<p class="text-xs font-medium">Fold bursts</p>
+				<p class="text-xs font-medium">{irisT("Fold bursts", $irisLocale)}</p>
 				<p class="text-2xs text-muted-foreground">
-					3+ similar events in a row become one expandable row.
+					{irisT("3+ similar events in a row become one expandable row.", $irisLocale)}
 				</p>
 			</div>
 			<Switch
@@ -173,9 +173,9 @@
 		</div>
 		<div class="flex items-start gap-3 py-1.5">
 			<div class="min-w-0 flex-1">
-				<p class="text-xs font-medium">Quiet mode</p>
+				<p class="text-xs font-medium">{irisT("Quiet mode", $irisLocale)}</p>
 				<p class="text-2xs text-muted-foreground">
-					Hide case “updated” events, keep creations, deletions and state changes.
+					{irisT("Hide case “updated” events, keep creations, deletions and state changes.", $irisLocale)}
 				</p>
 			</div>
 			<Switch
@@ -264,7 +264,7 @@
 											type="button"
 											class="inline-flex items-center gap-1 rounded-full border px-2 py-0.5 text-2xs text-muted-foreground hover:bg-muted hover:text-foreground"
 											onclick={() => prefs.setCaseActivity(att.case_id, slug, true)}
-											title="Unmute"
+											title={irisT("Unmute", $irisLocale)}
 										>
 											<span class="line-through">{caseActivityLabel(slug)}</span>
 											<X class="h-2.5 w-2.5" />
@@ -277,7 +277,7 @@
 				{/each}
 			</ul>
 			<p class="mt-1.5 text-2xs text-muted-foreground">
-				A case attached later starts streaming automatically.
+				{irisT("A case attached later starts streaming automatically.", $irisLocale)}
 			</p>
 		{/if}
 	</section>
@@ -286,7 +286,7 @@
 		class="flex items-center gap-1.5 rounded-md bg-muted/50 px-2.5 py-2 text-2xs text-muted-foreground"
 	>
 		<UserCog class="h-3.5 w-3.5 shrink-0" />
-		Saved to your profile, applies to every war room you open.
+		{irisT("Saved to your profile, applies to every war room you open.", $irisLocale)}
 	</p>
 	<Button size="sm" class="w-full" onclick={onDone}>{irisT("Done", $irisLocale)}</Button>
 </div>

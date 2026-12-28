@@ -65,7 +65,7 @@
 			{#if showAsset}
 				<span class="text-xs font-medium">{entry.asset_name_snapshot}</span>
 			{/if}
-			<span class="text-xs">{entry.user_login ?? 'unknown user'}</span>
+			<span class="text-xs">{entry.user_login ?? irisT("unknown user", $irisLocale)}</span>
 			<span class="text-2xs uppercase tracking-wide text-muted-foreground">
 				{irisT("via", $irisLocale)} {entry.source}
 			</span>

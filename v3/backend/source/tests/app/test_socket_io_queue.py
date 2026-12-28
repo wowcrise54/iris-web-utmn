@@ -26,6 +26,8 @@ from unittest import TestCase
 from unittest.mock import MagicMock
 from unittest.mock import patch
 
+from socketio import AsyncAioPikaManager
+
 from app import socket_io
 from app.socket_io_queue import CHANNEL
 from app.socket_io_queue import SocketIOKombuManager
@@ -56,7 +58,22 @@ class TestAppSocketIO(TestCase):
 
     def test_app_emits_through_the_queue(self):
         # The test env points CELERY_BROKER at rabbitmq, which is the default.
-        self.assertIsInstance(socket_io.server.manager, SocketIOKombuManager)
+        self.assertIsInstance(socket_io.server.manager, AsyncAioPikaManager)
+        self.assertEqual(socket_io.server.manager.channel, 'iris-socketio')
+
+
+class TestSocketIOKombuManagerListenQueue(TestCase):
+
+    def test_listen_queue_is_exclusive(self):
+        # RabbitMQ 4.3+ rejects a queue that is neither durable nor exclusive.
+        queue = SocketIOKombuManager('amqp://rabbitmq', channel=CHANNEL)._queue()
+        self.assertTrue(queue.exclusive)
+        self.assertFalse(queue.durable)
+
+    def test_listen_queue_is_bound_to_the_channel_exchange(self):
+        queue = SocketIOKombuManager('amqp://rabbitmq', channel=CHANNEL)._queue()
+        self.assertEqual(CHANNEL, queue.exchange.name)
+        self.assertEqual('fanout', queue.exchange.type)
 
 
 class TestSocketIOKombuManagerPublish(TestCase):

@@ -152,7 +152,7 @@
 			}
 		} else {
 			toast({
-				title: 'Could not load decisions',
+				title: irisT("Could not load decisions", $irisLocale),
 				description: errorMessage(res, 'Unknown error'),
 				variant: 'destructive'
 			});
@@ -288,7 +288,7 @@
 			});
 		} else {
 			toast({
-				title: 'Could not record your vote',
+				title: irisT("Could not record your vote", $irisLocale),
 				description: errorMessage(res, 'Unknown error'),
 				variant: 'destructive'
 			});
@@ -311,7 +311,7 @@
 			});
 		} else {
 			toast({
-				title: 'Could not update decision',
+				title: irisT("Could not update decision", $irisLocale),
 				description: errorMessage(res, 'Unknown error'),
 				variant: 'destructive'
 			});
@@ -337,7 +337,7 @@
 			toast({ title: `${d.ref} deleted` });
 		} else {
 			toast({
-				title: 'Could not delete decision',
+				title: irisT("Could not delete decision", $irisLocale),
 				description: errorMessage(res, 'Unknown error'),
 				variant: 'destructive'
 			});
@@ -488,18 +488,18 @@
 	const submitForm = async () => {
 		const title = form.title.trim();
 		if (!title) {
-			toast({ title: 'A title is required', variant: 'destructive' });
+			toast({ title: irisT("A title is required", $irisLocale), variant: 'destructive' });
 			return;
 		}
 		if (title.length > 256) {
-			toast({ title: 'Title is too long (256 characters max)', variant: 'destructive' });
+			toast({ title: irisT("Title is too long (256 characters max)", $irisLocale), variant: 'destructive' });
 			return;
 		}
 		let targetAt: string | null = null;
 		if (form.target) {
 			const parsed = fromDateTimeInputValue(form.target);
 			if (!parsed) {
-				toast({ title: 'Invalid target date & time', variant: 'destructive' });
+				toast({ title: irisT("Invalid target date & time", $irisLocale), variant: 'destructive' });
 				return;
 			}
 			targetAt = toNaiveUtc(parsed) ?? null;
@@ -546,7 +546,7 @@
 			}
 		} else {
 			toast({
-				title: formMode === 'edit' ? 'Could not update decision' : 'Could not create decision',
+				title: formMode === 'edit' ? irisT("Could not update decision", $irisLocale) : irisT("Could not create decision", $irisLocale),
 				description: errorMessage(res, 'Unknown error'),
 				variant: 'destructive'
 			});
@@ -566,7 +566,7 @@
 		candidates = res.ok && Array.isArray(res.data) ? res.data : [];
 		if (!res.ok) {
 			toast({
-				title: 'Could not load chat decisions',
+				title: irisT("Could not load chat decisions", $irisLocale),
 				description: errorMessage(res, 'Unknown error'),
 				variant: 'destructive'
 			});
@@ -591,10 +591,10 @@
 		<header class="flex items-center gap-2 px-4 pb-2 pt-3">
 			<div class="min-w-0 flex-1">
 				<a class="text-xs text-muted-foreground underline hover:text-foreground" href={`/war-rooms/${warRoomId}/decisions/legacy`}>{irisT("Previous decisions", $irisLocale)}</a>
-			<h2 class="truncate text-lg font-semibold leading-tight">Decisions</h2>
+			<h2 class="truncate text-lg font-semibold leading-tight">{irisT("Decisions", $irisLocale)}</h2>
 				<p class="truncate text-2xs text-muted-foreground">
 					{counts.all}
-					{counts.all === 1 ? 'decision' : 'decisions'} · {counts.proposed} pending
+					{counts.all === 1 ? irisT("decision", $irisLocale) : irisT("decisions", $irisLocale)} · {counts.proposed} {irisT("pending", $irisLocale)}
 				</p>
 			</div>
 			{#if canWrite}
@@ -603,12 +603,12 @@
 					variant="outline"
 					class="shrink-0"
 					onclick={openPromote}
-					title="Promote a /decision chat message to the register"
+					title={irisT("Promote a /decision chat message to the register", $irisLocale)}
 				>
-					<MessageSquare class="mr-1 h-3.5 w-3.5" /> From chat
+					<MessageSquare class="mr-1 h-3.5 w-3.5" /> {irisT("From chat", $irisLocale)}
 				</Button>
 				<Button size="sm" class="shrink-0" onclick={() => openCreate()}>
-					<Plus class="mr-1 h-3.5 w-3.5" /> Propose
+					<Plus class="mr-1 h-3.5 w-3.5" /> {irisT("Propose", $irisLocale)}
 				</Button>
 			{/if}
 		</header>
@@ -644,7 +644,7 @@
 				<Input
 					value={search}
 					oninput={(e) => (search = (e.target as HTMLInputElement).value)}
-					placeholder="Search D-n, title, owner…"
+					placeholder={irisT("Search D-n, title, owner…", $irisLocale)}
 					class="h-8 pl-7 text-xs"
 					aria-label={irisT("Search decisions", $irisLocale)}
 				/>
@@ -669,7 +669,7 @@
 					class="inline-flex shrink-0 items-center gap-1 text-2xs text-muted-foreground transition-colors hover:text-foreground"
 					onclick={clearFilters}
 				>
-					<XIcon class="h-3 w-3" /> Clear
+					<XIcon class="h-3 w-3" /> {irisT("Clear", $irisLocale)}
 				</button>
 			{/if}
 		</div>
@@ -682,10 +682,10 @@
 					{/each}
 				</div>
 			{:else if decisions.length === 0}
-				<p class="px-4 py-6 text-center text-xs text-muted-foreground">No decisions yet.</p>
+				<p class="px-4 py-6 text-center text-xs text-muted-foreground">{irisT("No decisions yet.", $irisLocale)}</p>
 			{:else if filtered.length === 0}
 				<p class="px-4 py-6 text-center text-xs text-muted-foreground">
-					No decisions match the current filters.
+					{irisT("No decisions match the current filters.", $irisLocale)}
 				</p>
 			{:else}
 				<ul data-testid="decisions-register">
@@ -718,12 +718,12 @@
 									{#if d.is_overdue}
 										<span
 											class="shrink-0 rounded border border-red-500/40 bg-red-500/10 px-1.5 py-0.5 text-2xs font-medium text-red-700 dark:text-red-300"
-											>Overdue</span
+											>{irisT("Overdue", $irisLocale)}</span
 										>
 									{:else if d.implemented_at}
 										<span
 											class="shrink-0 rounded border border-emerald-500/40 bg-emerald-500/10 px-1.5 py-0.5 text-2xs font-medium text-emerald-700 dark:text-emerald-300"
-											>Implemented</span
+											>{irisT("Implemented", $irisLocale)}</span
 										>
 									{/if}
 								</span>
@@ -769,25 +769,23 @@
 					</div>
 					{#if decisions.length === 0}
 						<div class="max-w-md">
-							<h3 class="text-base font-semibold">No decisions yet</h3>
+							<h3 class="text-base font-semibold">{irisT("No decisions yet", $irisLocale)}</h3>
 							<p class="mt-1 text-sm text-muted-foreground">
-								Record the calls the room makes — isolate a site, reset credentials, accept a risk.
-								Each one gets a D-number, an owner, a target date and time, and optional approvers
-								who vote on it.
+								{irisT("Record the calls the room makes — isolate a site, reset credentials, accept a risk.\r\n\t\t\t\t\t\t\t\tEach one gets a D-number, an owner, a target date and time, and optional approvers\r\n\t\t\t\t\t\t\t\twho vote on it.", $irisLocale)}
 							</p>
 						</div>
 						{#if canWrite}
 							<div class="flex flex-wrap justify-center gap-2">
 								<Button size="sm" onclick={() => openCreate()}>
-									<Plus class="mr-1 h-3.5 w-3.5" /> Propose a decision
+									<Plus class="mr-1 h-3.5 w-3.5" /> {irisT("Propose a decision", $irisLocale)}
 								</Button>
 								<Button size="sm" variant="outline" onclick={openPromote}>
-									<MessageSquare class="mr-1 h-3.5 w-3.5" /> Promote from chat
+									<MessageSquare class="mr-1 h-3.5 w-3.5" /> {irisT("Promote from chat", $irisLocale)}
 								</Button>
 							</div>
 						{/if}
 					{:else}
-						<p class="text-sm text-muted-foreground">Select a decision in the register.</p>
+						<p class="text-sm text-muted-foreground">{irisT("Select a decision in the register.", $irisLocale)}</p>
 					{/if}
 				</div>
 			{/if}
@@ -805,14 +803,14 @@
 					</h2>
 					<p class="truncate text-2xs text-muted-foreground">
 						{selected.ref}
-						{#if selected.created_by_name}· proposed by {selected.created_by_name}{/if}
+						{#if selected.created_by_name}{irisT("· proposed by", $irisLocale)} {selected.created_by_name}{/if}
 						{#if selected.created_at}· {formatDateTime(selected.created_at)}{/if}
 					</p>
 				</div>
 				{#if selected.is_overdue}
 					<span
 						class="inline-flex h-6 shrink-0 items-center rounded-md border border-red-500/40 bg-red-500/10 px-2 text-xs font-medium text-red-700 dark:text-red-300"
-						>Overdue</span
+						>{irisT("Overdue", $irisLocale)}</span
 					>
 				{/if}
 				<span
@@ -833,18 +831,18 @@
 						</DropdownMenuTrigger>
 						<DropdownMenuContent align="end" class="min-w-[220px]">
 							<DropdownMenuItem onclick={() => selected && openEdit(selected)}>
-								<Pencil class="mr-2 h-3.5 w-3.5" /> Edit
+								<Pencil class="mr-2 h-3.5 w-3.5" /> {irisT("Edit", $irisLocale)}
 							</DropdownMenuItem>
 							{#if selected.status !== 'superseded'}
 								<DropdownMenuItem onclick={() => selected && openSupersede(selected)}>
-									<Replace class="mr-2 h-3.5 w-3.5" /> Supersede with a new decision…
+									<Replace class="mr-2 h-3.5 w-3.5" /> {irisT("Supersede with a new decision…", $irisLocale)}
 								</DropdownMenuItem>
 							{/if}
 							<DropdownMenuItem disabled={busy} onclick={toggleImplemented}>
 								{#if selected.implemented_at}
-									<RotateCcw class="mr-2 h-3.5 w-3.5" /> Reopen
+									<RotateCcw class="mr-2 h-3.5 w-3.5" /> {irisT("Reopen", $irisLocale)}
 								{:else}
-									<Check class="mr-2 h-3.5 w-3.5" /> Mark implemented
+									<Check class="mr-2 h-3.5 w-3.5" /> {irisT("Mark implemented", $irisLocale)}
 								{/if}
 							</DropdownMenuItem>
 							<DropdownMenuSeparator />
@@ -852,7 +850,7 @@
 								class="text-destructive"
 								onclick={() => selected && askDelete(selected)}
 							>
-								<Trash2 class="mr-2 h-3.5 w-3.5" /> Delete
+								<Trash2 class="mr-2 h-3.5 w-3.5" /> {irisT("Delete", $irisLocale)}
 							</DropdownMenuItem>
 						</DropdownMenuContent>
 					</DropdownMenu>
@@ -869,30 +867,30 @@
 							<p class="font-medium">
 								{myApproval?.verdict
 									? `You ${myApproval.verdict} this decision`
-									: 'Your approval is requested'}
+									: irisT("Your approval is requested", $irisLocale)}
 							</p>
 							<p class="text-xs text-muted-foreground">
 								{#if selected.target_at}
-									Target {formatDateTime(selected.target_at)} ({formatDecisionTarget(
+									{irisT("Target", $irisLocale)} {formatDateTime(selected.target_at)} ({formatDecisionTarget(
 										selected.target_at,
 										now
 									)}).
 								{/if}
-								The outcome is posted to the stream.
+								{irisT("The outcome is posted to the stream.", $irisLocale)}
 							</p>
 						</div>
 						<Button
 							size="sm"
 							variant="outline"
 							disabled={busy || myApproval?.verdict === 'rejected'}
-							onclick={() => vote('rejected')}>Reject</Button
+							onclick={() => vote('rejected')}>{irisT("Reject", $irisLocale)}</Button
 						>
 						<Button
 							size="sm"
 							disabled={busy || myApproval?.verdict === 'approved'}
 							onclick={() => vote('approved')}
 						>
-							<Check class="mr-1 h-3.5 w-3.5" /> Approve
+							<Check class="mr-1 h-3.5 w-3.5" /> {irisT("Approve", $irisLocale)}
 						</Button>
 					</div>
 				{/if}
@@ -902,7 +900,7 @@
 						class="mt-2 flex items-center gap-2 rounded-lg border bg-muted/40 px-4 py-2.5 text-sm"
 					>
 						<Replace class="h-4 w-4 text-muted-foreground" />
-						Superseded by
+						{irisT("Superseded by", $irisLocale)}
 						<button
 							type="button"
 							class="font-mono font-semibold text-primary hover:underline"
@@ -916,7 +914,7 @@
 				<div class="mt-4 grid gap-5 lg:grid-cols-3">
 					<section>
 						<p class="mb-1.5 text-2xs font-semibold uppercase tracking-wider text-muted-foreground">
-							Target
+							{irisT("Target", $irisLocale)}
 						</p>
 						{#if selected.target_at}
 							<p class="text-sm">{formatDateTime(selected.target_at)}</p>
@@ -924,39 +922,39 @@
 								{formatDecisionTarget(selected.target_at, now)}
 							</p>
 						{:else}
-							<p class="text-sm text-muted-foreground">No target set</p>
+							<p class="text-sm text-muted-foreground">{irisT("No target set", $irisLocale)}</p>
 						{/if}
 					</section>
 					<section>
 						<p class="mb-1.5 text-2xs font-semibold uppercase tracking-wider text-muted-foreground">
-							Owner
+							{irisT("Owner", $irisLocale)}
 						</p>
-						<p class="text-sm">{selected.owner_name ?? 'Unassigned'}</p>
+						<p class="text-sm">{selected.owner_name ?? irisT("Unassigned", $irisLocale)}</p>
 					</section>
 					<section>
 						<p class="mb-1.5 text-2xs font-semibold uppercase tracking-wider text-muted-foreground">
-							Implementation
+							{irisT("Implementation", $irisLocale)}
 						</p>
 						{#if selected.implemented_at}
 							<p class="text-sm text-emerald-700 dark:text-emerald-400">
-								Implemented {formatDateTime(selected.implemented_at)}
+								{irisT("Implemented", $irisLocale)} {formatDateTime(selected.implemented_at)}
 							</p>
 						{:else}
-							<p class="text-sm text-muted-foreground">Not implemented</p>
+							<p class="text-sm text-muted-foreground">{irisT("Not implemented", $irisLocale)}</p>
 						{/if}
 					</section>
 				</div>
 
 				<section class="mt-5">
 					<p class="mb-1.5 text-2xs font-semibold uppercase tracking-wider text-muted-foreground">
-						Rationale
+						{irisT("Rationale", $irisLocale)}
 					</p>
 					<p class="whitespace-pre-wrap text-sm leading-relaxed">
 						{selected.rationale || '—'}
 					</p>
 					{#if selected.supersedes_id != null}
 						<p class="mt-2 text-xs text-muted-foreground">
-							Supersedes
+							{irisT("Supersedes", $irisLocale)}
 							<button
 								type="button"
 								class="font-mono font-semibold text-primary hover:underline"
@@ -970,10 +968,10 @@
 				<div class="mt-5 grid gap-5 lg:grid-cols-2">
 					<section>
 						<p class="mb-1 text-2xs font-semibold uppercase tracking-wider text-muted-foreground">
-							Approvers
+							{irisT("Approvers", $irisLocale)}
 						</p>
 						{#if selected.approvers.length === 0}
-							<p class="text-xs text-muted-foreground">No approver required.</p>
+							<p class="text-xs text-muted-foreground">{irisT("No approver required.", $irisLocale)}</p>
 						{:else}
 							<ul class="divide-y">
 								{#each selected.approvers as a (a.user_id)}
@@ -998,10 +996,10 @@
 					</section>
 					<section>
 						<p class="mb-1.5 text-2xs font-semibold uppercase tracking-wider text-muted-foreground">
-							Applies to
+							{irisT("Applies to", $irisLocale)}
 						</p>
 						{#if selected.cases.length === 0 && selected.assets.length === 0}
-							<span class="text-xs text-muted-foreground">Whole war room</span>
+							<span class="text-xs text-muted-foreground">{irisT("Whole war room", $irisLocale)}</span>
 						{:else}
 							<div class="flex flex-wrap gap-1">
 								{#each selected.cases as c (c.case_id)}
@@ -1017,9 +1015,9 @@
 									{:else}
 										<span
 											class="inline-flex items-center gap-1 rounded-md border border-dashed px-2 py-0.5 text-xs text-muted-foreground"
-											title="You don't have access to this case"
+											title={irisT("You don't have access to this case", $irisLocale)}
 										>
-											<span class="font-mono">#{c.case_id}</span> restricted
+											<span class="font-mono">#{c.case_id}</span> {irisT("restricted", $irisLocale)}
 										</span>
 									{/if}
 								{/each}
@@ -1042,7 +1040,7 @@
 											<span
 												class="flex items-center gap-2 rounded-md border border-dashed px-2.5 py-1.5 text-sm text-muted-foreground"
 											>
-												<Server class="h-3.5 w-3.5" /> Restricted asset
+												<Server class="h-3.5 w-3.5" /> {irisT("Restricted asset", $irisLocale)}
 											</span>
 										{/if}
 									{/each}
@@ -1054,14 +1052,14 @@
 
 				<section class="mt-5">
 					<p class="mb-2 text-2xs font-semibold uppercase tracking-wider text-muted-foreground">
-						Trail
+						{irisT("Trail", $irisLocale)}
 					</p>
 					<ol class="relative ml-2 border-l border-border/60 pl-4 text-xs">
 						<li class="relative pb-3">
 							<span
 								class="absolute -left-[21px] top-0.5 h-2.5 w-2.5 rounded-full bg-amber-500 ring-2 ring-card"
 							></span>
-							<span class="font-medium">{selected.created_by_name ?? 'Someone'}</span> proposed
+							<span class="font-medium">{selected.created_by_name ?? irisT("Someone", $irisLocale)}</span> {irisT("proposed", $irisLocale)}
 							{#if selected.created_at}
 								<span class="text-muted-foreground">· {formatDateTime(selected.created_at)}</span>
 							{/if}
@@ -1074,8 +1072,8 @@
 										selected.status === 'rejected' ? 'bg-red-500' : 'bg-emerald-500'
 									]}
 								></span>
-								<span class="font-medium">{selected.decided_by_name ?? 'Approvers'}</span>
-								{selected.status === 'rejected' ? 'rejected' : 'approved'}
+								<span class="font-medium">{selected.decided_by_name ?? irisT("Approvers", $irisLocale)}</span>
+								{selected.status === 'rejected' ? irisT("rejected", $irisLocale) : irisT("approved", $irisLocale)}
 								<span class="text-muted-foreground">· {formatDateTime(selected.decided_at)}</span>
 							</li>
 						{/if}
@@ -1084,7 +1082,7 @@
 								<span
 									class="absolute -left-[21px] top-0.5 h-2.5 w-2.5 rounded-full bg-sky-500 ring-2 ring-card"
 								></span>
-								implemented
+								{irisT("implemented", $irisLocale)}
 								<span class="text-muted-foreground"
 									>· {formatDateTime(selected.implemented_at)}</span
 								>
@@ -1095,7 +1093,7 @@
 								<span
 									class="absolute -left-[21px] top-0.5 h-2.5 w-2.5 rounded-full bg-muted-foreground ring-2 ring-card"
 								></span>
-								superseded by {supersededBy.ref}
+								{irisT("superseded by", $irisLocale)} {supersededBy.ref}
 							</li>
 						{/if}
 					</ol>
@@ -1112,9 +1110,9 @@
 			<DialogTitle>{formTitle}</DialogTitle>
 			<DialogDescription>
 				{#if formMode === 'edit'}
-					Changes are recorded on the decision and visible to the whole war room.
+					{irisT("Changes are recorded on the decision and visible to the whole war room.", $irisLocale)}
 				{:else}
-					Gets the next D-number and appears on the Board until it is decided and implemented.
+					{irisT("Gets the next D-number and appears on the Board until it is decided and implemented.", $irisLocale)}
 				{/if}
 			</DialogDescription>
 		</DialogHeader>
@@ -1128,32 +1126,32 @@
 		>
 			<div class="grid gap-1.5">
 				<label class="text-xs font-medium text-muted-foreground" for="decision-title-input"
-					>Decision</label
+					>{irisT("Decision", $irisLocale)}</label
 				>
 				<Input
 					id="decision-title-input"
 					bind:value={form.title}
 					maxlength={256}
-					placeholder="e.g. Keep the Lyon site offline overnight"
+					placeholder={irisT("e.g. Keep the Lyon site offline overnight", $irisLocale)}
 					required
 				/>
 			</div>
 			<div class="grid gap-1.5">
 				<label class="text-xs font-medium text-muted-foreground" for="decision-rationale"
-					>Rationale</label
+					>{irisT("Rationale", $irisLocale)}</label
 				>
 				<Textarea id="decision-rationale" bind:value={form.rationale} rows={3} />
 			</div>
 			<div class="grid grid-cols-2 gap-3">
 				<div class="grid gap-1.5">
 					<label class="text-xs font-medium text-muted-foreground" for="decision-target"
-						>Target date &amp; time</label
+						>{irisT("Target date & time", $irisLocale)}</label
 					>
 					<Input id="decision-target" type="datetime-local" bind:value={form.target} />
 				</div>
 				<div class="grid gap-1.5">
 					<label class="text-xs font-medium text-muted-foreground" for="decision-status"
-						>Status</label
+						>{irisT("Status", $irisLocale)}</label
 					>
 					<select
 						id="decision-status"
@@ -1170,7 +1168,7 @@
 				</div>
 			</div>
 			<div class="grid gap-1.5">
-				<label class="text-xs font-medium text-muted-foreground" for="decision-owner">Owner</label>
+				<label class="text-xs font-medium text-muted-foreground" for="decision-owner">{irisT("Owner", $irisLocale)}</label>
 				<select
 					id="decision-owner"
 					class="h-9 w-full rounded-md border bg-background px-2 text-sm"
@@ -1184,9 +1182,9 @@
 			</div>
 
 			<fieldset class="grid gap-1.5">
-				<legend class="mb-1.5 text-xs font-medium text-muted-foreground">Approvers</legend>
+				<legend class="mb-1.5 text-xs font-medium text-muted-foreground">{irisT("Approvers", $irisLocale)}</legend>
 				{#if members.length === 0}
-					<p class="text-xs text-muted-foreground">No war-room members.</p>
+					<p class="text-xs text-muted-foreground">{irisT("No war-room members.", $irisLocale)}</p>
 				{:else}
 					<div class="grid max-h-36 gap-1 overflow-y-auto rounded-md border p-2 sm:grid-cols-2">
 						{#each members as m (m.user_id)}
@@ -1204,9 +1202,9 @@
 			</fieldset>
 
 			<fieldset class="grid gap-1.5">
-				<legend class="mb-1.5 text-xs font-medium text-muted-foreground">Applies to cases</legend>
+				<legend class="mb-1.5 text-xs font-medium text-muted-foreground">{irisT("Applies to cases", $irisLocale)}</legend>
 				{#if attachedCases.length === 0}
-					<p class="text-xs text-muted-foreground">No case attached to this war room.</p>
+					<p class="text-xs text-muted-foreground">{irisT("No case attached to this war room.", $irisLocale)}</p>
 				{:else}
 					<div class="flex flex-wrap gap-1">
 						{#each attachedCases as c (c.case_id)}
@@ -1229,7 +1227,7 @@
 			</fieldset>
 
 			<fieldset class="grid gap-1.5">
-				<legend class="mb-1.5 text-xs font-medium text-muted-foreground">Applies to assets</legend>
+				<legend class="mb-1.5 text-xs font-medium text-muted-foreground">{irisT("Applies to assets", $irisLocale)}</legend>
 				{#if form.assetIds.length}
 					<div class="flex flex-wrap gap-1">
 						{#each form.assetIds as id (id)}
@@ -1249,7 +1247,7 @@
 					</div>
 				{/if}
 				{#if assetsUnavailable}
-					<p class="text-xs text-muted-foreground">Asset search is not available.</p>
+					<p class="text-xs text-muted-foreground">{irisT("Asset search is not available.", $irisLocale)}</p>
 				{:else}
 					<div class="relative">
 						<Search
@@ -1258,7 +1256,7 @@
 						<Input
 							value={assetQuery}
 							oninput={(e) => onAssetQuery((e.target as HTMLInputElement).value)}
-							placeholder="Search assets of attached cases…"
+							placeholder={irisT("Search assets of attached cases…", $irisLocale)}
 							class="h-8 pl-7 text-xs"
 							aria-label={irisT("Search assets", $irisLocale)}
 						/>
@@ -1266,10 +1264,10 @@
 					<ul class="max-h-32 overflow-y-auto rounded-md border">
 						{#if assetsLoading}
 							<li class="flex items-center gap-2 px-2 py-1.5 text-xs text-muted-foreground">
-								<Loader2 class="h-3 w-3 animate-spin" /> Searching…
+								<Loader2 class="h-3 w-3 animate-spin" /> {irisT("Searching…", $irisLocale)}
 							</li>
 						{:else if assetResults.length === 0}
-							<li class="px-2 py-1.5 text-xs text-muted-foreground">No asset found.</li>
+							<li class="px-2 py-1.5 text-xs text-muted-foreground">{irisT("No asset found.", $irisLocale)}</li>
 						{:else}
 							{#each assetResults as a (`${a.case_id}:${a.asset_id}`)}
 								{@const on = form.assetIds.includes(a.asset_id)}
@@ -1299,7 +1297,7 @@
 
 		<DialogFooter>
 			<Button variant="ghost" onclick={() => (formOpen = false)} disabled={formSaving}
-				>Cancel</Button
+				>{irisT("Cancel", $irisLocale)}</Button
 			>
 			<Button onclick={submitForm} disabled={formSaving || !form.title.trim()}>
 				{#if formSaving}
@@ -1307,7 +1305,7 @@
 				{:else}
 					<Gavel class="mr-1 h-3.5 w-3.5" />
 				{/if}
-				{formMode === 'edit' ? 'Save' : 'Propose'}
+				{formMode === 'edit' ? irisT("Save", $irisLocale) : irisT("Propose", $irisLocale)}
 			</Button>
 		</DialogFooter>
 	</DialogContent>
@@ -1317,9 +1315,9 @@
 <Dialog bind:open={promoteOpen}>
 	<DialogContent class="max-w-xl">
 		<DialogHeader>
-			<DialogTitle>Promote a chat decision</DialogTitle>
+			<DialogTitle>{irisT("Promote a chat decision", $irisLocale)}</DialogTitle>
 			<DialogDescription>
-				Decisions posted in the stream with <code>/decision</code> that are not in the register yet.
+				{irisT("Decisions posted in the stream with", $irisLocale)} <code>/decision</code> {irisT("that are not in the register yet.", $irisLocale)}
 			</DialogDescription>
 		</DialogHeader>
 		<div class="max-h-[50vh] overflow-y-auto">
@@ -1331,7 +1329,7 @@
 				</div>
 			{:else if candidates.length === 0}
 				<p class="py-6 text-center text-xs text-muted-foreground">
-					No unregistered decision in the stream.
+					{irisT("No unregistered decision in the stream.", $irisLocale)}
 				</p>
 			{:else}
 				<ul class="divide-y rounded-md border">
@@ -1340,27 +1338,27 @@
 							<div class="min-w-0 flex-1">
 								<p class="line-clamp-2 whitespace-pre-wrap text-sm">{c.body}</p>
 								<p class="text-2xs text-muted-foreground">
-									{c.author_name ?? 'Unknown'}
+									{c.author_name ?? irisT("Unknown", $irisLocale)}
 									{#if c.created_at}· {formatDateTime(c.created_at)}{/if}
 								</p>
 							</div>
-							<Button size="sm" variant="outline" onclick={() => promote(c)}>Register</Button>
+							<Button size="sm" variant="outline" onclick={() => promote(c)}>{irisT("Register", $irisLocale)}</Button>
 						</li>
 					{/each}
 				</ul>
 			{/if}
 		</div>
 		<DialogFooter>
-			<Button variant="ghost" onclick={() => (promoteOpen = false)}>Close</Button>
+			<Button variant="ghost" onclick={() => (promoteOpen = false)}>{irisT("Close", $irisLocale)}</Button>
 		</DialogFooter>
 	</DialogContent>
 </Dialog>
 
 <ConfirmationDialog
 	bind:open={confirmOpen}
-	title={confirmTarget ? `Delete ${confirmTarget.ref}?` : 'Delete decision?'}
+	title={confirmTarget ? `Delete ${confirmTarget.ref}?` : irisT("Delete decision?", $irisLocale)}
 	message={irisT("The decision is removed from the register. This cannot be undone.", $irisLocale)}
-	confirmText="Delete"
+	confirmText={irisT("Delete", $irisLocale)}
 	confirmButtonVariant="destructive"
 	onConfirm={runDelete}
 	showIcon={true}

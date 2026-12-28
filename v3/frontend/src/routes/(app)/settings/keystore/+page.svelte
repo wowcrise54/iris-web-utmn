@@ -122,14 +122,14 @@
 		pendingDelete = null;
 		if (!res.ok) {
 			toast({
-				title: 'Delete failed',
+				title: irisT("Delete failed", $irisLocale),
 				description: describeApiError(res.data, res.error?.message ?? 'Request failed'),
 				variant: 'destructive'
 			});
 			return;
 		}
 		entries = entries.filter((e) => e.id !== target.id);
-		toast({ title: 'Entry deleted', description: target.name, variant: 'success' });
+		toast({ title: irisT("Entry deleted", $irisLocale), description: target.name, variant: 'success' });
 	}
 </script>
 
@@ -144,8 +144,8 @@
 			<div class="leading-tight">
 				<h1 class="text-sm font-semibold">{irisT("Keystore", $irisLocale)}</h1>
 				<p class="text-xs text-muted-foreground">
-					API keys and other values workflows use, referenced as
-					<code class="font-mono">{`{{ key('NAME') }}`}</code>. Secret values are never shown again.
+					{irisT("API keys and other values workflows use, referenced as", $irisLocale)}
+					<code class="font-mono">{`{{ key('NAME') }}`}</code>{irisT(". Secret values are never shown again.", $irisLocale)}
 				</p>
 			</div>
 		</div>
@@ -156,7 +156,7 @@
 			</Button>
 			{#if canCreate}
 				<Button size="sm" class="h-7" onclick={openCreate} data-testid="ks-new">
-					<PlusIcon size={12} class="mr-1" /> New entry
+					<PlusIcon size={12} class="mr-1" /> {irisT("New entry", $irisLocale)}
 				</Button>
 			{/if}
 		</div>
@@ -174,7 +174,7 @@
 					data-testid="ks-empty"
 				>
 					<KeyRoundIcon size={32} class="opacity-40" />
-					<p class="text-sm">No keystore entries yet.</p>
+					<p class="text-sm">{irisT("No keystore entries yet.", $irisLocale)}</p>
 				</div>
 			{:else}
 				<div class="overflow-hidden rounded-md border">
@@ -186,7 +186,7 @@
 								<th class="px-3 py-2">{irisT("Name", $irisLocale)}</th>
 								<th class="w-48 px-3 py-2">{irisT("Value", $irisLocale)}</th>
 								<th class="w-40 px-3 py-2">{irisT("Scope", $irisLocale)}</th>
-								<th class="w-48 px-3 py-2">Allowed hosts</th>
+								<th class="w-48 px-3 py-2">{irisT("Allowed hosts", $irisLocale)}</th>
 								<th class="w-36 px-3 py-2">{irisT("Last used", $irisLocale)}</th>
 								<th class="w-20 px-3 py-2"></th>
 							</tr>
@@ -206,7 +206,7 @@
 										{#if entry.is_secret}
 											<span class="flex items-center gap-1 text-muted-foreground">
 												<LockIcon size={11} />
-												{entry.has_value ? 'secret' : 'not set'}
+												{entry.has_value ? irisT("secret", $irisLocale) : irisT("not set", $irisLocale)}
 											</span>
 										{:else}
 											<span class="block truncate font-mono" title={entry.value ?? ''}>
@@ -232,7 +232,7 @@
 												</div>
 											{/if}
 										{:else}
-											Personal
+											{irisT("Personal", $irisLocale)}
 											{#if entry.owner && entry.owner.id !== myId}
 												<div class="truncate text-2xs text-muted-foreground">
 													{userLabel(entry.owner)}
@@ -241,7 +241,7 @@
 										{/if}
 									</td>
 									<td class="max-w-0 truncate px-3 py-2 font-mono text-2xs">
-										{entry.allowed_hosts.length ? entry.allowed_hosts.join(', ') : 'any'}
+										{entry.allowed_hosts.length ? entry.allowed_hosts.join(', ') : irisT("any", $irisLocale)}
 									</td>
 									<td class="px-3 py-2">
 										{entry.last_used_at ? formatDateTime(entry.last_used_at) : '—'}
@@ -298,8 +298,8 @@
 
 <ConfirmationDialog
 	bind:open={confirmDeleteOpen}
-	title="Delete this entry?"
+	title={irisT("Delete this entry?", $irisLocale)}
 	message={irisT("Workflows using key('{value1}') fail until it is recreated.", $irisLocale, { value1: (pendingDelete?.name ?? '') })}
-	confirmText="Delete"
+	confirmText={irisT("Delete", $irisLocale)}
 	onConfirm={remove}
 />

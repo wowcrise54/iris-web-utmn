@@ -39,9 +39,9 @@
 		if (!guide) return;
 		try {
 			await navigator.clipboard.writeText(guide.markdown);
-			toast({ title: 'Guide copied', variant: 'success' });
+			toast({ title: irisT("Guide copied", $irisLocale), variant: 'success' });
 		} catch {
-			toast({ title: 'The clipboard is not available', variant: 'destructive' });
+			toast({ title: irisT("The clipboard is not available", $irisLocale), variant: 'destructive' });
 		}
 	}
 
@@ -67,11 +67,10 @@
 	<Dialog.Content class="flex max-h-[90vh] flex-col sm:max-w-[900px]">
 		<Dialog.Header>
 			<Dialog.Title class="flex items-center gap-2 text-sm">
-				<BookOpenIcon size={14} /> Writing workflows as JSON
+				<BookOpenIcon size={14} /> {irisT("Writing workflows as JSON", $irisLocale)}
 			</Dialog.Title>
 			<Dialog.Description class="text-xs">
-				The format of workflow and block documents, every node and the template language. Give it to
-				an LLM with what the workflow should do, then import the JSON it writes.
+				{irisT("The format of workflow and block documents, every node and the template language. Give it to\n\t\t\t\tan LLM with what the workflow should do, then import the JSON it writes.", $irisLocale)}
 			</Dialog.Description>
 		</Dialog.Header>
 		{#if error}
@@ -81,10 +80,10 @@
 		{:else}
 			<div class="flex flex-wrap items-center gap-1.5">
 				<Button size="sm" class="h-7" onclick={copy} data-testid="wf-guide-copy">
-					<CopyIcon size={12} class="mr-1" /> Copy the guide
+					<CopyIcon size={12} class="mr-1" /> {irisT("Copy the guide", $irisLocale)}
 				</Button>
 				<Button variant="outline" size="sm" class="h-7" onclick={download}>
-					<DownloadIcon size={12} class="mr-1" /> Download (Markdown)
+					<DownloadIcon size={12} class="mr-1" /> {irisT("Download (Markdown)", $irisLocale)}
 				</Button>
 				{#each guide.examples as example (example.file)}
 					<Button

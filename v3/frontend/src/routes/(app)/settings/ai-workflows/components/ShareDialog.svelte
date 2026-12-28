@@ -72,7 +72,7 @@
 		saving = false;
 		if (!res.ok) {
 			toast({
-				title: 'Could not share the workflow',
+				title: irisT("Could not share the workflow", $irisLocale),
 				description: describeApiError(res.data, res.error?.message ?? 'Request failed'),
 				variant: 'destructive'
 			});
@@ -93,13 +93,10 @@
 	<Dialog.Content class="sm:max-w-[520px]">
 		<Dialog.Header>
 			<Dialog.Title class="flex items-center gap-2 text-sm">
-				<UsersIcon size={14} /> Share “{workflowName}”
+				<UsersIcon size={14} /> {irisT("Share “", $irisLocale)}{workflowName}”
 			</Dialog.Title>
 			<Dialog.Description class="text-xs">
-				Members of these groups who can read workflows see this one; those who can write workflows
-				can also run it manually. Their runs act as them: their permissions, the cases they can
-				reach and their keys, never yours. Its automatic triggers keep running as you. Only you (or
-				an administrator) can change it, unless you let a group edit it too.
+				{irisT("Members of these groups who can read workflows see this one; those who can write workflows\n\t\t\t\tcan also run it manually. Their runs act as them: their permissions, the cases they can\n\t\t\t\treach and their keys, never yours. Its automatic triggers keep running as you. Only you (or\n\t\t\t\tan administrator) can change it, unless you let a group edit it too.", $irisLocale)}
 			</Dialog.Description>
 		</Dialog.Header>
 		<form class="flex flex-col gap-3" onsubmit={submit} data-testid="wf-share-dialog">
@@ -108,7 +105,7 @@
 				<MultiSelect
 					items={allItems}
 					values={selected}
-					placeholder="Nobody (private)"
+					placeholder={irisT("Nobody (private)", $irisLocale)}
 					onChange={(v) => {
 						selected = v;
 						editors = editors.filter((id) => v.includes(id));
@@ -117,11 +114,11 @@
 				/>
 			</div>
 			<div class="flex flex-col gap-1">
-				<span class={LABEL_CLASS}>May also edit it</span>
+				<span class={LABEL_CLASS}>{irisT("May also edit it", $irisLocale)}</span>
 				<MultiSelect
 					items={selectedItems}
 					values={editors}
-					placeholder={selected.length ? 'No one (view and run only)' : 'Share with a group first'}
+					placeholder={selected.length ? irisT("No one (view and run only)", $irisLocale) : irisT("Share with a group first", $irisLocale)}
 					onChange={(v) => (editors = v)}
 					testId="wf-share-editors"
 				/>
@@ -132,9 +129,7 @@
 					>
 						<TriangleAlertIcon size={12} class="mt-px shrink-0" />
 						<span>
-							Its triggers keep running as you: what they change in the workflow then acts with your
-							access, within the limits you set (activation, write allowlist, customer scope,
-							budgets), which they cannot change. Their own runs and tests act as them.
+							{irisT("Its triggers keep running as you: what they change in the workflow then acts with your\n\t\t\t\t\t\t\taccess, within the limits you set (activation, write allowlist, customer scope,\n\t\t\t\t\t\t\tbudgets), which they cannot change. Their own runs and tests act as them.", $irisLocale)}
 						</span>
 					</p>
 				{/if}
@@ -144,7 +139,7 @@
 					{irisT("Cancel", $irisLocale)}
 				</Button>
 				<Button type="submit" size="sm" disabled={saving} data-testid="wf-share-submit">
-					{saving ? 'Saving…' : 'Save'}
+					{saving ? irisT("Saving…", $irisLocale) : irisT("Save", $irisLocale)}
 				</Button>
 			</Dialog.Footer>
 		</form>

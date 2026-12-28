@@ -124,19 +124,19 @@
 <Dialog bind:open>
 	<DialogContent class="max-w-xl">
 		<DialogHeader>
-			<DialogTitle>Publish “{sitrep?.title ?? 'SitRep'}”</DialogTitle>
+			<DialogTitle>{irisT("Publish “", $irisLocale)}{sitrep?.title ?? irisT("SitRep", $irisLocale)}”</DialogTitle>
 			<DialogDescription>
-				Posts it to the war-room stream. It stays editable — publishing just marks the state.
+				{irisT("Posts it to the war-room stream. It stays editable — publishing just marks the state.", $irisLocale)}
 			</DialogDescription>
 		</DialogHeader>
 
 		{#if shared}
 			<div class="py-2">
 				<p class="mb-1 text-2xs font-semibold uppercase tracking-wider text-muted-foreground">
-					Shared to cases
+					{irisT("Shared to cases", $irisLocale)}
 				</p>
 				{#if shared.length === 0}
-					<p class="text-sm text-muted-foreground">No case received a copy.</p>
+					<p class="text-sm text-muted-foreground">{irisT("No case received a copy.", $irisLocale)}</p>
 				{:else}
 					<ul class="flex max-h-[45vh] flex-col gap-1 overflow-y-auto" aria-label={irisT("Share results", $irisLocale)}>
 						{#each shared as r (r.case_id)}
@@ -175,27 +175,26 @@
 		{:else}
 			<div class="flex flex-col gap-3 py-2">
 				<div class="flex flex-col gap-2">
-					<Label class="text-xs font-medium text-muted-foreground">Also share to cases</Label>
+					<Label class="text-xs font-medium text-muted-foreground">{irisT("Also share to cases", $irisLocale)}</Label>
 					<RadioGroup.Root bind:value={mode} class="flex flex-col gap-2">
 						<div class="flex items-center space-x-2">
 							<RadioGroup.Item value="none" id="sitrep-share-none" />
-							<Label for="sitrep-share-none">Don't share</Label>
+							<Label for="sitrep-share-none">{irisT("Don't share", $irisLocale)}</Label>
 						</div>
 						<div class="flex items-center space-x-2">
 							<RadioGroup.Item value="all" id="sitrep-share-all" />
 							<Label for="sitrep-share-all">
-								All attached cases {loadingCases ? '' : `(${cases.length})`}
+								{irisT("All attached cases", $irisLocale)} {loadingCases ? '' : `(${cases.length})`}
 							</Label>
 						</div>
 						<div class="flex items-center space-x-2">
 							<RadioGroup.Item value="select" id="sitrep-share-select" />
-							<Label for="sitrep-share-select">Selected cases</Label>
+							<Label for="sitrep-share-select">{irisT("Selected cases", $irisLocale)}</Label>
 						</div>
 					</RadioGroup.Root>
 					{#if mode !== 'none'}
 						<p class="text-xs text-muted-foreground">
-							Each case gets a plain note copy of this SitRep under “War room · …”. You need full
-							access to a case to share into it.
+							{irisT("Each case gets a plain note copy of this SitRep under “War room · …”. You need full\n\t\t\t\t\t\t\taccess to a case to share into it.", $irisLocale)}
 						</p>
 					{/if}
 				</div>
@@ -208,7 +207,7 @@
 							{/each}
 						</div>
 					{:else if cases.length === 0}
-						<p class="text-sm text-muted-foreground">No cases are attached to this war room.</p>
+						<p class="text-sm text-muted-foreground">{irisT("No cases are attached to this war room.", $irisLocale)}</p>
 					{:else}
 						<ul
 							class="flex max-h-[35vh] flex-col gap-0.5 overflow-y-auto rounded-md border p-1"
@@ -244,8 +243,7 @@
 					>
 						<TriangleAlert class="mt-0.5 h-4 w-4 shrink-0" />
 						<span>
-							These cases belong to {customers.length} customers ({customers.join(', ')}). Each copy
-							carries the full SitRep, so every case will see the others' content.
+							{irisT("These cases belong to", $irisLocale)} {customers.length} {irisT("customers (", $irisLocale)}{customers.join(', ')}{irisT("). Each copy\n\t\t\t\t\t\t\tcarries the full SitRep, so every case will see the others' content.", $irisLocale)}
 						</span>
 					</div>
 				{/if}
@@ -254,7 +252,7 @@
 				<Button variant="ghost" onclick={() => (open = false)} disabled={publishing}>{irisT("Cancel", $irisLocale)}</Button>
 				<Button onclick={submit} disabled={!canSubmit}>
 					<Send class="mr-1 h-3.5 w-3.5" />
-					{publishing ? 'Publishing…' : 'Publish'}
+					{publishing ? irisT("Publishing…", $irisLocale) : irisT("Publish", $irisLocale)}
 				</Button>
 			</DialogFooter>
 		{/if}

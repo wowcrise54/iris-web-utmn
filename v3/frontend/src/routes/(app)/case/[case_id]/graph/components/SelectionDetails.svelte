@@ -79,7 +79,7 @@
 <div class="space-y-3 p-4">
 	<header>
 		<h2 class="text-sm font-semibold">
-			{nodes.length} object{nodes.length === 1 ? '' : 's'}{edges.length
+			{nodes.length} {irisT("object", $irisLocale)}{nodes.length === 1 ? '' : 's'}{edges.length
 				? `, ${edges.length} relation${edges.length === 1 ? '' : 's'}`
 				: ''} {irisT("selected", $irisLocale)}
 		</h2>
@@ -105,7 +105,7 @@
 			disabled={!nodes.length}
 			onclick={() => graph.togglePin(nodeKeys)}
 		>
-			<PinIcon class="mr-1 h-3 w-3" />Pin / unpin
+			<PinIcon class="mr-1 h-3 w-3" />{irisT("Pin / unpin", $irisLocale)}
 		</Button>
 		<Button
 			size="xs"
@@ -113,7 +113,7 @@
 			disabled={!graph.selection.length}
 			onclick={() => graph.fit(graph.selection)}
 		>
-			<CrosshairIcon class="mr-1 h-3 w-3" />Zoom to
+			<CrosshairIcon class="mr-1 h-3 w-3" />{irisT("Zoom to", $irisLocale)}
 		</Button>
 		{#if canEdit}
 			<Button
@@ -122,7 +122,7 @@
 				disabled={!nodes.length}
 				onclick={() => actions.bulk('task', nodeKeys)}
 			>
-				<ListTodoIcon class="mr-1 h-3 w-3" />Create task
+				<ListTodoIcon class="mr-1 h-3 w-3" />{irisT("Create task", $irisLocale)}
 			</Button>
 			<Button
 				size="xs"
@@ -130,7 +130,7 @@
 				disabled={!hasTaggable}
 				onclick={() => actions.bulk('tag', nodeKeys)}
 			>
-				<TagIcon class="mr-1 h-3 w-3" />Add tag
+				<TagIcon class="mr-1 h-3 w-3" />{irisT("Add tag", $irisLocale)}
 			</Button>
 			<Button
 				size="xs"
@@ -138,7 +138,7 @@
 				disabled={!hasAssets}
 				onclick={() => actions.bulk('flag', nodeKeys)}
 			>
-				<FlagIcon class="mr-1 h-3 w-3" />Flag assets
+				<FlagIcon class="mr-1 h-3 w-3" />{irisT("Flag assets", $irisLocale)}
 			</Button>
 			{#if storedEdges.length}
 				<Button
@@ -147,7 +147,7 @@
 					class="col-span-2"
 					onclick={() => actions.deleteEdges(storedEdges)}
 				>
-					<Trash2Icon class="mr-1 h-3 w-3" />{irisT("Delete", $irisLocale)} {storedEdges.length} relation{storedEdges.length ===
+					<Trash2Icon class="mr-1 h-3 w-3" />{irisT("Delete", $irisLocale)} {storedEdges.length} {irisT("relation", $irisLocale)}{storedEdges.length ===
 					1
 						? ''
 						: 's'}
@@ -161,10 +161,10 @@
 			href={timelineEventsUrl(graph.caseId, eventIds)}
 			class="inline-flex items-center gap-1 text-xs text-primary underline-offset-2 hover:underline"
 		>
-			<SquareArrowOutUpRightIcon class="h-3 w-3" />Open the {eventIds.length} supporting event{eventIds.length >
+			<SquareArrowOutUpRightIcon class="h-3 w-3" />{irisT("Open the", $irisLocale)} {eventIds.length} {irisT("supporting event", $irisLocale)}{eventIds.length >
 			1
 				? 's'
-				: ''} in the timeline
+				: ''} {irisT("in the timeline", $irisLocale)}
 		</a>
 	{/if}
 

@@ -71,7 +71,7 @@
 								value={addData.ioc_type_id ? String(addData.ioc_type_id) : ''}
 								options={iocTypeOptions}
 								placeholder={irisT("Select type", $irisLocale)}
-								searchPlaceholder="Search type..."
+								searchPlaceholder={irisT("Search type...", $irisLocale)}
 								onChange={(value) => updateField('ioc_type_id', Number(value))}
 							/>
 						</div>
@@ -93,7 +93,7 @@
 								value={addData.ioc_tlp_id ? String(addData.ioc_tlp_id) : ''}
 								options={tlpOptions}
 								placeholder={irisT("Select TLP", $irisLocale)}
-								searchPlaceholder="Search TLP..."
+								searchPlaceholder={irisT("Search TLP...", $irisLocale)}
 								onChange={(value) => updateField('ioc_tlp_id', Number(value))}
 							/>
 						</div>

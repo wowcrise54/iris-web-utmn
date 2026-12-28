@@ -193,7 +193,7 @@
 				filter={searchTerm}
 				rootLabel="War room"
 				withAddDialogs
-				emptyMessage="Drop a file to stash a war-room-level artefact."
+				emptyMessage={irisT("Drop a file to stash a war-room-level artefact.", $irisLocale)}
 			/>
 		</section>
 

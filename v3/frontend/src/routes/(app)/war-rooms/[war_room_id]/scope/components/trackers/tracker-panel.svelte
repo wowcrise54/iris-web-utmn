@@ -165,7 +165,7 @@
 	const warnTimeline = (summary: TrackerTimelineSummary | undefined) => {
 		const warning = trackerTimelineWarning(summary);
 		if (warning)
-			toast({ title: 'Timelines partly updated', description: warning, variant: 'warning' });
+			toast({ title: irisT("Timelines partly updated", $irisLocale), description: warning, variant: 'warning' });
 	};
 
 	// Only the id: the store replaces the tracker object on every reload,
@@ -330,7 +330,7 @@
 				}
 				if (res.status !== 403) {
 					toast({
-						title: 'Could not save the change',
+						title: irisT("Could not save the change", $irisLocale),
 						description: errorMessage(res, 'The server refused the request.'),
 						variant: 'destructive'
 					});
@@ -378,7 +378,7 @@
 		flipStep(key, stepId, !on);
 		if (res.status !== 403) {
 			toast({
-				title: 'Could not save the change',
+				title: irisT("Could not save the change", $irisLocale),
 				description: errorMessage(res, 'The server refused the request.'),
 				variant: 'destructive'
 			});
@@ -420,7 +420,7 @@
 			}
 			if (res.status !== 403) {
 				toast({
-					title: 'Could not move the row',
+					title: irisT("Could not move the row", $irisLocale),
 					description: errorMessage(res, 'The server refused the request.'),
 					variant: 'destructive'
 				});
@@ -562,7 +562,7 @@
 			store.dropTracker(tracker.id);
 		} else if (res.status !== 403) {
 			toast({
-				title: 'Could not delete the tracker',
+				title: irisT("Could not delete the tracker", $irisLocale),
 				description: errorMessage(res, 'The server refused the request.'),
 				variant: 'destructive'
 			});
@@ -571,7 +571,7 @@
 
 	const move = async (delta: -1 | 1) => {
 		if (!(await store.move(tracker.id, delta))) {
-			toast({ title: 'Could not move the tracker', variant: 'destructive' });
+			toast({ title: irisT("Could not move the tracker", $irisLocale), variant: 'destructive' });
 		}
 	};
 
@@ -631,8 +631,8 @@
 			});
 		} else {
 			toast({
-				title: 'Could not copy',
-				description: 'The browser refused access to the clipboard.',
+				title: irisT("Could not copy", $irisLocale),
+				description: irisT("The browser refused access to the clipboard.", $irisLocale),
 				variant: 'destructive'
 			});
 			return;
@@ -648,7 +648,7 @@
 			<div class="min-w-0">
 				<h3 class="truncate text-sm font-semibold">{tracker.name}</h3>
 				<p class="text-2xs text-muted-foreground">
-					{sourceLabel}{tracker.source === 'manual' ? ' rows' : ' (mirrored)'}
+					{sourceLabel}{tracker.source === 'manual' ? irisT(" rows", $irisLocale) : irisT(" (mirrored)", $irisLocale)}
 					{#if tracker.description}· {tracker.description}{/if}
 				</p>
 			</div>
@@ -668,7 +668,7 @@
 					onclick={() => (addOpen = true)}
 					data-testid="tracker-add-rows"
 				>
-					<Plus class="h-3.5 w-3.5" /> Add rows
+					<Plus class="h-3.5 w-3.5" /> {irisT("Add rows", $irisLocale)}
 				</Button>
 			{/if}
 			<Button
@@ -678,7 +678,7 @@
 				disabled={refreshing}
 				onclick={refresh}
 				aria-label={irisT("Refresh the rows", $irisLocale)}
-				title="Refresh the rows"
+				title={irisT("Refresh the rows", $irisLocale)}
 				data-testid="tracker-refresh"
 			>
 				<RefreshCw class="h-3.5 w-3.5 {refreshing ? 'animate-spin' : ''}" />
@@ -703,10 +703,10 @@
 					</DropdownMenu.Trigger>
 					<DropdownMenu.Content align="end" class="min-w-[200px]">
 						<DropdownMenu.Item onclick={() => store.openForm(tracker)} data-testid="tracker-edit">
-							<Pencil class="mr-2 h-3.5 w-3.5" /> Edit tracker…
+							<Pencil class="mr-2 h-3.5 w-3.5" /> {irisT("Edit tracker…", $irisLocale)}
 						</DropdownMenu.Item>
 						<DropdownMenu.Item onclick={() => (store.stepsOpen = true)}>
-							Manage steps…
+							{irisT("Manage steps…", $irisLocale)}
 						</DropdownMenu.Item>
 						{#if tracker.timeline_sync?.mode === 'state'}
 							<DropdownMenu.Item
@@ -714,7 +714,7 @@
 								onclick={syncTimeline}
 								data-testid="tracker-timeline-sync"
 							>
-								<CalendarClock class="mr-2 h-3.5 w-3.5" /> Write state to timelines
+								<CalendarClock class="mr-2 h-3.5 w-3.5" /> {irisT("Write state to timelines", $irisLocale)}
 							</DropdownMenu.Item>
 						{:else if timelineBackfill > 0}
 							<DropdownMenu.Item
@@ -723,24 +723,24 @@
 								data-testid="tracker-timeline-backfill"
 							>
 								<CalendarClock class="mr-2 h-3.5 w-3.5" />
-								Write {timelineBackfill}
-								{timelineBackfill === 1 ? 'past change' : 'past changes'} to timelines
+								{irisT("Write", $irisLocale)} {timelineBackfill}
+								{timelineBackfill === 1 ? irisT("past change", $irisLocale) : irisT("past changes", $irisLocale)} {irisT("to timelines", $irisLocale)}
 							</DropdownMenu.Item>
 						{/if}
 						<DropdownMenu.Separator />
 						<DropdownMenu.Item disabled={index <= 0} onclick={() => move(-1)}>
-							<ArrowLeft class="mr-2 h-3.5 w-3.5" /> Move left
+							<ArrowLeft class="mr-2 h-3.5 w-3.5" /> {irisT("Move left", $irisLocale)}
 						</DropdownMenu.Item>
 						<DropdownMenu.Item
 							disabled={index < 0 || index >= store.trackers.length - 1}
 							onclick={() => move(1)}
 						>
-							<ArrowRight class="mr-2 h-3.5 w-3.5" /> Move right
+							<ArrowRight class="mr-2 h-3.5 w-3.5" /> {irisT("Move right", $irisLocale)}
 						</DropdownMenu.Item>
 						{#if isAdmin}
 							<DropdownMenu.Separator />
 							<DropdownMenu.Item onclick={() => store.openSaveTemplate(tracker.id)}>
-								Save as template…
+								{irisT("Save as template…", $irisLocale)}
 							</DropdownMenu.Item>
 						{/if}
 						<DropdownMenu.Separator />
@@ -749,7 +749,7 @@
 							onclick={() => (deleteTrackerOpen = true)}
 							data-testid="tracker-delete"
 						>
-							<Trash2 class="mr-2 h-3.5 w-3.5" /> Delete tracker…
+							<Trash2 class="mr-2 h-3.5 w-3.5" /> {irisT("Delete tracker…", $irisLocale)}
 						</DropdownMenu.Item>
 					</DropdownMenu.Content>
 				</DropdownMenu.Root>
@@ -779,8 +779,8 @@
 				aria-label={irisT("Board view", $irisLocale)}
 				aria-pressed={view === 'board'}
 				title={canWrite
-					? 'Board view — drag a card to another step to move it'
-					: 'Board view — one column per step'}
+					? irisT("Board view — drag a card to another step to move it", $irisLocale)
+					: irisT("Board view — one column per step", $irisLocale)}
 				data-testid="tracker-view-board"
 			>
 				<Columns3 class="h-4 w-4" />
@@ -792,7 +792,7 @@
 			/>
 			<Input
 				class="h-8 w-56 pl-7 text-xs"
-				placeholder="Search rows…"
+				placeholder={irisT("Search rows…", $irisLocale)}
 				bind:value={q}
 				aria-label={irisT("Search rows", $irisLocale)}
 				data-testid="tracker-search"
@@ -849,7 +849,7 @@
 					onclick={() => (stepFilter = stepFilter === 'none' ? null : 'none')}
 					data-testid="tracker-step-filter-none"
 				>
-					No step <span class="tabular-nums">{counts.none}</span>
+					{irisT("No step", $irisLocale)} <span class="tabular-nums">{counts.none}</span>
 				</button>
 			</div>
 		{/if}
@@ -883,7 +883,7 @@
 					disabled={bulkBusy || filterSteps.length === 0}
 					data-testid="tracker-bulk-remove"
 				>
-					<X class="h-3.5 w-3.5" /> Remove step
+					<X class="h-3.5 w-3.5" /> {irisT("Remove step", $irisLocale)}
 				</DropdownMenu.Trigger>
 				<DropdownMenu.Content align="start">
 					{#each filterSteps as s (s.id)}
@@ -901,7 +901,7 @@
 					disabled={bulkBusy}
 					onclick={() => openFlag(flagRows)}
 				>
-					Flags…
+					{irisT("Flags…", $irisLocale)}
 				</Button>
 			{/if}
 			{#if isManual}
@@ -929,7 +929,7 @@
 
 	{#if truncated}
 		<p class="text-2xs text-amber-700 dark:text-amber-300">
-			{irisT("Only the first", $irisLocale)} {rows.length} rows are listed.
+			{irisT("Only the first", $irisLocale)} {rows.length} {irisT("rows are listed.", $irisLocale)}
 		</p>
 	{/if}
 
@@ -942,19 +942,19 @@
 	{:else if rows.length === 0}
 		<div class="rounded-md border border-dashed py-10 text-center text-sm text-muted-foreground">
 			{#if isManual}
-				No row yet.
+				{irisT("No row yet.", $irisLocale)}
 				{#if canWrite}
 					<button type="button" class="underline" onclick={() => (addOpen = true)}>
-						Add rows
+						{irisT("Add rows", $irisLocale)}
 					</button>
 				{/if}
 			{:else}
-				The war room has no {sourceLabel?.toLowerCase()} {irisT("yet.", $irisLocale)}
+				{irisT("The war room has no", $irisLocale)} {sourceLabel?.toLowerCase()} {irisT("yet.", $irisLocale)}
 			{/if}
 		</div>
 	{:else if view === 'board'}
 		{#if q.trim() && filtered.length === 0}
-			<p class="py-8 text-center text-xs text-muted-foreground">No row matches the search.</p>
+			<p class="py-8 text-center text-xs text-muted-foreground">{irisT("No row matches the search.", $irisLocale)}</p>
 		{:else}
 			<TrackerBoard
 				rows={sorted}
@@ -1002,7 +1002,7 @@
 							onSort={sortBy}
 						/>
 						{#if tracker.show_asset_flags}
-							<th class="{TH} min-w-32">Flags</th>
+							<th class="{TH} min-w-32">{irisT("Flags", $irisLocale)}</th>
 						{/if}
 						{#each tracker.columns as c (c.key)}
 							<TrackerSortHeader
@@ -1064,7 +1064,7 @@
 						{:else}
 							<tr>
 								<td colspan="99" class="py-8 text-center text-xs text-muted-foreground">
-									No row matches the filters.
+									{irisT("No row matches the filters.", $irisLocale)}
 								</td>
 							</tr>
 						{/each}
@@ -1074,7 +1074,7 @@
 						{:else}
 							<tr>
 								<td colspan="99" class="py-8 text-center text-xs text-muted-foreground">
-									No row matches the filters.
+									{irisT("No row matches the filters.", $irisLocale)}
 								</td>
 							</tr>
 						{/each}
@@ -1085,7 +1085,7 @@
 		{#if filtered.length > visible.length}
 			<div class="flex justify-center">
 				<Button variant="outline" size="sm" onclick={() => (shownCount += PAGE)}>
-					Show more ({filtered.length - visible.length} left)
+					{irisT("Show more (", $irisLocale)}{filtered.length - visible.length} {irisT("left)", $irisLocale)}
 				</Button>
 			</div>
 		{/if}
@@ -1194,7 +1194,7 @@
 						size="icon"
 						class="h-7 w-7"
 						aria-label={irisT("Rename {value1}", $irisLocale, { value1: (trackerRowLabel(row)) })}
-						title="Rename the row"
+						title={irisT("Rename the row", $irisLocale)}
 						disabled={busy}
 						onclick={() => askRename(row)}
 						data-testid="tracker-row-rename"
@@ -1208,7 +1208,7 @@
 						size="icon"
 						class="h-7 w-7 text-destructive hover:text-destructive"
 						aria-label={irisT("Delete {value1}", $irisLocale, { value1: (trackerRowLabel(row)) })}
-						title="Delete the row"
+						title={irisT("Delete the row", $irisLocale)}
 						onclick={() => askDeleteRows([row])}
 						data-testid="tracker-row-delete"
 					>
@@ -1283,7 +1283,7 @@
 		message={isManual
 			? irisT("Its rows, their steps, notes, values and history are deleted. The war-room items themselves are not touched.", $irisLocale)
 			: irisT("The steps, notes, values and history of its rows are deleted. The war-room items themselves are not touched.", $irisLocale)}
-		confirmText="Delete tracker"
+		confirmText={irisT("Delete tracker", $irisLocale)}
 		onConfirm={removeTracker}
 	/>
 
@@ -1293,7 +1293,7 @@
 			? `Delete the row "${trackerRowLabel(deleteRows[0])}"?`
 			: `Delete ${deleteRows.length} rows?`}
 		message={irisT("Their steps, notes, values and history are deleted.", $irisLocale)}
-		confirmText="Delete"
+		confirmText={irisT("Delete", $irisLocale)}
 		onConfirm={removeRows}
 	/>
 {/if}

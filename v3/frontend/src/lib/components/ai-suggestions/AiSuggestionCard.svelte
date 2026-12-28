@@ -259,7 +259,7 @@
 						</span>
 					{/if}
 					{#if confidence}
-						<span class={cn(chip, 'tabular-nums text-muted-foreground')} title="Confidence">
+						<span class={cn(chip, 'tabular-nums text-muted-foreground')} title={irisT("Confidence", $irisLocale)}>
 							{confidence}
 						</span>
 					{/if}
@@ -301,7 +301,7 @@
 					{:else if entityText}
 						<span class="font-medium">{entityText}</span>
 					{:else}
-						<span class="italic opacity-70">No entity</span>
+						<span class="italic opacity-70">{irisT("No entity", $irisLocale)}</span>
 					{/if}
 				</span>
 			{/if}
@@ -318,7 +318,7 @@
 				<div class={cn('flex shrink-0 items-center justify-end gap-1', showEntity && 'w-28')}>
 					{#if isOpen && isInfoRequest}
 						<Button size="xs" class="h-6 px-2" onclick={toggleAnswer} disabled={busy}>
-							{showAnswer ? 'Hide form' : 'Answer'}
+							{showAnswer ? irisT("Hide form", $irisLocale) : irisT("Answer", $irisLocale)}
 						</Button>
 					{:else if canAccept}
 						<Button
@@ -331,7 +331,7 @@
 								: undefined}
 						>
 							<CheckIcon />
-							{isBundle && pendingActions.length > 1 ? `Accept ${pendingActions.length}` : 'Accept'}
+							{isBundle && pendingActions.length > 1 ? `Accept ${pendingActions.length}` : irisT("Accept", $irisLocale)}
 						</Button>
 					{/if}
 					{#if canDismiss}
@@ -339,7 +339,7 @@
 							size="xs"
 							variant="ghost"
 							class="h-6 w-6 p-0"
-							title={isDryRun ? 'Clear this dry-run suggestion' : 'Dismiss'}
+							title={isDryRun ? irisT("Clear this dry-run suggestion", $irisLocale) : irisT("Dismiss", $irisLocale)}
 							aria-label={isDryRun ? irisT("Clear", $irisLocale) : irisT("Dismiss", $irisLocale)}
 							onclick={() => ((note = ''), (dismissOpen = true))}
 							disabled={busy}
@@ -364,18 +364,18 @@
 		>
 			<div class="flex flex-wrap items-center gap-x-2 gap-y-0.5 text-2xs text-muted-foreground">
 				<span class="font-medium uppercase tracking-wide">{kind.label}</span>
-				{#if confidence}<span>{confidence} confidence</span>{/if}
+				{#if confidence}<span>{confidence} {irisT("confidence", $irisLocale)}</span>{/if}
 				{#if suggestion.workflow_name}
-					<span class="truncate">· From {suggestion.workflow_name}</span>
+					<span class="truncate">{irisT("· From", $irisLocale)} {suggestion.workflow_name}</span>
 				{/if}
 				{#if suggestion.created_at}<span>· {fmt(suggestion.created_at)}</span>{/if}
 				{#if runHref}
 					<a
 						href={runHref}
 						class="inline-flex items-center gap-0.5 font-medium text-primary hover:underline"
-						title="Open the run that produced this suggestion"
+						title={irisT("Open the run that produced this suggestion", $irisLocale)}
 					>
-						Why?
+						{irisT("Why?", $irisLocale)}
 						<ExternalLinkIcon size={10} />
 					</a>
 				{/if}
@@ -393,14 +393,14 @@
 							<span title={suggestion.entity_title}>· {suggestion.entity_title}</span>
 						{/if}
 					{:else}
-						Not about a specific alert, case or war room
+						{irisT("Not about a specific alert, case or war room", $irisLocale)}
 					{/if}
 				</div>
 			{/if}
 
 			{#if isDryRun}
 				<p class="text-2xs text-amber-700 dark:text-amber-300">
-					Produced by a dry run: shown for review only, nothing can be accepted.
+					{irisT("Produced by a dry run: shown for review only, nothing can be accepted.", $irisLocale)}
 				</p>
 			{/if}
 
@@ -417,7 +417,7 @@
 
 			{#if refs.length > 0}
 				<div class="flex flex-wrap items-center gap-1 text-2xs">
-					<span class="text-muted-foreground">Related:</span>
+					<span class="text-muted-foreground">{irisT("Related:", $irisLocale)}</span>
 					{#each refs as r (r.key)}
 						<a
 							href={r.href}
@@ -438,7 +438,7 @@
 					<div class="flex items-center gap-1.5 text-2xs text-muted-foreground">
 						<WrenchIcon size={12} class="shrink-0" />
 						<span class="font-medium uppercase tracking-wide">
-							{actions.length === 1 ? 'Proposed action' : `${actions.length} proposed actions`}
+							{actions.length === 1 ? irisT("Proposed action", $irisLocale) : `${actions.length} proposed actions`}
 						</span>
 						{#if isBundle && canAccept && pendingActions.length > 1}
 							<span class="ml-auto flex items-center gap-1">
@@ -450,7 +450,7 @@
 									disabled={busy || selectedIds.length === 0}
 									data-testid="ai-suggestion-accept-selected"
 								>
-									Accept selected ({selectedIds.length})
+									{irisT("Accept selected (", $irisLocale)}{selectedIds.length})
 								</Button>
 								<Button
 									size="xs"
@@ -460,7 +460,7 @@
 									data-testid="ai-suggestion-accept-all"
 								>
 									<CheckIcon />
-									Accept all ({pendingActions.length})
+									{irisT("Accept all (", $irisLocale)}{pendingActions.length})
 								</Button>
 							</span>
 						{/if}
@@ -503,8 +503,7 @@
 					{/if}
 					{#if suggestion.resolution_hidden}
 						<div class="mt-0.5 italic" data-testid="ai-suggestion-resolution-hidden">
-							{suggestion.kind === 'info_request' ? 'The answer' : 'The result'} is visible only to whoever
-							resolved it.
+							{suggestion.kind === 'info_request' ? irisT("The answer", $irisLocale) : irisT("The result", $irisLocale)} {irisT("is visible only to whoever\n\t\t\t\t\t\t\tresolved it.", $irisLocale)}
 						</div>
 					{/if}
 					{#if suggestion.answer != null || suggestion.result != null}
@@ -518,7 +517,7 @@
 								size={11}
 								class="transition-transform {showResult ? 'rotate-90' : ''}"
 							/>
-							{suggestion.answer != null ? 'Answer' : 'Result'}
+							{suggestion.answer != null ? irisT("Answer", $irisLocale) : irisT("Result", $irisLocale)}
 						</button>
 						{#if showResult}
 							<pre
@@ -538,16 +537,15 @@
 		<Dialog.Header>
 			<Dialog.Title>
 				{isBundle && pendingActions.length > 1
-					? 'Run these actions as you?'
-					: 'Run this action as you?'}
+					? irisT("Run these actions as you?", $irisLocale)
+					: irisT("Run this action as you?", $irisLocale)}
 			</Dialog.Title>
 			<Dialog.Description>
-				Accepting runs {isBundle && pendingActions.length > 1
-					? 'the ticked actions, in order,'
-					: 'the action below'}
-				with your own permissions, as
-				<span class="font-medium text-foreground">{actingAs}</span>. It is recorded in the activity
-				log under your name.
+				{irisT("Accepting runs", $irisLocale)} {isBundle && pendingActions.length > 1
+					? irisT("the ticked actions, in order,", $irisLocale)
+					: irisT("the action below", $irisLocale)}
+				{irisT("with your own permissions, as", $irisLocale)}
+				<span class="font-medium text-foreground">{actingAs}</span>{irisT(". It is recorded in the activity\n\t\t\t\tlog under your name.", $irisLocale)}
 			</Dialog.Description>
 		</Dialog.Header>
 		<div class="flex min-w-0 flex-col gap-2 text-sm">
@@ -565,12 +563,12 @@
 			</div>
 			{#if isBundle && toRun.length < pendingActions.length}
 				<p class="text-2xs text-muted-foreground">
-					{irisT("The", $irisLocale)} {pendingActions.length - toRun.length} unticked
-					{pendingActions.length - toRun.length === 1 ? 'action is' : 'actions are'} skipped.
+					{irisT("The", $irisLocale)} {pendingActions.length - toRun.length} {irisT("unticked", $irisLocale)}
+					{pendingActions.length - toRun.length === 1 ? irisT("action is", $irisLocale) : irisT("actions are", $irisLocale)} {irisT("skipped.", $irisLocale)}
 				</p>
 			{/if}
 			<label class="flex flex-col gap-1">
-				<span class="text-xs text-muted-foreground">Note (optional)</span>
+				<span class="text-xs text-muted-foreground">{irisT("Note (optional)", $irisLocale)}</span>
 				<Textarea rows={2} bind:value={note} disabled={busy} />
 			</label>
 		</div>
@@ -581,7 +579,7 @@
 				disabled={busy || toRun.length === 0}
 				data-testid="ai-suggestion-run"
 			>
-				{busy ? 'Running…' : toRun.length > 1 ? `Run ${toRun.length} as me` : 'Run as me'}
+				{busy ? irisT("Running…", $irisLocale) : toRun.length > 1 ? `Run ${toRun.length} as me` : irisT("Run as me", $irisLocale)}
 			</Button>
 		</Dialog.Footer>
 	</Dialog.Content>
@@ -590,18 +588,18 @@
 <Dialog.Root bind:open={dismissOpen}>
 	<Dialog.Content class="sm:max-w-md">
 		<Dialog.Header>
-			<Dialog.Title>{isDryRun ? 'Clear dry-run suggestion' : 'Dismiss suggestion'}</Dialog.Title>
+			<Dialog.Title>{isDryRun ? irisT("Clear dry-run suggestion", $irisLocale) : irisT("Dismiss suggestion", $irisLocale)}</Dialog.Title>
 			<Dialog.Description>{suggestion.title}</Dialog.Description>
 		</Dialog.Header>
 		<label class="flex flex-col gap-1 text-sm">
-			<span class="text-xs text-muted-foreground">Note (optional)</span>
-			<Textarea rows={3} bind:value={note} disabled={busy} placeholder="Why it does not apply" />
+			<span class="text-xs text-muted-foreground">{irisT("Note (optional)", $irisLocale)}</span>
+			<Textarea rows={3} bind:value={note} disabled={busy} placeholder={irisT("Why it does not apply", $irisLocale)} />
 		</label>
 		<Dialog.Footer>
 			<Button variant="outline" onclick={() => (dismissOpen = false)} disabled={busy}>{irisT("Cancel", $irisLocale)}</Button
 			>
 			<Button variant="destructive" onclick={dismiss} disabled={busy}>
-				{busy ? 'Dismissing…' : isDryRun ? 'Clear' : 'Dismiss'}
+				{busy ? irisT("Dismissing…", $irisLocale) : isDryRun ? irisT("Clear", $irisLocale) : irisT("Dismiss", $irisLocale)}
 			</Button>
 		</Dialog.Footer>
 	</Dialog.Content>

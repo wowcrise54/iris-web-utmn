@@ -230,7 +230,7 @@
 		if (!(await caseIocs.removeIoc(iocId, { fetch }))) {
 			toast({
 				title: irisT("Failed to delete IOC", $irisLocale),
-				description: caseIocs.mutation.error ?? 'The IOC is still in this case.',
+				description: caseIocs.mutation.error ?? irisT("The IOC is still in this case.", $irisLocale),
 				variant: 'destructive'
 			});
 

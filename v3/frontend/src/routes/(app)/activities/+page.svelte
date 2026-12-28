@@ -181,7 +181,7 @@
 				envelope = null;
 				toast({
 					title: irisT("Failed to load activities", $irisLocale),
-					description: res.error?.message ?? 'Unknown error',
+					description: res.error?.message ?? irisT("Unknown error", $irisLocale),
 					variant: 'destructive'
 				});
 			}

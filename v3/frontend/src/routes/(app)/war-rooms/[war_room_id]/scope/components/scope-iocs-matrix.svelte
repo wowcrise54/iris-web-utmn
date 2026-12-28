@@ -116,7 +116,7 @@
 				<th class={TH}>{irisT("Value", $irisLocale)}</th>
 				<th class={TH}>{irisT("Type", $irisLocale)}</th>
 				<th class={TH}>{irisT("TLP", $irisLocale)}</th>
-				<th class={`${TH} text-center`} title="IOCs the war room holds itself, without any case">
+				<th class={`${TH} text-center`} title={irisT("IOCs the war room holds itself, without any case", $irisLocale)}>
 					{irisT("War room", $irisLocale)}
 				</th>
 				{#if columns}
@@ -187,7 +187,7 @@
 								aria-label={irisT("Held by the war room", $irisLocale)}
 								title={row.room.created_by_name
 									? `Held by the war room — added by ${row.room.created_by_name}`
-									: 'Held by the war room'}
+									: irisT("Held by the war room", $irisLocale)}
 								data-testid="scope-ioc-room"
 							>
 								<Check class="h-4 w-4" strokeWidth={3} aria-hidden="true" />
@@ -263,7 +263,7 @@
 										class="h-7 w-7 text-muted-foreground"
 										onclick={() => onPush(row, missingCaseIds(row.caseIds, cases))}
 										aria-label={irisT("Push {value1} to the {value2} cases missing it", $irisLocale, { value1: (row.first.ioc_value), value2: (gapCount) })}
-										title="Push to cases missing it"
+										title={irisT("Push to cases missing it", $irisLocale)}
 									>
 										<Send class="h-3.5 w-3.5" />
 									</Button>
@@ -277,8 +277,8 @@
 										disabled={removingKey !== null}
 										aria-label={irisT("Remove {value1} from the war room", $irisLocale, { value1: (row.first.ioc_value) })}
 										title={row.items.length
-											? 'Remove from the war room (the cases keep their copy)'
-											: 'Remove from the war room'}
+											? irisT("Remove from the war room (the cases keep their copy)", $irisLocale)
+											: irisT("Remove from the war room", $irisLocale)}
 										data-testid="scope-ioc-room-remove"
 									>
 										{#if removingKey === row.key}
@@ -299,7 +299,7 @@
 						colspan={(columns ? cases.length : 1) + 7}
 						class="p-6 text-center text-sm text-muted-foreground"
 					>
-						No IOC matches.
+						{irisT("No IOC matches.", $irisLocale)}
 					</td>
 				</tr>
 			{/if}

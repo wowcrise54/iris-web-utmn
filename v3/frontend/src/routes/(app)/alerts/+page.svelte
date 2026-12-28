@@ -990,8 +990,8 @@
 
 			if (!matching) {
 				toast({
-					title: 'Failed to select every alert matching this search',
-					description: 'The selection still only holds what was ticked.',
+					title: irisT("Failed to select every alert matching this search", $irisLocale),
+					description: irisT("The selection still only holds what was ticked.", $irisLocale),
 					variant: 'destructive'
 				});
 				return;
@@ -1016,8 +1016,8 @@
 	): Promise<T | null> {
 		if (bulkProgress) {
 			toast({
-				title: 'Another bulk action is still running',
-				description: 'Try again once it is done.',
+				title: irisT("Another bulk action is still running", $irisLocale),
+				description: irisT("Try again once it is done.", $irisLocale),
 				variant: 'destructive'
 			});
 			return null;
@@ -1050,7 +1050,7 @@
 
 		toast({
 			title: `Failed to ${action} ${failed} of ${total} alert${total === 1 ? '' : 's'}`,
-			description: 'The others went through.',
+			description: irisT("The others went through.", $irisLocale),
 			variant: 'destructive'
 		});
 	};
@@ -1104,7 +1104,7 @@
 		if (!removed) {
 			toast({
 				title: irisT("Failed to delete saved filter", $irisLocale),
-				description: alerts.mutation.error ?? 'The filter is still available.',
+				description: alerts.mutation.error ?? irisT("The filter is still available.", $irisLocale),
 				variant: 'destructive'
 			});
 
@@ -1652,14 +1652,14 @@
 		<DropdownMenuTrigger disabled={bulkBusy}>
 			{#snippet child({ props })}
 				<Button {...props} variant="outline" size="xs" disabled={bulkBusy}>
-					Assign
+					{irisT("Assign", $irisLocale)}
 					<ChevronDownIcon size="14" />
 				</Button>
 			{/snippet}
 		</DropdownMenuTrigger>
 
 		<DropdownMenuContent align="end">
-			<DropdownMenuItem onclick={assignSelectedToCurrentUser}>Assign to me</DropdownMenuItem>
+			<DropdownMenuItem onclick={assignSelectedToCurrentUser}>{irisT("Assign to me", $irisLocale)}</DropdownMenuItem>
 
 			<DropdownMenuItem
 				onclick={() =>
@@ -1676,7 +1676,7 @@
 		<DropdownMenuTrigger disabled={bulkBusy}>
 			{#snippet child({ props })}
 				<Button {...props} variant="outline" size="xs" disabled={bulkBusy}>
-					Set status
+					{irisT("Set status", $irisLocale)}
 					<ChevronDownIcon size="14" />
 				</Button>
 			{/snippet}
@@ -1702,14 +1702,14 @@
 	/>
 
 	<Button variant="destructive" size="xs" disabled={bulkBusy} onclick={() => (showClose = true)}
-		>Close with note</Button
+		>{irisT("Close with note", $irisLocale)}</Button
 	>
 
 	<Button
 		variant="destructive"
 		size="xs"
 		disabled={bulkBusy}
-		onclick={() => (showConfirmDelete = true)}><TrashIcon /> Delete</Button
+		onclick={() => (showConfirmDelete = true)}><TrashIcon /> {irisT("Delete", $irisLocale)}</Button
 	>
 {/snippet}
 
@@ -1724,27 +1724,26 @@
 	<div class="flex flex-wrap items-center gap-x-2 gap-y-1 text-xs text-muted-foreground">
 		{#if bulkProgress}
 			<span>
-				Working on {bulkProgress.done.toLocaleString()} of {bulkProgress.total.toLocaleString()} alerts…
+				{irisT("Working on", $irisLocale)} {bulkProgress.done.toLocaleString()} {irisT("of", $irisLocale)} {bulkProgress.total.toLocaleString()} {irisT("alerts…", $irisLocale)}
 			</span>
 		{:else if selectingSearch}
-			<span>Selecting all {matchingTotal.toLocaleString()} alerts matching this search…</span>
+			<span>{irisT("Selecting all", $irisLocale)} {matchingTotal.toLocaleString()} {irisT("alerts matching this search…", $irisLocale)}</span>
 		{:else if searchSelection}
 			{@const count = getSelectedCount()}
 			<span>
 				{#if count === searchSelection.alerts.length}
-					All {count.toLocaleString()} alerts matching this search are selected.
+					{irisT("All", $irisLocale)} {count.toLocaleString()} {irisT("alerts matching this search are selected.", $irisLocale)}
 				{:else}
-					{count.toLocaleString()} of the {searchSelection.alerts.length.toLocaleString()} alerts matching
-					this search are selected.
+					{count.toLocaleString()} {irisT("of the", $irisLocale)} {searchSelection.alerts.length.toLocaleString()} {irisT("alerts matching\r\n\t\t\t\t\tthis search are selected.", $irisLocale)}
 				{/if}
 			</span>
 			<Button variant="link" size="xs" class="h-auto p-0" onclick={clearSelection}
-				>Clear selection</Button
+				>{irisT("Clear selection", $irisLocale)}</Button
 			>
 		{:else if canSelectWholeSearch}
-			<span>All {pageAlertIds.length.toLocaleString()} alerts on this page are selected.</span>
+			<span>{irisT("All", $irisLocale)} {pageAlertIds.length.toLocaleString()} {irisT("alerts on this page are selected.", $irisLocale)}</span>
 			<Button variant="link" size="xs" class="h-auto p-0" onclick={selectWholeSearch}
-				>Select all {matchingTotal.toLocaleString()} alerts matching this search</Button
+				>{irisT("Select all", $irisLocale)} {matchingTotal.toLocaleString()} {irisT("alerts matching this search", $irisLocale)}</Button
 			>
 		{/if}
 	</div>
@@ -1784,7 +1783,7 @@
 						<SearchableSelect
 							value={selectedSavedFilterId}
 							placeholder={irisT("Select preset filter", $irisLocale)}
-							searchPlaceholder="Search preset filters..."
+							searchPlaceholder={irisT("Search preset filters...", $irisLocale)}
 							emptyMessage={irisT("No preset filters found.", $irisLocale)}
 							items={alerts.savedFilters.items.map((filter) => ({
 								value: String(filter.filter_id),
@@ -1826,7 +1825,7 @@
 				{#if selecting}
 					<Button variant="outline" size="xs" onclick={cancelSelect}>{irisT("Cancel", $irisLocale)}</Button>
 
-					<Button variant="outline" size="xs" onclick={selectPage}>Select All</Button>
+					<Button variant="outline" size="xs" onclick={selectPage}>{irisT("Select All", $irisLocale)}</Button>
 				{:else}
 					<Button variant="outline" size="xs" onclick={() => (selecting = true)}>{irisT("Select", $irisLocale)}</Button>
 				{/if}

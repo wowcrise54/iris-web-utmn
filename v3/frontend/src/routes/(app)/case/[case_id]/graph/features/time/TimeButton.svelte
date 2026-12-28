@@ -16,7 +16,7 @@
 <Button
 	variant={time.open || time.active ? 'secondary' : 'outline'}
 	size="xs"
-	title={time.bounds ? 'Time slider and replay' : 'No dated relation to slide over'}
+	title={time.bounds ? irisT("Time slider and replay", $irisLocale) : irisT("No dated relation to slide over", $irisLocale)}
 	aria-pressed={time.open}
 	disabled={!time.bounds && !time.active}
 	onclick={() => (time.open = !time.open)}

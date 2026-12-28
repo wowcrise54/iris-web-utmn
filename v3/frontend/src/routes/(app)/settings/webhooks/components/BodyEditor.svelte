@@ -328,6 +328,6 @@
 	message={pendingPreset
 		? irisT("The current template will be replaced by the {name} preset.", $irisLocale, { name: pendingPreset.label })
 		: ''}
-	confirmText="Replace"
+	confirmText={irisT("Replace", $irisLocale)}
 	onConfirm={() => pendingPreset && usePreset(pendingPreset)}
 />

@@ -108,7 +108,7 @@
 				);
 			}
 			toast({
-				title: editing ? 'Update failed' : 'Create failed',
+				title: editing ? irisT("Update failed", $irisLocale) : irisT("Create failed", $irisLocale),
 				description: describeApiError(res.data, res.error?.message ?? 'Request failed'),
 				variant: 'destructive'
 			});
@@ -117,7 +117,7 @@
 		// Never keep a typed secret around once saved.
 		value = '';
 		toast({
-			title: editing ? 'Entry updated' : 'Entry created',
+			title: editing ? irisT("Entry updated", $irisLocale) : irisT("Entry created", $irisLocale),
 			description: name,
 			variant: 'success'
 		});
@@ -131,24 +131,24 @@
 		<Dialog.Header>
 			<Dialog.Title class="flex items-center gap-2 text-sm">
 				<KeyRoundIcon size={14} />
-				{editing ? `Edit ${entry?.name}` : 'New keystore entry'}
+				{editing ? `Edit ${entry?.name}` : irisT("New keystore entry", $irisLocale)}
 			</Dialog.Title>
 			<Dialog.Description class="text-xs">
-				Workflows reference it as <code class="font-mono">{`{{ key('${name || 'NAME'}') }}`}</code>.
+				{irisT("Workflows reference it as", $irisLocale)} <code class="font-mono">{`{{ key('${name || 'NAME'}') }}`}</code>.
 			</Dialog.Description>
 		</Dialog.Header>
 		<form class="flex flex-col gap-3" onsubmit={submit} data-testid="ks-dialog" autocomplete="off">
 			<label class="flex flex-col gap-1">
-				<span class={LABEL_CLASS}>Name (A–Z, 0–9, _)</span>
+				<span class={LABEL_CLASS}>{irisT("Name (A–Z, 0–9, _)", $irisLocale)}</span>
 				<Input
 					class="h-8 font-mono text-xs"
 					bind:value={name}
 					oninput={() => (name = name.toUpperCase())}
-					placeholder="VIRUSTOTAL_API_KEY"
+					placeholder={irisT("VIRUSTOTAL_API_KEY", $irisLocale)}
 					data-testid="ks-name"
 				/>
 				{#if name && !nameValid}
-					<span class="text-2xs text-destructive">Use 1–64 upper-case letters, digits or _.</span>
+					<span class="text-2xs text-destructive">{irisT("Use 1–64 upper-case letters, digits or _.", $irisLocale)}</span>
 				{/if}
 				{#if fieldErrors.name}<span class="text-2xs text-destructive">{fieldErrors.name}</span>{/if}
 			</label>
@@ -157,7 +157,7 @@
 				<span>
 					{irisT("Secret", $irisLocale)}
 					<span class="block text-2xs text-muted-foreground">
-						Secret values are never shown again, and are masked in run logs.
+						{irisT("Secret values are never shown again, and are masked in run logs.", $irisLocale)}
 					</span>
 				</span>
 				<Switch
@@ -174,12 +174,12 @@
 					type={isSecret ? 'password' : 'text'}
 					autocomplete="new-password"
 					bind:value
-					placeholder={keepsSecret ? 'unchanged' : ''}
+					placeholder={keepsSecret ? irisT("unchanged", $irisLocale) : ''}
 					data-testid="ks-value"
 				/>
 				{#if unsecretWithoutValue}
 					<span class="text-2xs text-destructive">
-						Type a new value to make a secret entry non-secret.
+						{irisT("Type a new value to make a secret entry non-secret.", $irisLocale)}
 					</span>
 				{/if}
 				{#if fieldErrors.value}<span class="text-2xs text-destructive">{fieldErrors.value}</span
@@ -203,14 +203,14 @@
 					{/if}
 				</select>
 				{#if editing}
-					<span class="text-2xs text-muted-foreground">The scope cannot change after creation.</span
+					<span class="text-2xs text-muted-foreground">{irisT("The scope cannot change after creation.", $irisLocale)}</span
 					>
 				{/if}
 			</label>
 
 			{#if scope === 'shared'}
 				<div class="flex flex-col gap-1">
-					<span class={LABEL_CLASS}>Limited to the workflows owned by members of</span>
+					<span class={LABEL_CLASS}>{irisT("Limited to the workflows owned by members of", $irisLocale)}</span>
 					<MultiSelect
 						items={[
 							...groups,
@@ -219,7 +219,7 @@
 								.map((id) => ({ value: id, label: `Group #${id}` }))
 						]}
 						values={groupIds}
-						placeholder="Every group"
+						placeholder={irisT("Every group", $irisLocale)}
 						disabled={!isAdmin}
 						onChange={(v) => (groupIds = v)}
 						testId="ks-groups"
@@ -232,7 +232,7 @@
 
 			<label class="flex flex-col gap-1">
 				<span class={LABEL_CLASS}>
-					Allowed hosts (one per line; empty = any host the HTTP node may reach)
+					{irisT("Allowed hosts (one per line; empty = any host the HTTP node may reach)", $irisLocale)}
 				</span>
 				<textarea
 					class={TEXTAREA_CLASS}
@@ -256,7 +256,7 @@
 					disabled={saving || !nameValid || valueMissing || unsecretWithoutValue}
 					data-testid="ks-submit"
 				>
-					{saving ? 'Saving…' : editing ? 'Save' : 'Create'}
+					{saving ? irisT("Saving…", $irisLocale) : editing ? irisT("Save", $irisLocale) : irisT("Create", $irisLocale)}
 				</Button>
 			</Dialog.Footer>
 		</form>

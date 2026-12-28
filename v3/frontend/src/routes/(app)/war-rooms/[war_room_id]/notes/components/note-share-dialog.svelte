@@ -214,7 +214,7 @@
 
 		if (!res.ok || !res.data || typeof res.data === 'string') {
 			toast({
-				title: editingShareId !== null ? 'Could not update sharing' : 'Could not share',
+				title: editingShareId !== null ? irisT("Could not update sharing", $irisLocale) : irisT("Could not share", $irisLocale),
 				description: apiErrorMessage(res, 'The server refused the request.'),
 				variant: 'destructive'
 			});
@@ -225,7 +225,7 @@
 		toast({
 			title:
 				editingShareId !== null
-					? 'Sharing updated'
+					? irisT("Sharing updated", $irisLocale)
 					: res.data.delivery === 'copy'
 						? `Copied into ${plural(n, 'case')}`
 						: `Shared with ${plural(n, 'case')}`,
@@ -246,11 +246,11 @@
 		if (res.ok && res.data && typeof res.data !== 'string') {
 			const fresh = res.data;
 			existing = existing.map((s) => (s.share_id === fresh.share_id ? fresh : s));
-			toast({ title: 'Synced', description: 'Mirrors updated in every case.', variant: 'success' });
+			toast({ title: irisT("Synced", $irisLocale), description: irisT("Mirrors updated in every case.", $irisLocale), variant: 'success' });
 			onChanged?.();
 		} else {
 			toast({
-				title: 'Could not resync',
+				title: irisT("Could not resync", $irisLocale),
 				description: apiErrorMessage(res, 'The server refused the request.'),
 				variant: 'destructive'
 			});
@@ -273,17 +273,17 @@
 			existing = existing.filter((s) => s.share_id !== share.share_id);
 			if (editingShareId === share.share_id) resetForm();
 			toast({
-				title: 'Sharing removed',
+				title: irisT("Sharing removed", $irisLocale),
 				description:
 					share.delivery === 'mirror'
-						? 'Mirrors were removed from the cases.'
-						: 'Copies already made stay in the cases.',
+						? irisT("Mirrors were removed from the cases.", $irisLocale)
+						: irisT("Copies already made stay in the cases.", $irisLocale),
 				variant: 'success'
 			});
 			onChanged?.();
 		} else {
 			toast({
-				title: 'Could not remove sharing',
+				title: irisT("Could not remove sharing", $irisLocale),
 				description: apiErrorMessage(res, 'The server refused the request.'),
 				variant: 'destructive'
 			});
@@ -328,9 +328,9 @@
 					: ''}
 			</Dialog.Title>
 			<Dialog.Description class="mt-1.5 text-sm text-muted-foreground">
-				Shared notes appear in each case under
+				{irisT("Shared notes appear in each case under", $irisLocale)}
 				<span class="font-medium text-foreground">
-					Notes ›
+					{irisT("Notes ›", $irisLocale)}
 					<ShieldAlertIcon class="inline size-3.5 text-red-600" aria-hidden="true" />
 					{folderName}</span
 				>.
@@ -346,7 +346,7 @@
 			{:else if existing.length > 0}
 				<section class="border-b px-6 py-4" aria-label={irisT("Current sharing", $irisLocale)}>
 					<p class="mb-2 text-2xs font-semibold uppercase tracking-wider text-muted-foreground">
-						Current sharing
+						{irisT("Current sharing", $irisLocale)}
 					</p>
 					<ul class="space-y-2">
 						{#each existing as share (share.share_id)}
@@ -366,8 +366,8 @@
 									<span class="font-medium">{scopeLabel(share)}</span>
 									<span class="text-muted-foreground">
 										· {share.delivery === 'mirror'
-											? 'live mirror, read-only in cases'
-											: 'one-time copy'}
+											? irisT("live mirror, read-only in cases", $irisLocale)
+											: irisT("one-time copy", $irisLocale)}
 									</span>
 									{#if share.created_by_name || share.created_at}
 										<span class="text-muted-foreground">
@@ -399,7 +399,7 @@
 												>
 													<RotateCwIcon
 														class="size-3 {busyShareId === share.share_id ? 'animate-spin' : ''}"
-													/>Resync
+													/>{irisT("Resync", $irisLocale)}
 												</Button>
 											{/if}
 											<Button
@@ -428,7 +428,7 @@
 													: ''}"
 												title={t.accessible
 													? (t.customer_name ?? undefined)
-													: 'No access to this case'}
+													: irisT("No access to this case", $irisLocale)}
 											>
 												<span class="font-mono text-muted-foreground">#{t.case_id}</span>
 												{#if t.accessible}
@@ -465,7 +465,7 @@
 							id="note-share-scope-label"
 							class="text-2xs font-semibold uppercase tracking-wider text-muted-foreground"
 						>
-							{editingShareId !== null ? 'Edit sharing · visible in' : 'New sharing · visible in'}
+							{editingShareId !== null ? irisT("Edit sharing · visible in", $irisLocale) : irisT("New sharing · visible in", $irisLocale)}
 						</p>
 						{#if editingShareId !== null}
 							<button
@@ -473,7 +473,7 @@
 								class="text-2xs font-medium text-primary hover:underline"
 								onclick={resetForm}
 							>
-								New share instead
+								{irisT("New share instead", $irisLocale)}
 							</button>
 						{/if}
 					</div>
@@ -501,7 +501,7 @@
 							<div class="ml-6 grid gap-1 rounded-md border bg-muted/20 p-1.5">
 								{#if attachments.length === 0}
 									<p class="px-2 py-1.5 text-xs text-muted-foreground">
-										No case is attached to this war room.
+										{irisT("No case is attached to this war room.", $irisLocale)}
 									</p>
 								{/if}
 								{#each attachments as a (a.case_id)}
@@ -530,7 +530,7 @@
 						id="note-share-delivery-label"
 						class="mt-3 text-2xs font-semibold uppercase tracking-wider text-muted-foreground"
 					>
-						How
+						{irisT("How", $irisLocale)}
 					</p>
 					<div role="radiogroup" aria-labelledby="note-share-delivery-label" class="grid gap-2">
 						{@render radio(
@@ -556,8 +556,7 @@
 						>
 							<TriangleAlertIcon class="mt-0.5 size-4 shrink-0" aria-hidden="true" />
 							<span>
-								Members of <b>{customers.length} {irisT("customers", $irisLocale)}</b> ({customers.join(', ')}) will read
-								this. Check for customer-specific details before sharing.
+								{irisT("Members of", $irisLocale)} <b>{customers.length} {irisT("customers", $irisLocale)}</b> ({customers.join(', ')}{irisT(") will read\n\t\t\t\t\t\t\t\tthis. Check for customer-specific details before sharing.", $irisLocale)}
 							</span>
 						</div>
 					{/if}
@@ -565,7 +564,7 @@
 
 				<div class="grid min-w-0 content-start gap-2">
 					<p class="text-2xs font-semibold uppercase tracking-wider text-muted-foreground">
-						Preview in case
+						{irisT("Preview in case", $irisLocale)}
 					</p>
 					{#if previewLoading && !preview}
 						<Skeleton class="h-28 w-full" />
@@ -573,7 +572,7 @@
 						<p
 							class="rounded-md border border-dashed px-3 py-6 text-center text-xs text-muted-foreground"
 						>
-							{formValid ? 'No attached case to share with' : 'Select at least one case'}
+							{formValid ? irisT("No attached case to share with", $irisLocale) : irisT("Select at least one case", $irisLocale)}
 						</p>
 					{:else}
 						<div
@@ -601,7 +600,7 @@
 									{/each}
 									{#if preview.notes.length > 8}
 										<p class="px-2 text-2xs text-muted-foreground">
-											+ {preview.notes.length - 8} more notes
+											+ {preview.notes.length - 8} {irisT("more notes", $irisLocale)}
 										</p>
 									{/if}
 								{:else if target?.kind === 'note'}
@@ -613,7 +612,7 @@
 										<span class="truncate">{target.label}</span>
 									</div>
 								{:else}
-									<p class="px-2 py-1 text-2xs text-muted-foreground">No note in this folder yet</p>
+									<p class="px-2 py-1 text-2xs text-muted-foreground">{irisT("No note in this folder yet", $irisLocale)}</p>
 								{/if}
 							</div>
 						</div>
@@ -641,7 +640,7 @@
 						onclick={save}
 					>
 						<Share2Icon class="size-3.5" />
-						{saving ? 'Saving…' : editingShareId !== null ? 'Update sharing' : 'Save sharing'}
+						{saving ? irisT("Saving…", $irisLocale) : editingShareId !== null ? irisT("Update sharing", $irisLocale) : irisT("Save sharing", $irisLocale)}
 					</Button>
 				{/if}
 			</div>
@@ -651,11 +650,11 @@
 
 <ConfirmationDialog
 	bind:open={confirmRemoveOpen}
-	title="Remove sharing?"
+	title={irisT("Remove sharing?", $irisLocale)}
 	message={pendingRemove?.delivery === 'mirror'
 		? irisT("The read-only mirrors are removed from every target case.", $irisLocale)
 		: irisT("The share record is removed. Copies already made stay in the cases.", $irisLocale)}
-	confirmText="Remove"
+	confirmText={irisT("Remove", $irisLocale)}
 	onConfirm={runRemove}
 	onCancel={() => (pendingRemove = null)}
 />
@@ -699,11 +698,11 @@
 		for="note-share-include-future"
 	>
 		<span>
-			<span class="block font-medium">Include cases attached later</span>
+			<span class="block font-medium">{irisT("Include cases attached later", $irisLocale)}</span>
 			<span class="block text-xs text-muted-foreground">
 				{scope === 'all'
-					? 'New cases joining the war room get the note too'
-					: 'Cases attached later are added to this list'}
+					? irisT("New cases joining the war room get the note too", $irisLocale)
+					: irisT("Cases attached later are added to this list", $irisLocale)}
 			</span>
 		</span>
 		<Switch

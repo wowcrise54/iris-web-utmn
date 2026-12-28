@@ -26,7 +26,9 @@
 	const userCtx = getContext<UserCtx>(USER_CTX);
 	const isAdmin = $derived(userCtx?.can('server_administrator') ?? false);
 
-	let catalogue = $state(buildCatalogue(TUTORIALS, []));
+	// startSource distinguishes a bundled tutorial from an administrator override
+    // by object identity. Keep the catalogue unproxied when replacing its rows.
+    let catalogue = $state.raw(buildCatalogue(TUTORIALS, []));
 	const builtIn = $derived(forAudience(catalogue.builtIn, isAdmin));
 	const team = $derived(forAudience(catalogue.team, isAdmin));
 
@@ -39,6 +41,7 @@
 </script>
 
 {#snippet card(item: Tutorial)}
+	{@const bundled = typeof startSource(item) === "string"}
 	{@const completedAt = tutorial.completed[item.id]}
 	{@const running = tutorial.run?.tutorialId === item.id}
 	<li
@@ -47,10 +50,10 @@
 	>
 		<div class="min-w-0 grow">
 			<div class="flex items-center gap-2">
-				<h2 class="text-sm font-semibold">{item.title}</h2>
+				<h2 class="text-sm font-semibold">{bundled ? irisT(item.title, $irisLocale) : item.title}</h2>
 				{#if item.audience === 'administrators'}
 					<span class="rounded bg-muted px-1.5 py-0.5 text-2xs text-muted-foreground">
-						Administrators
+						{irisT("Administrators", $irisLocale)}
 					</span>
 				{/if}
 				{#if completedAt}
@@ -63,10 +66,10 @@
 				{/if}
 			</div>
 			{#if item.summary}
-				<p class="mt-1 text-sm text-muted-foreground">{item.summary}</p>
+				<p class="mt-1 text-sm text-muted-foreground">{bundled ? irisT(item.summary, $irisLocale) : item.summary}</p>
 			{/if}
 			<p class="mt-2 text-xs text-muted-foreground">
-				{item.steps.length} steps{item.duration ? ` · ${item.duration}` : ''}
+				{item.steps.length} {irisT("steps", $irisLocale)}{item.duration ? ` · ${bundled ? irisT(item.duration, $irisLocale) : item.duration}` : ''}
 			</p>
 		</div>
 		<Button
@@ -76,7 +79,7 @@
 			data-testid="tutorial-start-{item.id}"
 			onclick={() => tutorial.start(startSource(item))}
 		>
-			{running ? 'In progress' : completedAt ? 'Start again' : 'Start'}
+			{running ? irisT("In progress", $irisLocale) : completedAt ? irisT("Start again", $irisLocale) : irisT("Start", $irisLocale)}
 		</Button>
 	</li>
 {/snippet}
@@ -87,9 +90,7 @@
 			<GraduationCap class="size-5 text-primary" /> {irisT("Tutorials", $irisLocale)}
 		</h1>
 		<p class="mt-1 text-sm text-muted-foreground">
-			Step-by-step walkthroughs that run on this instance. You do every step yourself on the real
-			pages; a panel explains what to do and moves on once it's done. They create real data, so use
-			a test customer.
+			{irisT("Step-by-step walkthroughs that run on this instance. You do every step yourself on the real\n\t\t\tpages; a panel explains what to do and moves on once it's done. They create real data, so use\n\t\t\ta test customer.", $irisLocale)}
 		</p>
 	</div>
 
@@ -102,10 +103,10 @@
 	{#if team.length || isAdmin}
 		<section class="flex flex-col gap-3" data-testid="tutorials-team">
 			<div class="flex items-center justify-between gap-2">
-				<h2 class="text-sm font-semibold">From your team</h2>
+				<h2 class="text-sm font-semibold">{irisT("From your team", $irisLocale)}</h2>
 				{#if isAdmin}
 					<Button variant="link" size="sm" class="px-0" href="/settings/tutorials">
-						Manage tutorials
+						{irisT("Manage tutorials", $irisLocale)}
 					</Button>
 				{/if}
 			</div>
@@ -117,8 +118,7 @@
 				</ul>
 			{:else}
 				<p class="text-sm text-muted-foreground">
-					Turn your procedures into tutorials: write them step by step, or record yourself doing
-					them once.
+					{irisT("Turn your procedures into tutorials: write them step by step, or record yourself doing\n\t\t\t\t\tthem once.", $irisLocale)}
 				</p>
 			{/if}
 		</section>

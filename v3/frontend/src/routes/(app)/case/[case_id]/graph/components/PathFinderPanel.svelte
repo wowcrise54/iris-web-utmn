@@ -69,7 +69,7 @@
 <div class="space-y-3 p-4">
 	<header class="flex items-center gap-2">
 		<RouteIcon class="h-4 w-4" />
-		<h2 class="flex-1 text-sm font-semibold">Path finder</h2>
+		<h2 class="flex-1 text-sm font-semibold">{irisT("Path finder", $irisLocale)}</h2>
 		{#if result}
 			<Button size="xs" variant="ghost" onclick={() => graph.clearPath()}>
 				<XIcon class="mr-1 h-3 w-3" />{irisT("Clear", $irisLocale)}
@@ -84,7 +84,7 @@
 					<button
 						type="button"
 						class="rounded p-0.5 text-muted-foreground hover:bg-accent"
-						title="Swap"
+						title={irisT("Swap", $irisLocale)}
 						aria-label={irisT("Swap source and target", $irisLocale)}
 						onclick={swap}
 					>
@@ -106,7 +106,7 @@
 					<span class="min-w-0 flex-1 truncate">{n.label}</span>
 					<span class="text-muted-foreground">{KIND_LABEL[n.kind]}</span>
 				{:else}
-					<span class="text-muted-foreground">Choose the {which}…</span>
+					<span class="text-muted-foreground">{irisT("Choose the", $irisLocale)} {which}…</span>
 				{/if}
 			</button>
 		{/each}
@@ -121,10 +121,10 @@
 					graph.clearPath();
 				}}
 			/>
-			Follow directions
+			{irisT("Follow directions", $irisLocale)}
 		</label>
 		<label class="flex items-center gap-1">
-			Max hops
+			{irisT("Max hops", $irisLocale)}
 			<input
 				type="number"
 				min="1"
@@ -158,14 +158,14 @@
 	{#if result}
 		{#if !result.paths.length}
 			<p class="text-xs text-muted-foreground">
-				No path within {graph.path.maxLength} hops{graph.path.directed
-					? ' following the directions'
+				{irisT("No path within", $irisLocale)} {graph.path.maxLength} {irisT("hops", $irisLocale)}{graph.path.directed
+					? irisT(" following the directions", $irisLocale)
 					: ''}.
 			</p>
 		{:else}
 			<p class="text-xs text-muted-foreground">
-				{result.paths.length} path{result.paths.length > 1 ? 's' : ''}, shortest {result.shortest_length}
-				hop{result.shortest_length === 1 ? '' : 's'}.
+				{result.paths.length} {irisT("path", $irisLocale)}{result.paths.length > 1 ? 's' : ''}{irisT(", shortest", $irisLocale)} {result.shortest_length}
+				{irisT("hop", $irisLocale)}{result.shortest_length === 1 ? '' : 's'}.
 			</p>
 			<ol class="space-y-2">
 				{#each result.paths as p, i (i)}
@@ -179,7 +179,7 @@
 							aria-pressed={graph.path.active === i}
 						>
 							<span class="mb-1 block font-medium">
-								{irisT("Path", $irisLocale)} {i + 1} · {p.edge_keys.length} hop{p.edge_keys.length === 1 ? '' : 's'}
+								{irisT("Path", $irisLocale)} {i + 1} · {p.edge_keys.length} {irisT("hop", $irisLocale)}{p.edge_keys.length === 1 ? '' : 's'}
 							</span>
 							{#each p.node_keys as k, j (k)}
 								{@const n = graph.node(k)}
@@ -211,7 +211,7 @@
 <ObjectPickerDialog
 	bind:open={pickerOpen}
 	caseId={graph.caseId}
-	title={picking === 'target' ? 'Path target' : 'Path source'}
+	title={picking === 'target' ? irisT("Path target", $irisLocale) : irisT("Path source", $irisLocale)}
 	nodes={candidates}
 	{refs}
 	{onCanvas}

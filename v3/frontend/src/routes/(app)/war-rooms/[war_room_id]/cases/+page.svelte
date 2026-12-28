@@ -162,7 +162,7 @@
 
 		if (okCount > 0) {
 			toast({
-				title: okCount === 1 ? '1 case attached' : `${okCount} cases attached`,
+				title: okCount === 1 ? irisT("1 case attached", $irisLocale) : `${okCount} cases attached`,
 				description: failCount > 0 ? `${failCount} could not be attached.` : undefined,
 				variant: failCount === 0 ? 'success' : 'destructive'
 			});
@@ -177,7 +177,7 @@
 	};
 
 	const detach = async (caseId: number) => {
-		if (!confirm('Detach this case from the war room?')) return;
+		if (!confirm(irisT("Detach this case from the war room?", $irisLocale))) return;
 		const res = await WarRoomsService.detachCase(warRoomId, caseId);
 		if (res.ok) {
 			toast({ title: irisT("Case detached", $irisLocale) });
@@ -279,7 +279,7 @@
 			</p>
 		</div>
 		<Button onclick={openAttach} data-tour="war-room-attach">
-			<Plus class="mr-1 h-4 w-4" /> Attach cases
+			<Plus class="mr-1 h-4 w-4" /> {irisT("Attach cases", $irisLocale)}
 		</Button>
 	</div>
 
@@ -295,7 +295,7 @@
 				{irisT("No cases attached yet. Attach cases to start coordinating them from this war room.", $irisLocale)}
 			</p>
 			<Button variant="outline" onclick={openAttach} data-tour="war-room-attach">
-				<Plus class="mr-1 h-4 w-4" /> Attach cases
+				<Plus class="mr-1 h-4 w-4" /> {irisT("Attach cases", $irisLocale)}
 			</Button>
 		</div>
 	{:else}

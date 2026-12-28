@@ -42,7 +42,7 @@
 <DropdownMenu>
 	<DropdownMenuTrigger
 		class={triggerClass}
-		title="Move to category"
+		title={irisT("Move to category", $irisLocale)}
 		aria-label={irisT("Move {value1} to a category", $irisLocale, { value1: (itemName) })}
 		onclick={(e: MouseEvent) => {
 			// The trigger sits on a link / clickable row.
@@ -53,10 +53,10 @@
 		<FolderInput class="h-3.5 w-3.5" />
 	</DropdownMenuTrigger>
 	<DropdownMenuContent align="end" class="max-h-80 min-w-[180px] overflow-y-auto">
-		<DropdownMenuLabel class="text-xs text-muted-foreground">Move to category</DropdownMenuLabel>
+		<DropdownMenuLabel class="text-xs text-muted-foreground">{irisT("Move to category", $irisLocale)}</DropdownMenuLabel>
 		<DropdownMenuItem class="gap-2 text-xs" onclick={() => pick(null)}>
 			<Check class={`h-3.5 w-3.5 ${current === null ? 'opacity-100' : 'opacity-0'}`} />
-			No category
+			{irisT("No category", $irisLocale)}
 		</DropdownMenuItem>
 		{#if categories.length > 0}
 			<DropdownMenuSeparator />

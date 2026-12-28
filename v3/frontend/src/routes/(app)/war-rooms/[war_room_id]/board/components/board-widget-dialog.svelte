@@ -166,7 +166,7 @@
 
 {#snippet stepChips(selected: number[], pick: (id: number) => void, choices: TrackerStep[])}
 	{#if choices.length === 0}
-		<p class="text-2xs text-muted-foreground">The war room has no step yet.</p>
+		<p class="text-2xs text-muted-foreground">{irisT("The war room has no step yet.", $irisLocale)}</p>
 	{:else}
 		<div class="flex flex-wrap gap-1.5">
 			{#each choices as s (s.id)}
@@ -229,7 +229,7 @@
 			{#if isTracker}
 				<fieldset class="flex flex-col gap-1">
 					<legend class="mb-1 text-2xs uppercase tracking-wide text-muted-foreground">
-						Show as
+						{irisT("Show as", $irisLocale)}
 					</legend>
 					<div class="grid grid-cols-2 gap-1.5 sm:grid-cols-4" role="radiogroup">
 						{#each BOARD_TRACKER_KINDS as k (k)}
@@ -249,7 +249,7 @@
 							>
 								{BOARD_WIDGET_TYPES[k].label.replace(/^Tracker /, '')}
 								<span class="block text-[10px] font-normal text-muted-foreground">
-									{BOARD_WIDGET_PLACES[k].zone === 'tile' ? 'Indicator' : 'Panel'}
+									{BOARD_WIDGET_PLACES[k].zone === 'tile' ? irisT("Indicator", $irisLocale) : irisT("Panel", $irisLocale)}
 								</span>
 							</button>
 						{/each}
@@ -258,11 +258,11 @@
 				<div class="flex flex-col gap-1">
 					<label
 						for="board-widget-tracker"
-						class="text-2xs uppercase tracking-wide text-muted-foreground">Tracker *</label
+						class="text-2xs uppercase tracking-wide text-muted-foreground">{irisT("Tracker *", $irisLocale)}</label
 					>
 					{#if trackers.length === 0}
 						<p class="text-2xs text-muted-foreground">
-							The war room has no tracker yet: create one in the Scope tab.
+							{irisT("The war room has no tracker yet: create one in the Scope tab.", $irisLocale)}
 						</p>
 					{:else}
 						<select
@@ -286,10 +286,10 @@
 			{#if type === 'tracker_count' || type === 'tracker_list'}
 				<fieldset class="flex flex-col gap-1.5">
 					<legend class="mb-1 text-2xs uppercase tracking-wide text-muted-foreground">
-						{type === 'tracker_count' ? 'Count the rows carrying' : 'List the rows carrying'}
+						{type === 'tracker_count' ? irisT("Count the rows carrying", $irisLocale) : irisT("List the rows carrying", $irisLocale)}
 					</legend>
 					<p class="text-2xs text-muted-foreground">
-						One of these steps — every row when none is picked.
+						{irisT("One of these steps — every row when none is picked.", $irisLocale)}
 					</p>
 					{@render stepChips(
 						config.step_ids ?? [],
@@ -302,8 +302,8 @@
 			{#if type === 'tracker_count'}
 				<div class="flex items-center justify-between gap-3 rounded-md border px-3 py-2">
 					<label for="board-widget-of-total" class="min-w-0">
-						<span class="block text-xs font-medium">Out of all the rows</span>
-						<span class="block text-2xs text-muted-foreground">Show 10/20 rather than 10.</span>
+						<span class="block text-xs font-medium">{irisT("Out of all the rows", $irisLocale)}</span>
+						<span class="block text-2xs text-muted-foreground">{irisT("Show 10/20 rather than 10.", $irisLocale)}</span>
 					</label>
 					<Switch
 						id="board-widget-of-total"
@@ -326,7 +326,7 @@
 									step_ids: v ? null : trackerSteps.map((s) => s.id)
 								})}
 						/>
-						Every step the tracker offers, in the room's order
+						{irisT("Every step the tracker offers, in the room's order", $irisLocale)}
 					</label>
 					{#if !allSteps}
 						<div class="pl-6">
@@ -370,8 +370,7 @@
 					</div>
 					{#if (config.display ?? 'bars') === 'funnel'}
 						<p class="text-2xs text-muted-foreground">
-							One stage per step, in order, each counting the rows carrying it — best when rows keep
-							their earlier steps, e.g. contacted, acknowledged, closed.
+							{irisT("One stage per step, in order, each counting the rows carrying it — best when rows keep\n\t\t\t\t\t\t\ttheir earlier steps, e.g. contacted, acknowledged, closed.", $irisLocale)}
 						</p>
 					{/if}
 				</fieldset>
@@ -381,11 +380,11 @@
 				<div class="flex flex-col gap-1">
 					<label
 						for="board-widget-column-key"
-						class="text-2xs uppercase tracking-wide text-muted-foreground">Group by *</label
+						class="text-2xs uppercase tracking-wide text-muted-foreground">{irisT("Group by *", $irisLocale)}</label
 					>
 					{#if filterColumns.length === 0}
 						<p class="text-2xs text-muted-foreground">
-							{tracker.name} has no select, multiselect or checkbox column.
+							{tracker.name} {irisT("has no select, multiselect or checkbox column.", $irisLocale)}
 						</p>
 					{:else}
 						<select
@@ -409,12 +408,11 @@
 					>
 					{#if filterColumns.length === 0}
 						<p class="text-2xs text-muted-foreground">
-							Every row of {tracker.name}. Add a select, multiselect or checkbox column to the
-							tracker to filter its rows here (e.g. by sector or customer type).
+							{irisT("Every row of", $irisLocale)} {tracker.name}{irisT(". Add a select, multiselect or checkbox column to the\n\t\t\t\t\t\t\ttracker to filter its rows here (e.g. by sector or customer type).", $irisLocale)}
 						</p>
 					{:else}
 						<label class="flex items-center gap-2 text-xs" for="board-widget-filter-column">
-							Only the rows whose
+							{irisT("Only the rows whose", $irisLocale)}
 							<select
 								id="board-widget-filter-column"
 								class={SELECT_CLASS}
@@ -455,9 +453,9 @@
 			{#if type === 'tasks'}
 				<div class="flex items-center justify-between gap-3 rounded-md border px-3 py-2">
 					<label for="board-widget-in-progress" class="min-w-0">
-						<span class="block text-xs font-medium">In progress only</span>
+						<span class="block text-xs font-medium">{irisT("In progress only", $irisLocale)}</span>
 						<span class="block text-2xs text-muted-foreground">
-							Leave out the open tasks not started yet.
+							{irisT("Leave out the open tasks not started yet.", $irisLocale)}
 						</span>
 					</label>
 					<Switch
@@ -469,10 +467,10 @@
 				<fieldset class="flex flex-col gap-1.5">
 					<legend class="mb-1 text-2xs uppercase tracking-wide text-muted-foreground">{irisT("Teams", $irisLocale)}</legend>
 					<p class="text-2xs text-muted-foreground">
-						The tasks of these teams — every task when none is picked.
+						{irisT("The tasks of these teams — every task when none is picked.", $irisLocale)}
 					</p>
 					{#if teams.length === 0}
-						<p class="text-2xs text-muted-foreground">The war room has no team.</p>
+						<p class="text-2xs text-muted-foreground">{irisT("The war room has no team.", $irisLocale)}</p>
 					{:else}
 						<div class="flex flex-wrap gap-1.5">
 							{#each teams as t (t.team_id)}
@@ -501,7 +499,7 @@
 				<div class="flex flex-col gap-1">
 					<label
 						for="board-widget-text"
-						class="text-2xs uppercase tracking-wide text-muted-foreground">Text (markdown)</label
+						class="text-2xs uppercase tracking-wide text-muted-foreground">{irisT("Text (markdown)", $irisLocale)}</label
 					>
 					<Textarea
 						id="board-widget-text"
@@ -516,11 +514,10 @@
 			{#if type === 'cases'}
 				<fieldset class="flex flex-col gap-1.5">
 					<legend class="mb-1 text-2xs uppercase tracking-wide text-muted-foreground">
-						Flag the cases
+						{irisT("Flag the cases", $irisLocale)}
 					</legend>
 					<p class="text-2xs text-muted-foreground">
-						Cases with tracker rows carrying these steps come first, the steps on their card (e.g.
-						"Action required", "Compromise assessment").
+						{irisT("Cases with tracker rows carrying these steps come first, the steps on their card (e.g.\n\t\t\t\t\t\t\"Action required\", \"Compromise assessment\").", $irisLocale)}
 					</p>
 					{@render stepChips(
 						config.highlight_step_ids ?? [],
@@ -539,7 +536,7 @@
 								onCheckedChange={(v) =>
 									(config = { ...config, tracker_ids: v ? null : trackers.map((t) => t.id) })}
 							/>
-							Looking at the rows of every tracker
+							{irisT("Looking at the rows of every tracker", $irisLocale)}
 						</label>
 						{#if config.tracker_ids != null}
 							<div class="flex flex-wrap gap-1.5 pl-6">

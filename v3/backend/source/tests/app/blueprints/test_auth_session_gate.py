@@ -19,8 +19,8 @@ from unittest import TestCase
 from unittest.mock import MagicMock, patch
 
 import jwt
-from flask import g
-from flask import request
+from app.web import g
+from app.web import request
 
 from app import app
 from app.blueprints.access_controls import _token_authentication_process

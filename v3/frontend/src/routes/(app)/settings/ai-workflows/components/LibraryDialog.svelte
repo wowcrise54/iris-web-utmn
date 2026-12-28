@@ -172,9 +172,7 @@
 				<LibraryIcon size={14} /> {irisT("Workflow library", $irisLocale)}
 			</Dialog.Title>
 			<Dialog.Description class="text-xs">
-				Workflows shipped with IRIS or published by users (Publish, in the editor or the workflow
-				list). Adding one creates an inactive copy you own: adapt it (its JSON can be edited before
-				adding it), fill in what it needs, then activate it.
+				{irisT("Workflows shipped with IRIS or published by users (Publish, in the editor or the workflow\n\t\t\t\tlist). Adding one creates an inactive copy you own: adapt it (its JSON can be edited before\n\t\t\t\tadding it), fill in what it needs, then activate it.", $irisLocale)}
 			</Dialog.Description>
 		</Dialog.Header>
 		{#if error}
@@ -182,7 +180,7 @@
 		{:else if !entries}
 			<p class="p-3 text-xs text-muted-foreground">{irisT("Loading…", $irisLocale)}</p>
 		{:else if entries.length === 0}
-			<p class="p-3 text-xs text-muted-foreground">The library is empty.</p>
+			<p class="p-3 text-xs text-muted-foreground">{irisT("The library is empty.", $irisLocale)}</p>
 		{:else}
 			<div class="flex min-h-0 flex-1 gap-3">
 				<nav class="w-64 shrink-0 overflow-y-auto border-r pr-2" data-testid="wf-library-list">
@@ -229,7 +227,7 @@
 							{#if selected.uses_ai}
 								<span
 									class="flex items-center gap-1 rounded bg-violet-500/15 px-1.5 py-0.5 text-2xs text-violet-700 dark:text-violet-300"
-									title="Has AI agent nodes: needs the AI provider configured"
+									title={irisT("Has AI agent nodes: needs the AI provider configured", $irisLocale)}
 								>
 									<SparklesIcon size={10} /> {irisT("AI", $irisLocale)}
 								</span>
@@ -237,7 +235,7 @@
 						</div>
 						{#if selected.source === 'user'}
 							<p class="text-2xs text-muted-foreground" data-testid="wf-library-publisher">
-								Published by {publisher(selected)}{selected.updated_at
+								{irisT("Published by", $irisLocale)} {publisher(selected)}{selected.updated_at
 									? `, updated ${formatDateTime(selected.updated_at)}`
 									: ''}
 							</p>
@@ -248,7 +246,7 @@
 							<div class="flex flex-col gap-1 text-2xs">
 								{#if selected.requirements.keystore.length}
 									<p class="flex flex-wrap items-center gap-1">
-										<KeyRoundIcon size={11} class="text-muted-foreground" /> Keystore entries:
+										<KeyRoundIcon size={11} class="text-muted-foreground" /> {irisT("Keystore entries:", $irisLocale)}
 										{#each selected.requirements.keystore as name (name)}
 											<code class="rounded bg-muted px-1">{name}</code>
 										{/each}
@@ -256,7 +254,7 @@
 								{/if}
 								{#if selected.requirements.tools.length}
 									<p class="flex flex-wrap items-center gap-1">
-										<WrenchIcon size={11} class="text-muted-foreground" /> Tools:
+										<WrenchIcon size={11} class="text-muted-foreground" /> {irisT("Tools:", $irisLocale)}
 										{#each selected.requirements.tools as name (name)}
 											<code class="rounded bg-muted px-1">{name}</code>
 										{/each}
@@ -288,7 +286,7 @@
 								data-testid="wf-library-json"
 							>
 								<BracesIcon size={12} class="mr-1" />
-								{editing ? 'Hide the JSON' : canWrite ? 'View / edit the JSON' : 'View the JSON'}
+								{editing ? irisT("Hide the JSON", $irisLocale) : canWrite ? irisT("View / edit the JSON", $irisLocale) : irisT("View the JSON", $irisLocale)}
 							</Button>
 							{#if canWrite}
 								<Button
@@ -299,7 +297,7 @@
 									data-testid="wf-library-add"
 								>
 									<PlusIcon size={12} class="mr-1" />
-									{adding ? 'Adding…' : 'Add to my workflows'}
+									{adding ? irisT("Adding…", $irisLocale) : irisT("Add to my workflows", $irisLocale)}
 								</Button>
 							{/if}
 							{#if canWrite && selected.can_edit}
@@ -310,11 +308,11 @@
 										class="h-7"
 										onclick={saveToLibrary}
 										disabled={saving}
-										title="Replace the published workflow with the edited JSON"
+										title={irisT("Replace the published workflow with the edited JSON", $irisLocale)}
 										data-testid="wf-library-save"
 									>
 										<SaveIcon size={12} class="mr-1" />
-										{saving ? 'Saving…' : 'Save to the library'}
+										{saving ? irisT("Saving…", $irisLocale) : irisT("Save to the library", $irisLocale)}
 									</Button>
 								{/if}
 								<Button
@@ -324,11 +322,11 @@
 									onclick={removeFromLibrary}
 									data-testid="wf-library-remove"
 								>
-									<Trash2Icon size={12} class="mr-1" /> Remove from the library
+									<Trash2Icon size={12} class="mr-1" /> {irisT("Remove from the library", $irisLocale)}
 								</Button>
 							{/if}
 							{#if edited}
-								<span class="text-2xs text-amber-600">Edited: the copy gets your changes</span>
+								<span class="text-2xs text-amber-600">{irisT("Edited: the copy gets your changes", $irisLocale)}</span>
 								<Button
 									variant="ghost"
 									size="sm"

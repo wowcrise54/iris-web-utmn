@@ -5,6 +5,9 @@
   UI shows. The host owns the range: this only reports the new one.
 -->
 <script lang="ts">
+	import { translate as irisT, useLocale } from '$lib/i18n/context';
+	const irisLocale = useLocale();
+
 	import { ChevronDownIcon, ClockIcon } from 'lucide-svelte';
 	import {
 		formatDateTime,
@@ -99,7 +102,7 @@
 	<PopoverContent align="end" class="flex w-[34rem] gap-4 p-3">
 		<div class="w-36 shrink-0">
 			<p class="mb-1 px-2 text-[11px] font-semibold uppercase tracking-wide text-muted-foreground">
-				Presets
+				{irisT("Presets", $irisLocale)}
 			</p>
 			<ul class="flex flex-col">
 				{#each TIME_RANGE_PRESETS as preset (preset.key)}
@@ -118,7 +121,7 @@
 
 		<form class="flex min-w-0 flex-1 flex-col gap-3 border-l border-border pl-4" onsubmit={apply}>
 			<p class="text-[11px] font-semibold uppercase tracking-wide text-muted-foreground">
-				Date &amp; time range
+				{irisT("Date & time range", $irisLocale)}
 			</p>
 
 			<div class="inline-flex self-start rounded-md border border-border p-0.5" role="radiogroup">
@@ -140,13 +143,13 @@
 
 			{#if mode !== 'before'}
 				<label class="flex flex-col gap-1 text-xs">
-					<span class="text-muted-foreground">{mode === 'after' ? 'After' : 'From'}</span>
+					<span class="text-muted-foreground">{mode === 'after' ? irisT("After", $irisLocale) : irisT("From", $irisLocale)}</span>
 					<input type="datetime-local" step="1" class={inputClass} bind:value={startInput} />
 				</label>
 			{/if}
 			{#if mode !== 'after'}
 				<label class="flex flex-col gap-1 text-xs">
-					<span class="text-muted-foreground">{mode === 'before' ? 'Before' : 'To'}</span>
+					<span class="text-muted-foreground">{mode === 'before' ? irisT("Before", $irisLocale) : irisT("To", $irisLocale)}</span>
 					<input type="datetime-local" step="1" class={inputClass} bind:value={endInput} />
 				</label>
 			{/if}
@@ -156,7 +159,7 @@
 			{/if}
 
 			<div class="mt-auto flex justify-end">
-				<Button type="submit" size="sm" class="h-8 text-xs">Apply</Button>
+				<Button type="submit" size="sm" class="h-8 text-xs">{irisT("Apply", $irisLocale)}</Button>
 			</div>
 		</form>
 	</PopoverContent>

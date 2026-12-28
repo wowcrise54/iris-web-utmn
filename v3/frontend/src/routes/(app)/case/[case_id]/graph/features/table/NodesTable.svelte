@@ -143,7 +143,7 @@
 	>
 		<span class="mr-1 font-medium">{selectedKeys.length} {irisT("selected", $irisLocale)}</span>
 		<Button size="xs" variant="outline" onclick={() => locate(selectedKeys)}>
-			<CrosshairIcon class="mr-1 h-3.5 w-3.5" />Show on the canvas
+			<CrosshairIcon class="mr-1 h-3.5 w-3.5" />{irisT("Show on the canvas", $irisLocale)}
 		</Button>
 		<Button
 			size="xs"
@@ -156,14 +156,14 @@
 			<EyeOffIcon class="mr-1 h-3.5 w-3.5" />{irisT("Hide", $irisLocale)}
 		</Button>
 		<Button size="xs" variant="outline" onclick={() => graph.togglePin(selectedKeys)}>
-			<PinIcon class="mr-1 h-3.5 w-3.5" />Pin / unpin
+			<PinIcon class="mr-1 h-3.5 w-3.5" />{irisT("Pin / unpin", $irisLocale)}
 		</Button>
 		{#if canEdit()}
 			<Button size="xs" variant="outline" onclick={() => actions.bulk('task', selectedKeys)}>
-				<ListTodoIcon class="mr-1 h-3.5 w-3.5" />Task…
+				<ListTodoIcon class="mr-1 h-3.5 w-3.5" />{irisT("Task…", $irisLocale)}
 			</Button>
 			<Button size="xs" variant="outline" onclick={() => actions.bulk('tag', selectedKeys)}>
-				<TagIcon class="mr-1 h-3.5 w-3.5" />Tags…
+				<TagIcon class="mr-1 h-3.5 w-3.5" />{irisT("Tags…", $irisLocale)}
 			</Button>
 			<Button
 				size="xs"
@@ -171,7 +171,7 @@
 				disabled={!kinds.has('asset')}
 				onclick={() => actions.bulk('flag', selectedKeys)}
 			>
-				<FlagIcon class="mr-1 h-3.5 w-3.5" />Flag…
+				<FlagIcon class="mr-1 h-3.5 w-3.5" />{irisT("Flag…", $irisLocale)}
 			</Button>
 		{/if}
 		<Button size="xs" variant="ghost" onclick={() => (selected = new Set())}>{irisT("Clear", $irisLocale)}</Button>
@@ -180,7 +180,7 @@
 
 <div class="min-h-0 flex-1 overflow-auto">
 	<table class="w-full border-separate border-spacing-0 text-xs">
-		<caption class="sr-only">Objects of the graph</caption>
+		<caption class="sr-only">{irisT("Objects of the graph", $irisLocale)}</caption>
 		<thead
 			class="sticky top-0 z-10 bg-background text-left text-muted-foreground shadow-[0_1px_0] shadow-border"
 		>
@@ -196,7 +196,7 @@
 					/>
 				</th>
 				<SortHeader column="label" label={irisT("Name", $irisLocale)} {sort} onSort={(s) => (sort = s)} />
-				<SortHeader column="kind" label="Kind" {sort} onSort={(s) => (sort = s)} />
+				<SortHeader column="kind" label={irisT("Kind", $irisLocale)} {sort} onSort={(s) => (sort = s)} />
 				<SortHeader column="type" label={irisT("Type", $irisLocale)} {sort} onSort={(s) => (sort = s)} />
 				<SortHeader column="subtitle" label={irisT("Details", $irisLocale)} {sort} onSort={(s) => (sort = s)} />
 				<SortHeader column="tags" label={irisT("Tags", $irisLocale)} {sort} onSort={(s) => (sort = s)} />
@@ -204,7 +204,7 @@
 				<SortHeader column="lastSeen" label={irisT("Last seen", $irisLocale)} {sort} onSort={(s) => (sort = s)} />
 				<SortHeader
 					column="degree"
-					label="Links"
+					label={irisT("Links", $irisLocale)}
 					{sort}
 					onSort={(s) => (sort = s)}
 					class="text-right"
@@ -242,7 +242,7 @@
 						<button
 							type="button"
 							class="flex max-w-full items-center gap-1.5 text-left hover:underline"
-							title="Show the details"
+							title={irisT("Show the details", $irisLocale)}
 							onclick={() => (graph.rail = { type: 'node', key: r.key })}
 						>
 							<NodeKindIcon kind={r.node.kind} color={r.node.color} class="h-3.5 w-3.5 shrink-0" />
@@ -255,7 +255,7 @@
 								</span>
 							{/if}
 							{#if !onCanvas(r.key)}
-								<span class="shrink-0 rounded border px-1 text-[10px]">not drawn</span>
+								<span class="shrink-0 rounded border px-1 text-[10px]">{irisT("not drawn", $irisLocale)}</span>
 							{/if}
 						</button>
 					</td>
@@ -272,7 +272,7 @@
 							type="button"
 							class="rounded p-1 text-muted-foreground hover:bg-accent hover:text-foreground"
 							aria-label={irisT("Show {value1} on the canvas", $irisLocale, { value1: (r.label) })}
-							title="Show on the canvas"
+							title={irisT("Show on the canvas", $irisLocale)}
 							onclick={() => locate([r.key])}
 						>
 							<CrosshairIcon class="h-3.5 w-3.5" />
@@ -292,7 +292,7 @@
 			{:else}
 				<tr>
 					<td colspan="11" class="px-3 py-8 text-center text-muted-foreground">
-						{rows.length ? 'No object matches the filter.' : 'No object on the canvas.'}
+						{rows.length ? irisT("No object matches the filter.", $irisLocale) : irisT("No object on the canvas.", $irisLocale)}
 					</td>
 				</tr>
 			{/each}
@@ -311,7 +311,7 @@
 	{#if graph.offCanvas.length}
 		<label class="flex items-center gap-1.5">
 			<input type="checkbox" class="h-3.5 w-3.5 accent-primary" bind:checked={withOffCanvas} />
-			Also list the {graph.offCanvas.length} objects not drawn
+			{irisT("Also list the", $irisLocale)} {graph.offCanvas.length} {irisT("objects not drawn", $irisLocale)}
 		</label>
 	{/if}
 </TablePager>

@@ -4,6 +4,9 @@
   user can use. Each snippet copies on click.
 -->
 <script lang="ts">
+	import { translate as irisT, useLocale } from '$lib/i18n/context';
+	const irisLocale = useLocale();
+
 	import { ChevronRightIcon, CopyIcon, KeyRoundIcon, LockIcon } from 'lucide-svelte';
 	import { toast } from '$lib/components/ui/toast';
 	import type { AiKeystoreRef } from '$lib/services/ai-workflows.service';
@@ -43,9 +46,9 @@
 	async function copy(text: string) {
 		try {
 			await navigator.clipboard.writeText(text);
-			toast({ title: 'Copied', description: text });
+			toast({ title: irisT("Copied", $irisLocale), description: text });
 		} catch {
-			toast({ title: 'Copy failed', variant: 'destructive' });
+			toast({ title: irisT("Copy failed", $irisLocale), variant: 'destructive' });
 		}
 	}
 </script>
@@ -58,13 +61,12 @@
 		onclick={() => (expanded = !expanded)}
 	>
 		<ChevronRightIcon size={11} class={`transition-transform ${expanded ? 'rotate-90' : ''}`} />
-		Template variables
+		{irisT("Template variables", $irisLocale)}
 	</button>
 	{#if expanded}
 		<div class="flex flex-col gap-2 border-t px-2 py-2">
 			<p class="text-2xs text-muted-foreground">
-				Jinja templates, e.g. <code class="font-mono">{'{{ entity.alert_title }}'}</code>. Click to
-				copy.
+				{irisT("Jinja templates, e.g.", $irisLocale)} <code class="font-mono">{'{{ entity.alert_title }}'}</code>{irisT(". Click to\n\t\t\t\tcopy.", $irisLocale)}
 			</p>
 			<div class="flex flex-col gap-0.5">
 				{#each CONTEXT as item (item.expr)}
@@ -85,7 +87,7 @@
 						onclick={() => copy('{{ callback.url }}')}
 					>
 						<code class="font-mono text-2xs">callback.url</code>
-						<span class="text-2xs text-muted-foreground">Async callback URL</span>
+						<span class="text-2xs text-muted-foreground">{irisT("Async callback URL", $irisLocale)}</span>
 					</button>
 					<button
 						type="button"
@@ -93,14 +95,14 @@
 						onclick={() => copy('{{ callback.token }}')}
 					>
 						<code class="font-mono text-2xs">callback.token</code>
-						<span class="text-2xs text-muted-foreground">Bearer token for the callback</span>
+						<span class="text-2xs text-muted-foreground">{irisT("Bearer token for the callback", $irisLocale)}</span>
 					</button>
 				{/if}
 			</div>
 
 			{#if nodes.length}
 				<div class="flex flex-col gap-0.5">
-					<span class="text-2xs font-semibold text-muted-foreground">Node outputs</span>
+					<span class="text-2xs font-semibold text-muted-foreground">{irisT("Node outputs", $irisLocale)}</span>
 					{#each nodes as n (n.id)}
 						<button
 							type="button"
@@ -115,7 +117,7 @@
 			{/if}
 
 			<div class="flex flex-col gap-0.5">
-				<span class="text-2xs font-semibold text-muted-foreground">Keystore</span>
+				<span class="text-2xs font-semibold text-muted-foreground">{irisT("Keystore", $irisLocale)}</span>
 				{#each keystore as entry (`${entry.scope}:${entry.name}`)}
 					<button
 						type="button"
@@ -132,11 +134,11 @@
 					</button>
 				{:else}
 					<p class="px-1 text-2xs text-muted-foreground">
-						No keystore entries. Add some under Settings › Keystore.
+						{irisT("No keystore entries. Add some under Settings › Keystore.", $irisLocale)}
 					</p>
 				{/each}
 				<p class="px-1 text-2xs text-muted-foreground">
-					Secret values are never sent to the LLM: in an agent prompt they render as
+					{irisT("Secret values are never sent to the LLM: in an agent prompt they render as", $irisLocale)}
 					<code class="font-mono">[secret:NAME]</code>.
 				</p>
 			</div>

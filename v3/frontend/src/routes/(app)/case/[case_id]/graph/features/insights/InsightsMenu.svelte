@@ -1,5 +1,8 @@
 <!-- Toolbar: opens the intelligence panels (suggestions, AI, gaps, explain) in the rail. -->
 <script lang="ts">
+	import { translate as irisT, useLocale } from '$lib/i18n/context';
+	const irisLocale = useLocale();
+
 	import { LightbulbIcon } from 'lucide-svelte';
 	import * as DropdownMenu from '$lib/components/ui/dropdown-menu';
 	import { Button } from '$lib/components/ui/button';
@@ -27,10 +30,10 @@
 					{...props}
 					variant={active ? 'secondary' : 'outline'}
 					size="xs"
-					title="Suggestions, gaps and AI"
+					title={irisT("Suggestions, gaps and AI", $irisLocale)}
 				>
 					<LightbulbIcon class="h-3.5 w-3.5" /><span class="ml-1 hidden @[100rem]:inline"
-						>Insights</span
+						>{irisT("Insights", $irisLocale)}</span
 					>
 				</Button>
 			{/snippet}

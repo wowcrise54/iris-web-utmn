@@ -140,7 +140,7 @@
 			const res = await VulnerabilitiesService.updateCase(caseId, finding.finding_id, payload);
 			if (!res.ok) {
 				toast({
-					title: 'Failed to update the finding',
+					title: irisT("Failed to update the finding", $irisLocale),
 					description: res.error?.message,
 					variant: 'destructive'
 				});
@@ -158,7 +158,7 @@
 		);
 		if (!res.ok || !res.data || typeof res.data !== 'object') {
 			toast({
-				title: 'Failed to record the vulnerability',
+				title: irisT("Failed to record the vulnerability", $irisLocale),
 				description: res.error?.message,
 				variant: 'destructive'
 			});
@@ -181,10 +181,10 @@
 <FindingDialog
 	bind:open
 	{mode}
-	title={finding ? `Edit ${finding.vulnerability.identifier}` : 'Add a vulnerability'}
+	title={finding ? `Edit ${finding.vulnerability.identifier}` : irisT("Add a vulnerability", $irisLocale)}
 	description={finding
 		? `${finding.vulnerability.title} — on ${finding.asset_name}`
-		: 'Record a catalogue entry on one or more assets of this case.'}
+		: irisT("Record a catalogue entry on one or more assets of this case.", $irisLocale)}
 	{initial}
 	{initialChoice}
 	ownerName={finding?.owner_name ?? null}
@@ -199,7 +199,7 @@
 					items={assets}
 					bind:selected={assetIds}
 					loading={loadingAssets}
-					emptyMessage="This case has no assets yet."
+					emptyMessage={irisT("This case has no assets yet.", $irisLocale)}
 					filterPlaceholder="Filter assets…"
 					showSelectAll
 				/>
@@ -218,7 +218,7 @@
 						selected={form.event_ids}
 						onChange={(ids) => (form.event_ids = ids)}
 						loading={loadingEvidence}
-						emptyMessage="No timeline events."
+						emptyMessage={irisT("No timeline events.", $irisLocale)}
 						filterPlaceholder="Filter events…"
 					/>
 				</div>
@@ -229,7 +229,7 @@
 						selected={form.ioc_ids}
 						onChange={(ids) => (form.ioc_ids = ids)}
 						loading={loadingEvidence}
-						emptyMessage="No IOCs."
+						emptyMessage={irisT("No IOCs.", $irisLocale)}
 						filterPlaceholder="Filter IOCs…"
 					/>
 				</div>

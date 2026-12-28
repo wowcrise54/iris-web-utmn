@@ -332,7 +332,7 @@
 									</TooltipTrigger>
 									<TooltipContent>
 										{commentsCount}
-										{commentsCount === 1 ? 'comment' : 'comments'}
+										{commentsCount === 1 ? irisT("comment", $irisLocale) : irisT("comments", $irisLocale)}
 									</TooltipContent>
 								</Tooltip>
 							</TooltipProvider>
@@ -430,10 +430,10 @@
 						>
 							{#if folded}
 								<ChevronRightIcon class="size-3" />
-								{irisT("Show", $irisLocale)} {childCount} {irisT("child", $irisLocale)} {childCount === 1 ? 'event' : 'events'}
+								{irisT("Show", $irisLocale)} {childCount} {irisT("child", $irisLocale)} {childCount === 1 ? irisT("event", $irisLocale) : irisT("events", $irisLocale)}
 							{:else}
 								<ChevronDownIcon class="size-3" />
-								{irisT("Hide child", $irisLocale)} {childCount === 1 ? 'event' : 'events'}
+								{irisT("Hide child", $irisLocale)} {childCount === 1 ? irisT("event", $irisLocale) : irisT("events", $irisLocale)}
 							{/if}
 						</button>
 					{/if}
@@ -531,7 +531,7 @@
 								<FileSymlinkIcon class="mr-2 size-3.5" /> {irisT("Markdown link", $irisLocale)}
 							</DropdownMenuItem>
 							<DropdownMenuItem onclick={() => goto(getGraphUrlForEvents([event.event_id]))}>
-								<SplineIcon class="mr-2 size-3.5" /> Show in graph
+								<SplineIcon class="mr-2 size-3.5" /> {irisT("Show in graph", $irisLocale)}
 							</DropdownMenuItem>
 							{#if canEdit}
 								<DropdownMenuItem onclick={() => onDuplicate(event.event_id)}>

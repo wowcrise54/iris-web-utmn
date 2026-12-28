@@ -47,7 +47,7 @@
 			onValueChange={(v) => patch({ table: v, column: '' })}
 			type="single"
 		>
-			<SelectTrigger>{filter.table || 'Table'}</SelectTrigger>
+			<SelectTrigger>{filter.table || irisT("Table", $irisLocale)}</SelectTrigger>
 			<SelectContent>
 				{#each tableOptions as t (t)}
 					<SelectItem value={t}>{t}</SelectItem>
@@ -56,7 +56,7 @@
 		</Select>
 
 		<Select value={filter.column ?? ''} onValueChange={(v) => patch({ column: v })} type="single">
-			<SelectTrigger>{filter.column || 'Column'}</SelectTrigger>
+			<SelectTrigger>{filter.column || irisT("Column", $irisLocale)}</SelectTrigger>
 			<SelectContent>
 				{#each columnOptions as c (c)}
 					<SelectItem value={c}>{c}</SelectItem>
@@ -70,7 +70,7 @@
 				patch(isNullFilterOperator(v) ? { operator: v, value: null } : { operator: v })}
 			type="single"
 		>
-			<SelectTrigger>{filter.operator || 'Operator'}</SelectTrigger>
+			<SelectTrigger>{filter.operator || irisT("Operator", $irisLocale)}</SelectTrigger>
 			<SelectContent>
 				{#each operatorOptions as o (o)}
 					<SelectItem value={o}>{o}</SelectItem>
@@ -79,7 +79,7 @@
 		</Select>
 
 		{#if isNullFilterOperator(filter.operator)}
-			<div class="flex h-9 items-center px-2 text-xs text-muted-foreground">No value needed</div>
+			<div class="flex h-9 items-center px-2 text-xs text-muted-foreground">{irisT("No value needed", $irisLocale)}</div>
 		{:else if filter.operator === 'between'}
 			{@const [lo, hi] = valueAsArray()}
 			<div class="flex gap-1">

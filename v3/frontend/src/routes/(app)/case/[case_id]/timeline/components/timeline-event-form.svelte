@@ -257,7 +257,7 @@
 						size="icon"
 						class="mt-6 h-9 w-9 shrink-0 text-muted-foreground hover:text-foreground"
 						onclick={setNow}
-						title="Set to now (local time and timezone)"
+						title={irisT("Set to now (local time and timezone)", $irisLocale)}
 						aria-label={irisT("Set date and time to now", $irisLocale)}
 					>
 						<ClockIcon class="h-4 w-4" />
@@ -269,7 +269,7 @@
 							size="icon"
 							class="mt-6 h-9 w-9 shrink-0 text-muted-foreground hover:text-foreground"
 							onclick={toggleDateConverter}
-							title="Auto-parse a date in any format"
+							title={irisT("Auto-parse a date in any format", $irisLocale)}
 							aria-label={irisT("Auto-parse a date in any format", $irisLocale)}
 							aria-expanded={showDateConverter}
 							data-tour="event-date-parse"
@@ -282,7 +282,7 @@
 
 			{#if onConvertDate && showDateConverter}
 				<div class="rounded-lg bg-card/40 p-4 md:col-span-2">
-					<p class="text-sm font-medium text-muted-foreground">Auto-parse date</p>
+					<p class="text-sm font-medium text-muted-foreground">{irisT("Auto-parse date", $irisLocale)}</p>
 
 					<div class="mt-1 flex items-center gap-2">
 						<Input
@@ -293,7 +293,7 @@
 									void convertDate();
 								}
 							}}
-							placeholder="Paste a date in any format (ISO 8601, syslog, epoch, ...) and press Enter"
+							placeholder={irisT("Paste a date in any format (ISO 8601, syslog, epoch, ...) and press Enter", $irisLocale)}
 							class="flex-1"
 							autofocus
 							data-tour="event-date-parse-input"
@@ -303,7 +303,7 @@
 							disabled={isConvertingDate || !dateConverterValue.trim()}
 							onclick={convertDate}
 						>
-							{isConvertingDate ? 'Parsing...' : 'Apply'}
+							{isConvertingDate ? irisT("Parsing...", $irisLocale) : irisT("Apply", $irisLocale)}
 						</Button>
 					</div>
 
@@ -323,7 +323,7 @@
 								value={data.event_category_id ? String(data.event_category_id) : ''}
 								options={eventCategoryOptions}
 								placeholder={irisT("Select event category", $irisLocale)}
-								searchPlaceholder="Search event category..."
+								searchPlaceholder={irisT("Search event category...", $irisLocale)}
 								onChange={(value) =>
 									onUpdateField('event_category_id', value ? Number(value) : null)}
 							/>
@@ -342,7 +342,7 @@
 								value={data.parent_event_id ? String(data.parent_event_id) : ''}
 								options={parentEventOptions}
 								placeholder={irisT("Select parent event", $irisLocale)}
-								searchPlaceholder="Search event..."
+								searchPlaceholder={irisT("Search event...", $irisLocale)}
 								clearLabel="None"
 								onChange={(value) => onUpdateField('parent_event_id', value ? Number(value) : null)}
 							/>
@@ -432,7 +432,7 @@
 						value={data.event_assets.map(String)}
 						options={assetOptions}
 						placeholder={irisT("Select assets", $irisLocale)}
-						searchPlaceholder="Search assets..."
+						searchPlaceholder={irisT("Search assets...", $irisLocale)}
 						onChange={(value) => onUpdateField('event_assets', (value as string[]).map(Number))}
 					/>
 				</div>
@@ -484,7 +484,7 @@
 						value={data.event_iocs.map(String)}
 						options={iocOptions}
 						placeholder={irisT("Select IOCs", $irisLocale)}
-						searchPlaceholder="Search IOCs..."
+						searchPlaceholder={irisT("Search IOCs...", $irisLocale)}
 						onChange={(value) => onUpdateField('event_iocs', (value as string[]).map(Number))}
 					/>
 				</div>
@@ -510,7 +510,7 @@
 							value={data.timeline_ids.map(String)}
 							options={timelineOptions}
 							placeholder={irisT("Select timelines", $irisLocale)}
-							searchPlaceholder="Search timelines..."
+							searchPlaceholder={irisT("Search timelines...", $irisLocale)}
 							onChange={(value) => onUpdateField('timeline_ids', (value as string[]).map(Number))}
 						/>
 					</div>
@@ -519,8 +519,7 @@
 
 			{#if data.event_assets.length || data.event_iocs.length}
 				<p class="-mt-3 text-2xs text-muted-foreground md:col-span-2">
-					Roles give the event a direction in the investigation graph: with at least one source and
-					one target, each source is linked to each target and involved objects to both sides.
+					{irisT("Roles give the event a direction in the investigation graph: with at least one source and\n\t\t\t\t\tone target, each source is linked to each target and involved objects to both sides.", $irisLocale)}
 				</p>
 			{/if}
 		</div>

@@ -470,7 +470,7 @@
 			if (failed.length > 0) {
 				toast({
 					title: `Failed to delete ${failed.length} of ${eventIds.length} event${eventIds.length === 1 ? '' : 's'}`,
-					description: 'They are still on the timeline.',
+					description: irisT("They are still on the timeline.", $irisLocale),
 					variant: 'destructive'
 				});
 			} else {
@@ -699,8 +699,8 @@
 			timelines = [...timelines, res.data];
 		} else {
 			toast({
-				title: 'Could not create timeline',
-				description: res.error?.message ?? 'Unknown error',
+				title: irisT("Could not create timeline", $irisLocale),
+				description: res.error?.message ?? irisT("Unknown error", $irisLocale),
 				variant: 'destructive'
 			});
 		}
@@ -718,8 +718,8 @@
 			);
 		} else {
 			toast({
-				title: 'Could not update timeline',
-				description: res.error?.message ?? 'Unknown error',
+				title: irisT("Could not update timeline", $irisLocale),
+				description: res.error?.message ?? irisT("Unknown error", $irisLocale),
 				variant: 'destructive'
 			});
 		}
@@ -737,8 +737,8 @@
 			}
 		} else {
 			toast({
-				title: 'Could not delete timeline',
-				description: res.error?.message ?? 'Unknown error',
+				title: irisT("Could not delete timeline", $irisLocale),
+				description: res.error?.message ?? irisT("Unknown error", $irisLocale),
 				variant: 'destructive'
 			});
 		}
@@ -783,7 +783,7 @@
 		if (!res.ok) {
 			toast({
 				title: `Could not ${flagged ? 'flag' : 'unflag'} the events`,
-				description: res.error?.message ?? 'Unknown error',
+				description: res.error?.message ?? irisT("Unknown error", $irisLocale),
 				variant: 'destructive'
 			});
 			return;
@@ -820,7 +820,7 @@
 		if (!res.ok) {
 			toast({
 				title: `Could not ${mode === 'move' ? 'move' : 'add'} the events`,
-				description: res.error?.message ?? 'Unknown error',
+				description: res.error?.message ?? irisT("Unknown error", $irisLocale),
 				variant: 'destructive'
 			});
 			return;
@@ -881,7 +881,7 @@
 		try {
 			const rows = await timelineDownloadRows(downloadType);
 			if (!rows) {
-				toast({ title: 'Could not read the events to download', variant: 'destructive' });
+				toast({ title: irisT("Could not read the events to download", $irisLocale), variant: 'destructive' });
 				return;
 			}
 			const colGetters: Record<string, (e: CaseTimelineEvent) => string> = {
@@ -988,7 +988,7 @@
 			showImageExport = false;
 		} catch (e) {
 			toast({
-				title: 'Could not export the timeline',
+				title: irisT("Could not export the timeline", $irisLocale),
 				description: e instanceof Error ? e.message : String(e),
 				variant: 'destructive'
 			});
@@ -1014,8 +1014,8 @@
 			const csv = parseTimelineCsv(await file.text());
 			if (csv.errors.length || !csv.rows.length) {
 				toast({
-					title: 'Cannot import this file',
-					description: csv.errors.join('. ') || 'It has no events.',
+					title: irisT("Cannot import this file", $irisLocale),
+					description: csv.errors.join('. ') || irisT("It has no events.", $irisLocale),
 					variant: 'destructive'
 				});
 				return;
@@ -1335,7 +1335,7 @@
 								{:else if timeline.list.total > 0}
 									<span class="text-2xs text-muted-foreground">
 										{timeline.list.total}
-										{timeline.list.total === 1 ? 'event' : 'events'} {irisT("· end of timeline", $irisLocale)}
+										{timeline.list.total === 1 ? irisT("event", $irisLocale) : irisT("events", $irisLocale)} {irisT("· end of timeline", $irisLocale)}
 									</span>
 								{/if}
 							</div>
@@ -1391,7 +1391,7 @@
 
 <DownloadModal
 	open={showDownloadModal}
-	title={layout === 'search' ? 'Download search results as CSV' : 'Download Timeline as CSV'}
+	title={layout === 'search' ? irisT("Download search results as CSV", $irisLocale) : irisT("Download Timeline as CSV", $irisLocale)}
 	itemNounPlural="events"
 	availableColumns={TIMELINE_EXPORT_COLUMNS}
 	countVisible={layout === 'search' ? search.events.length : timeline.events().length}

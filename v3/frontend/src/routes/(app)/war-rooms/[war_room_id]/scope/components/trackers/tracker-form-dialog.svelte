@@ -155,7 +155,7 @@
 			const saved = res.data;
 			store.upsertTracker(saved);
 			toast({
-				title: editing ? 'Tracker saved' : `Tracker "${saved.name}" created`,
+				title: editing ? irisT("Tracker saved", $irisLocale) : `Tracker "${saved.name}" created`,
 				variant: 'success'
 			});
 			open = false;
@@ -177,11 +177,11 @@
 <Dialog.Root bind:open>
 	<Dialog.Content class="sm:max-w-2xl">
 		<Dialog.Header>
-			<Dialog.Title>{editing ? `Edit ${editing.name}` : 'New tracker'}</Dialog.Title>
+			<Dialog.Title>{editing ? `Edit ${editing.name}` : irisT("New tracker", $irisLocale)}</Dialog.Title>
 			<Dialog.Description>
 				{editing
-					? 'Rename the tab, change the steps it offers and its columns. The source cannot change.'
-					: 'A tab of the scope where each row carries steps, a note and your own columns.'}
+					? irisT("Rename the tab, change the steps it offers and its columns. The source cannot change.", $irisLocale)
+					: irisT("A tab of the scope where each row carries steps, a note and your own columns.", $irisLocale)}
 			</Dialog.Description>
 		</Dialog.Header>
 
@@ -201,7 +201,7 @@
 					id="tracker-name"
 					bind:value={name}
 					maxlength={NAME_MAX}
-					placeholder="Customer notification"
+					placeholder={irisT("Customer notification", $irisLocale)}
 					disabled={busy}
 				/>
 			</div>
@@ -221,7 +221,7 @@
 					id="tracker-icon-label"
 					class="text-2xs uppercase tracking-wide text-muted-foreground"
 				>
-					Icon
+					{irisT("Icon", $irisLocale)}
 				</span>
 				<FlagIconPicker
 					bind:value={icon}
@@ -254,7 +254,7 @@
 				</div>
 				{#if source !== 'manual'}
 					<p class="text-2xs text-muted-foreground">
-						Mirrored: rows follow the war room as items are added or removed.
+						{irisT("Mirrored: rows follow the war room as items are added or removed.", $irisLocale)}
 					</p>
 				{/if}
 			</fieldset>
@@ -263,9 +263,9 @@
 				<legend class="mb-1 text-2xs uppercase tracking-wide text-muted-foreground">{irisT("Steps", $irisLocale)}</legend>
 				{#if store.steps.length === 0}
 					<p class="text-2xs text-muted-foreground">
-						The war room has no step yet.
+						{irisT("The war room has no step yet.", $irisLocale)}
 						{#if onManageSteps}
-							<button type="button" class="underline" onclick={onManageSteps}>Create steps</button>
+							<button type="button" class="underline" onclick={onManageSteps}>{irisT("Create steps", $irisLocale)}</button>
 						{/if}
 					</p>
 				{:else}
@@ -276,7 +276,7 @@
 							onCheckedChange={(v) => (allSteps = !!v)}
 							disabled={busy}
 						/>
-						Offer every step of the war room (including steps created later)
+						{irisT("Offer every step of the war room (including steps created later)", $irisLocale)}
 					</label>
 					{#if !allSteps}
 						<div class="flex flex-wrap gap-1.5 pl-6">
@@ -300,9 +300,9 @@
 			{#if flagsApplicable}
 				<div class="flex items-center justify-between gap-3 rounded-md border px-3 py-2">
 					<label for="tracker-show-flags" class="min-w-0">
-						<span class="block text-xs font-medium">Asset flags column</span>
+						<span class="block text-xs font-medium">{irisT("Asset flags column", $irisLocale)}</span>
 						<span class="block text-2xs text-muted-foreground">
-							Show the IRIS asset flags of asset rows, and set them from here.
+							{irisT("Show the IRIS asset flags of asset rows, and set them from here.", $irisLocale)}
 						</span>
 					</label>
 					<Switch id="tracker-show-flags" bind:checked={showFlags} disabled={busy} />
@@ -311,7 +311,7 @@
 
 			<fieldset class="flex flex-col gap-1">
 				<legend class="mb-1 text-2xs uppercase tracking-wide text-muted-foreground">
-					Extra columns
+					{irisT("Extra columns", $irisLocale)}
 				</legend>
 				<TrackerColumnsEditor bind:columns disabled={busy} />
 			</fieldset>
@@ -334,8 +334,8 @@
 							data-testid="tracker-timeline-backfill-on-save"
 						/>
 						{backfillMode === 'changes'
-							? 'Also write the changes made before, dated when they were made'
-							: 'Also write the current state of the rows now'}
+							? irisT("Also write the changes made before, dated when they were made", $irisLocale)
+							: irisT("Also write the current state of the rows now", $irisLocale)}
 					</label>
 				{/if}
 			</fieldset>
@@ -349,7 +349,7 @@
 		<Dialog.Footer class="pt-3">
 			<Button variant="outline" onclick={() => (open = false)} disabled={busy}>{irisT("Cancel", $irisLocale)}</Button>
 			<Button onclick={submit} disabled={busy} data-testid="tracker-form-submit">
-				{busy ? 'Saving…' : editing ? 'Save' : 'Create'}
+				{busy ? irisT("Saving…", $irisLocale) : editing ? irisT("Save", $irisLocale) : irisT("Create", $irisLocale)}
 			</Button>
 		</Dialog.Footer>
 	</Dialog.Content>

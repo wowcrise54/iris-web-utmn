@@ -1,6 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import {
 	anchorSelector,
+	atTutorialDestination,
 	bindApi,
 	bindPath,
 	captureVars,
@@ -172,4 +173,16 @@ describe('parseInline', () => {
 	it('returns plain text untouched', () => {
 		expect(parseInline('Nothing special')).toEqual([{ kind: 'text', text: 'Nothing special' }]);
 	});
+});
+
+it('requires the destination tab when the asset is already open', () => {
+    const current = new URL('https://iris.example/case/1/assets/2?other=1');
+    const target = '/case/1/assets/2?tab=vulnerabilities';
+    expect(atTutorialDestination(current, target)).toBe(false);
+    current.searchParams.set('tab', 'details');
+    expect(atTutorialDestination(current, target)).toBe(false);
+    current.searchParams.set('tab', 'vulnerabilities');
+    expect(atTutorialDestination(current, target)).toBe(true);
+    expect(atTutorialDestination(current, '/case/1/assets/2/')).toBe(true);
+    expect(atTutorialDestination(current, '/case/1/assets/3')).toBe(false);
 });

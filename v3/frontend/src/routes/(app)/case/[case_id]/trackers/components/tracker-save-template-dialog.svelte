@@ -79,7 +79,7 @@
 		<Dialog.Header>
 			<Dialog.Title>{irisT("Save as template", $irisLocale)}</Dialog.Title>
 			<Dialog.Description>
-				Every step of the case, with the trackers picked below. Rows are not saved.
+				{irisT("Every step of the case, with the trackers picked below. Rows are not saved.", $irisLocale)}
 			</Dialog.Description>
 		</Dialog.Header>
 
@@ -136,7 +136,7 @@
 			{/if}
 			<Dialog.Footer class="pt-1">
 				<Button variant="outline" onclick={() => (open = false)} disabled={busy}>{irisT("Cancel", $irisLocale)}</Button>
-				<Button type="submit" disabled={busy}>{busy ? 'Saving…' : 'Save template'}</Button>
+				<Button type="submit" disabled={busy}>{busy ? irisT("Saving…", $irisLocale) : irisT("Save template", $irisLocale)}</Button>
 			</Dialog.Footer>
 		</form>
 	</Dialog.Content>

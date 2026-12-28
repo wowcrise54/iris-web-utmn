@@ -235,7 +235,7 @@
 				return;
 			}
 			toast({
-				title: editing ? 'Template saved' : `Template "${res.data.name}" created`,
+				title: editing ? irisT("Template saved", $irisLocale) : `Template "${res.data.name}" created`,
 				variant: 'success'
 			});
 			open = false;
@@ -251,9 +251,9 @@
 <Dialog.Root bind:open>
 	<Dialog.Content class="sm:max-w-3xl">
 		<Dialog.Header>
-			<Dialog.Title>{editing ? `Edit ${editing.name}` : 'New tracker template'}</Dialog.Title>
+			<Dialog.Title>{editing ? `Edit ${editing.name}` : irisT("New tracker template", $irisLocale)}</Dialog.Title>
 			<Dialog.Description>
-				Steps and trackers created in a war room when the template is applied.
+				{irisT("Steps and trackers created in a war room when the template is applied.", $irisLocale)}
 			</Dialog.Description>
 		</Dialog.Header>
 
@@ -290,7 +290,7 @@
 					</Button>
 				</div>
 				{#if steps.length === 0}
-					<p class="text-2xs text-muted-foreground">No step.</p>
+					<p class="text-2xs text-muted-foreground">{irisT("No step.", $irisLocale)}</p>
 				{/if}
 				{#each steps as s, i (i)}
 					<div class="rounded-md border p-2" data-testid="tracker-template-step">
@@ -382,7 +382,7 @@
 					</Button>
 				</div>
 				{#if trackers.length === 0}
-					<p class="text-2xs text-muted-foreground">No tracker: only the steps are added.</p>
+					<p class="text-2xs text-muted-foreground">{irisT("No tracker: only the steps are added.", $irisLocale)}</p>
 				{/if}
 				{#each trackers as t, i (i)}
 					<div
@@ -446,7 +446,7 @@
 						</div>
 
 						<div class="flex flex-col gap-1">
-							<span class={LABEL}>Icon</span>
+							<span class={LABEL}>{irisT("Icon", $irisLocale)}</span>
 							<FlagIconPicker
 								bind:value={() => t.icon ?? 'list-checks', (v) => (t.icon = v)}
 								icons={TRACKER_ICONS}
@@ -455,7 +455,7 @@
 						</div>
 
 						<div class="flex flex-col gap-1">
-							<span class={LABEL}>Steps offered</span>
+							<span class={LABEL}>{irisT("Steps offered", $irisLocale)}</span>
 							<label class="flex items-center gap-2 text-xs">
 								<input
 									type="checkbox"
@@ -467,7 +467,7 @@
 											: steps.map((s) => s.name))}
 									disabled={busy}
 								/>
-								Every step of the war room
+								{irisT("Every step of the war room", $irisLocale)}
 							</label>
 							{#if t.step_names !== null}
 								<div class="flex flex-wrap gap-1.5 pl-6">
@@ -491,12 +491,12 @@
 						{#if t.source === 'assets' || t.source === 'manual'}
 							<label class="flex items-center gap-2 text-xs">
 								<Switch bind:checked={t.show_asset_flags} disabled={busy} />
-								Asset flags column
+								{irisT("Asset flags column", $irisLocale)}
 							</label>
 						{/if}
 
 						<div class="flex flex-col gap-1">
-							<span class={LABEL}>Extra columns</span>
+							<span class={LABEL}>{irisT("Extra columns", $irisLocale)}</span>
 							<TrackerColumnsEditor
 								bind:columns={t.columns}
 								disabled={busy}
@@ -506,7 +506,7 @@
 
 						{#if t.board_widgets?.length}
 							<div class="flex flex-col gap-1">
-								<span class={LABEL}>Board widgets</span>
+								<span class={LABEL}>{irisT("Board widgets", $irisLocale)}</span>
 								<ul class="divide-y rounded-md border" data-testid="template-board-widgets">
 									{#each t.board_widgets as w, j (j)}
 										<li class="flex items-center gap-2 px-2 py-1.5 text-xs">
@@ -529,8 +529,7 @@
 									{/each}
 								</ul>
 								<span class="text-2xs text-muted-foreground">
-									Added to the war-room board with the tracker. Set them up on a war room's board,
-									then save the war room as a template.
+									{irisT("Added to the war-room board with the tracker. Set them up on a war room's board,\n\t\t\t\t\t\t\t\t\tthen save the war room as a template.", $irisLocale)}
 								</span>
 							</div>
 						{/if}
@@ -557,7 +556,7 @@
 		<Dialog.Footer class="pt-3">
 			<Button variant="outline" onclick={() => (open = false)} disabled={busy}>{irisT("Cancel", $irisLocale)}</Button>
 			<Button onclick={submit} disabled={busy} data-testid="tracker-template-save">
-				{busy ? 'Saving…' : editing ? 'Save' : 'Create'}
+				{busy ? irisT("Saving…", $irisLocale) : editing ? irisT("Save", $irisLocale) : irisT("Create", $irisLocale)}
 			</Button>
 		</Dialog.Footer>
 	</Dialog.Content>

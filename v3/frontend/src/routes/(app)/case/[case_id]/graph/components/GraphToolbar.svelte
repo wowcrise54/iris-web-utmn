@@ -155,12 +155,12 @@
 		<input
 			bind:this={searchInput}
 			class="h-7 w-44 min-w-0 rounded-md border border-input bg-background pl-7 pr-14 text-xs focus-visible:outline-none focus-visible:ring-1 focus-visible:ring-ring @[80rem]:w-72"
-			placeholder="Search — kind:ioc tag:c2 flag:isolated"
+			placeholder={irisT("Search — kind:ioc tag:c2 flag:isolated", $irisLocale)}
 			value={graph.query}
 			oninput={(e) => graph.setQuery((e.currentTarget as HTMLInputElement).value)}
 			onkeydown={onSearchKey}
 			aria-label={irisT("Search the graph", $irisLocale)}
-			title="Enter / Shift+Enter: next / previous match"
+			title={irisT("Enter / Shift+Enter: next / previous match", $irisLocale)}
 		/>
 		{#if graph.query}
 			<span class="absolute right-6 top-1.5 text-[11px] tabular-nums text-muted-foreground">
@@ -184,7 +184,7 @@
 	<DropdownMenu.Root>
 		<DropdownMenu.Trigger>
 			{#snippet child({ props })}
-				<Button {...props} variant="outline" size="xs" title="Kinds of objects shown">
+				<Button {...props} variant="outline" size="xs" title={irisT("Kinds of objects shown", $irisLocale)}>
 					<LayersIcon class="h-3.5 w-3.5" /><span class="ml-1 hidden @[100rem]:inline">{irisT("Data", $irisLocale)}</span>
 					{#if graph.include.length}
 						<span class="ml-1 rounded-full bg-primary px-1 text-[10px] text-primary-foreground">
@@ -196,7 +196,7 @@
 			{/snippet}
 		</DropdownMenu.Trigger>
 		<DropdownMenu.Content align="start" class="w-56">
-			<DropdownMenu.Label>Always shown: assets, IOCs, free nodes</DropdownMenu.Label>
+			<DropdownMenu.Label>{irisT("Always shown: assets, IOCs, free nodes", $irisLocale)}</DropdownMenu.Label>
 			<DropdownMenu.Separator />
 			{#each INCLUDE_CHOICES as i (i)}
 				<DropdownMenu.CheckboxItem
@@ -234,7 +234,7 @@
 		<DropdownMenu.Content align="start" class="w-60">
 			{#if graph.locked}
 				<DropdownMenu.Label class="text-xs font-normal text-muted-foreground">
-					The layout is locked — unlock it to rearrange.
+					{irisT("The layout is locked — unlock it to rearrange.", $irisLocale)}
 				</DropdownMenu.Label>
 			{/if}
 			{#each Object.keys(LAYOUT_LABEL) as l (l)}
@@ -244,7 +244,7 @@
 			{/each}
 			<DropdownMenu.Sub>
 				<DropdownMenu.SubTrigger disabled={graph.locked}>
-					<span class="w-3">{graph.layout.startsWith('grouped:') ? '•' : ''}</span>Grouped by
+					<span class="w-3">{graph.layout.startsWith('grouped:') ? '•' : ''}</span>{irisT("Grouped by", $irisLocale)}
 				</DropdownMenu.SubTrigger>
 				<DropdownMenu.SubContent>
 					{#each GROUPINGS as g (g)}
@@ -258,7 +258,7 @@
 			</DropdownMenu.Sub>
 			<DropdownMenu.Separator />
 			<DropdownMenu.Item disabled={graph.locked} onclick={() => runLayout(graph.layout)}>
-				<RotateCcwIcon class="mr-2 h-3.5 w-3.5" />Re-run layout
+				<RotateCcwIcon class="mr-2 h-3.5 w-3.5" />{irisT("Re-run layout", $irisLocale)}
 			</DropdownMenu.Item>
 		</DropdownMenu.Content>
 	</DropdownMenu.Root>
@@ -266,7 +266,7 @@
 	<Button
 		variant={graph.locked ? 'default' : 'outline'}
 		size="xs"
-		title={graph.locked ? 'Layout locked — nodes cannot be moved' : 'Lock the layout'}
+		title={graph.locked ? irisT("Layout locked — nodes cannot be moved", $irisLocale) : irisT("Lock the layout", $irisLocale)}
 		aria-pressed={graph.locked}
 		onclick={() => graph.setLocked(!graph.locked)}
 	>
@@ -280,14 +280,14 @@
 	<DropdownMenu.Root>
 		<DropdownMenu.Trigger>
 			{#snippet child({ props })}
-				<Button {...props} variant="outline" size="xs" title="Overlays and display options">
+				<Button {...props} variant="outline" size="xs" title={irisT("Overlays and display options", $irisLocale)}>
 					<EyeIcon class="h-3.5 w-3.5" /><span class="ml-1 hidden @[100rem]:inline">{irisT("View", $irisLocale)}</span>
 					<ChevronDownIcon class="ml-0.5 h-3 w-3" />
 				</Button>
 			{/snippet}
 		</DropdownMenu.Trigger>
 		<DropdownMenu.Content align="start" class="w-64">
-			<DropdownMenu.Label>Overlays</DropdownMenu.Label>
+			<DropdownMenu.Label>{irisT("Overlays", $irisLocale)}</DropdownMenu.Label>
 			{#each Object.keys(OVERLAY_LABEL) as k (k)}
 				<DropdownMenu.CheckboxItem
 					checked={graph.overlays[k as keyof OverlayToggles]}
@@ -298,39 +298,39 @@
 				</DropdownMenu.CheckboxItem>
 			{/each}
 			<DropdownMenu.Separator />
-			<DropdownMenu.Label>Relations</DropdownMenu.Label>
+			<DropdownMenu.Label>{irisT("Relations", $irisLocale)}</DropdownMenu.Label>
 			<DropdownMenu.CheckboxItem
 				checked={graph.bundleEdges}
 				onCheckedChange={(v) => setDisplay('bundleEdges', v)}
 				closeOnSelect={false}
 			>
-				Bundle parallel relations
+				{irisT("Bundle parallel relations", $irisLocale)}
 			</DropdownMenu.CheckboxItem>
 			<DropdownMenu.CheckboxItem
 				checked={graph.showPending}
 				onCheckedChange={(v) => setDisplay('showPending', v)}
 				closeOnSelect={false}
 			>
-				Show pending (to review)
+				{irisT("Show pending (to review)", $irisLocale)}
 			</DropdownMenu.CheckboxItem>
 			<DropdownMenu.CheckboxItem
 				checked={graph.showRejected}
 				onCheckedChange={(v) => setDisplay('showRejected', v)}
 				closeOnSelect={false}
 			>
-				Show rejected
+				{irisT("Show rejected", $irisLocale)}
 			</DropdownMenu.CheckboxItem>
 			<DropdownMenu.Separator />
-			<DropdownMenu.Label>Objects</DropdownMenu.Label>
+			<DropdownMenu.Label>{irisT("Objects", $irisLocale)}</DropdownMenu.Label>
 			<DropdownMenu.CheckboxItem
 				checked={graph.showUnlinked}
 				onCheckedChange={(v) => setDisplay('showUnlinked', v)}
 				closeOnSelect={false}
 			>
-				Show assets / IOCs without relations
+				{irisT("Show assets / IOCs without relations", $irisLocale)}
 			</DropdownMenu.CheckboxItem>
 			<div class="flex items-center gap-2 px-2 py-1.5 text-sm">
-				<label for="graph-fanout" class="flex-1">Fold IOC fan-outs above</label>
+				<label for="graph-fanout" class="flex-1">{irisT("Fold IOC fan-outs above", $irisLocale)}</label>
 				<input
 					id="graph-fanout"
 					type="number"
@@ -343,12 +343,12 @@
 						graph.fanoutThreshold = Number.isFinite(v) ? Math.max(0, Math.floor(v)) : 8;
 						graph.markDirty();
 					}}
-					title="0 never folds"
+					title={irisT("0 never folds", $irisLocale)}
 				/>
 			</div>
 			{#if hiddenCount}
 				<DropdownMenu.Item onclick={() => graph.unhideAll()}>
-					<EyeIcon class="mr-2 h-3.5 w-3.5" />Show the {hiddenCount} hidden object{hiddenCount > 1
+					<EyeIcon class="mr-2 h-3.5 w-3.5" />{irisT("Show the", $irisLocale)} {hiddenCount} {irisT("hidden object", $irisLocale)}{hiddenCount > 1
 						? 's'
 						: ''}
 				</DropdownMenu.Item>
@@ -359,10 +359,10 @@
 				onCheckedChange={(v) => setDisplay('showMinimap', v)}
 				closeOnSelect={false}
 			>
-				Minimap
+				{irisT("Minimap", $irisLocale)}
 			</DropdownMenu.CheckboxItem>
 			<DropdownMenu.Item onclick={() => graph.resetView()}>
-				<RotateCcwIcon class="mr-2 h-3.5 w-3.5" />Reset the view
+				<RotateCcwIcon class="mr-2 h-3.5 w-3.5" />{irisT("Reset the view", $irisLocale)}
 			</DropdownMenu.Item>
 		</DropdownMenu.Content>
 	</DropdownMenu.Root>
@@ -371,7 +371,7 @@
 		<DropdownMenu.Root>
 			<DropdownMenu.Trigger>
 				{#snippet child({ props })}
-					<Button {...props} variant="outline" size="xs" title="Add to the graph">
+					<Button {...props} variant="outline" size="xs" title={irisT("Add to the graph", $irisLocale)}>
 						<PlusIcon class="h-3.5 w-3.5" /><span class="ml-1 hidden @[100rem]:inline">{irisT("Add", $irisLocale)}</span>
 						<ChevronDownIcon class="ml-0.5 h-3 w-3" />
 					</Button>
@@ -379,15 +379,15 @@
 			</DropdownMenu.Trigger>
 			<DropdownMenu.Content align="start" class="w-56">
 				<DropdownMenu.Item onclick={() => actions.addExisting()}>
-					Existing asset / IOC…
+					{irisT("Existing asset / IOC…", $irisLocale)}
 				</DropdownMenu.Item>
 				<DropdownMenu.Item onclick={() => actions.createObject('asset')}
-					>New asset…</DropdownMenu.Item
+					>{irisT("New asset…", $irisLocale)}</DropdownMenu.Item
 				>
-				<DropdownMenu.Item onclick={() => actions.createObject('ioc')}>New IOC…</DropdownMenu.Item>
-				<DropdownMenu.Item onclick={() => actions.createFreeNode()}>Free node…</DropdownMenu.Item>
+				<DropdownMenu.Item onclick={() => actions.createObject('ioc')}>{irisT("New IOC…", $irisLocale)}</DropdownMenu.Item>
+				<DropdownMenu.Item onclick={() => actions.createFreeNode()}>{irisT("Free node…", $irisLocale)}</DropdownMenu.Item>
 				<DropdownMenu.Separator />
-				<DropdownMenu.Item onclick={() => actions.paste()}>Paste indicators…</DropdownMenu.Item>
+				<DropdownMenu.Item onclick={() => actions.paste()}>{irisT("Paste indicators…", $irisLocale)}</DropdownMenu.Item>
 			</DropdownMenu.Content>
 		</DropdownMenu.Root>
 	{/if}
@@ -399,7 +399,7 @@
 		size="xs"
 		onclick={onUndo}
 		disabled={!graph.canUndo}
-		title={graph.undoLabel ? `Undo: ${graph.undoLabel} (Ctrl+Z)` : 'Nothing to undo'}
+		title={graph.undoLabel ? `Undo: ${graph.undoLabel} (Ctrl+Z)` : irisT("Nothing to undo", $irisLocale)}
 		aria-label={irisT("Undo", $irisLocale)}
 	>
 		<Undo2Icon class="h-3.5 w-3.5" />
@@ -409,12 +409,12 @@
 		size="xs"
 		onclick={onRedo}
 		disabled={!graph.canRedo}
-		title={graph.redoLabel ? `Redo: ${graph.redoLabel} (Ctrl+Shift+Z)` : 'Nothing to redo'}
+		title={graph.redoLabel ? `Redo: ${graph.redoLabel} (Ctrl+Shift+Z)` : irisT("Nothing to redo", $irisLocale)}
 		aria-label={irisT("Redo", $irisLocale)}
 	>
 		<Redo2Icon class="h-3.5 w-3.5" />
 	</Button>
-	<Button variant="ghost" size="xs" onclick={() => graph.fit()} title="Fit (F)" aria-label={irisT("Fit", $irisLocale)}>
+	<Button variant="ghost" size="xs" onclick={() => graph.fit()} title={irisT("Fit (F)", $irisLocale)} aria-label={irisT("Fit", $irisLocale)}>
 		<MaximizeIcon class="h-3.5 w-3.5" />
 	</Button>
 
@@ -426,7 +426,7 @@
 			variant={showPalette ? 'secondary' : 'ghost'}
 			size="xs"
 			onclick={() => (showPalette = !showPalette)}
-			title="Objects off the canvas"
+			title={irisT("Objects off the canvas", $irisLocale)}
 			aria-pressed={showPalette}
 		>
 			<PanelLeftIcon class="mr-1 h-3.5 w-3.5" />{graph.offCanvas.length}
@@ -435,7 +435,7 @@
 			variant={graph.rail?.type === 'paths' ? 'secondary' : 'ghost'}
 			size="xs"
 			onclick={() => (graph.rail = graph.rail?.type === 'paths' ? null : { type: 'paths' })}
-			title="Path finder"
+			title={irisT("Path finder", $irisLocale)}
 			aria-label={irisT("Path finder", $irisLocale)}
 		>
 			<RouteIcon class="h-3.5 w-3.5" />
@@ -454,7 +454,7 @@
 			variant={graph.showMinimap ? 'secondary' : 'ghost'}
 			size="xs"
 			onclick={() => setDisplay('showMinimap', !graph.showMinimap)}
-			title="Minimap"
+			title={irisT("Minimap", $irisLocale)}
 			aria-label={irisT("Minimap", $irisLocale)}
 			aria-pressed={graph.showMinimap}
 		>
@@ -467,7 +467,7 @@
 						{...props}
 						variant="ghost"
 						size="xs"
-						title="Keyboard shortcuts (?)"
+						title={irisT("Keyboard shortcuts (?)", $irisLocale)}
 						aria-label={irisT("Keyboard shortcuts", $irisLocale)}
 					>
 						<HelpCircleIcon class="h-3.5 w-3.5" />
@@ -475,7 +475,7 @@
 				{/snippet}
 			</Popover.Trigger>
 			<Popover.Content align="end" class="w-80 p-3">
-				<h2 class="mb-2 text-sm font-semibold">Keyboard shortcuts</h2>
+				<h2 class="mb-2 text-sm font-semibold">{irisT("Keyboard shortcuts", $irisLocale)}</h2>
 				<ul class="space-y-1 text-xs">
 					{#each GRAPH_SHORTCUTS as s (s.action)}
 						<li class="flex items-center gap-2">
@@ -488,12 +488,12 @@
 						</li>
 					{/each}
 				</ul>
-				<h3 class="mb-1 mt-3 text-xs font-semibold">Mouse</h3>
+				<h3 class="mb-1 mt-3 text-xs font-semibold">{irisT("Mouse", $irisLocale)}</h3>
 				<ul class="space-y-0.5 text-xs text-muted-foreground">
-					<li>Right-click the canvas, a node or a relation for its menu.</li>
-					<li>Drag the handle of a hovered node onto another node to connect them.</li>
-					<li>Shift + drag on the background to select several nodes.</li>
-					<li>Double-click a node to expand its neighbours.</li>
+					<li>{irisT("Right-click the canvas, a node or a relation for its menu.", $irisLocale)}</li>
+					<li>{irisT("Drag the handle of a hovered node onto another node to connect them.", $irisLocale)}</li>
+					<li>{irisT("Shift + drag on the background to select several nodes.", $irisLocale)}</li>
+					<li>{irisT("Double-click a node to expand its neighbours.", $irisLocale)}</li>
 				</ul>
 			</Popover.Content>
 		</Popover.Root>
@@ -502,7 +502,7 @@
 			size="xs"
 			onclick={() => actions.run(() => graph.refresh())}
 			disabled={graph.refreshing || graph.loading}
-			title="Reload the graph"
+			title={irisT("Reload the graph", $irisLocale)}
 			aria-label={irisT("Reload the graph", $irisLocale)}
 		>
 			<RefreshCwIcon class="h-3.5 w-3.5 {graph.refreshing ? 'animate-spin' : ''}" />

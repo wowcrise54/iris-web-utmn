@@ -12,7 +12,7 @@ deterministic for the same input + key combination.
 
 from unittest import TestCase
 
-from flask import Flask
+from app.web import IRISApp as Flask
 
 from app.configuration import IrisConfigException
 from app.util import hmac_sign, hmac_verify

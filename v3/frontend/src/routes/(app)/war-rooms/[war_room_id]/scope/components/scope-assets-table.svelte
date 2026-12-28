@@ -313,10 +313,10 @@
 			class="ml-auto h-6 gap-1 px-1.5 text-2xs text-muted-foreground"
 			onclick={() => onCopyGroup(g.rows, g.attached, label)}
 			aria-label={irisT("Copy the assets — {value1}", $irisLocale, { value1: (label) })}
-			title="Copy the assets of this group as a table, picking the columns"
+			title={irisT("Copy the assets of this group as a table, picking the columns", $irisLocale)}
 			data-testid="scope-assets-group-copy"
 		>
-			<ClipboardCopy class="h-3 w-3" aria-hidden="true" /> Copy…
+			<ClipboardCopy class="h-3 w-3" aria-hidden="true" /> {irisT("Copy…", $irisLocale)}
 		</Button>
 	{/if}
 {/snippet}
@@ -355,11 +355,11 @@
 				{/if}
 				<th class={TH}>{irisT("Customer", $irisLocale)}</th>
 				<th class={TH}>{irisT("Compromise", $irisLocale)}</th>
-				<th class={TH} title="Investigation progress (case analysis status)">{irisT("Analysis", $irisLocale)}</th>
-				<th class={TH} title="Status flags (isolated, patched…)">Flags</th>
+				<th class={TH} title={irisT("Investigation progress (case analysis status)", $irisLocale)}>{irisT("Analysis", $irisLocale)}</th>
+				<th class={TH} title={irisT("Status flags (isolated, patched…)", $irisLocale)}>{irisT("Flags", $irisLocale)}</th>
 				<th class={`${TH} text-right`}>{irisT("IOCs", $irisLocale)}</th>
 				{#if showVulnerabilities}
-					<th class={TH} title="Vulnerability findings, open first">Vulns</th>
+					<th class={TH} title={irisT("Vulnerability findings, open first", $irisLocale)}>{irisT("Vulns", $irisLocale)}</th>
 				{/if}
 				<th class={TH}>{irisT("Updated", $irisLocale)}</th>
 				<th class={`${TH} w-10`}><span class="sr-only">{irisT("Actions", $irisLocale)}</span></th>
@@ -375,7 +375,7 @@
 								<a
 									href={`/case/${g.c.case_id}/assets`}
 									class="font-medium hover:underline"
-									title="Open the case assets"
+									title={irisT("Open the case assets", $irisLocale)}
 								>
 									{caseLabel(g.c)}
 								</a>
@@ -387,12 +387,12 @@
 								{/if}
 								<span class="text-muted-foreground">
 									{#if st.total > g.rows.length}
-										{g.rows.length} shown of
+										{g.rows.length} {irisT("shown of", $irisLocale)}
 									{/if}
 									{st.total}
-									{st.total === 1 ? 'asset' : 'assets'} · {st.done} done
+									{st.total === 1 ? irisT("asset", $irisLocale) : irisT("assets", $irisLocale)} · {st.done} {irisT("done", $irisLocale)}
 									{#if g.attached.length}
-										· {g.attached.length} attached
+										· {g.attached.length} {irisT("attached", $irisLocale)}
 									{/if}
 								</span>
 								{#if showVulnerabilities && st.open > 0}
@@ -410,7 +410,7 @@
 											<Flame class="h-3 w-3" aria-hidden="true" />
 										{/if}
 										{st.open} {irisT("open", $irisLocale)}
-										{st.open === 1 ? 'vulnerability' : 'vulnerabilities'}
+										{st.open === 1 ? irisT("vulnerability", $irisLocale) : irisT("vulnerabilities", $irisLocale)}
 									</a>
 								{/if}
 								{@render copyGroup(g, caseLabel(g.c))}
@@ -431,7 +431,7 @@
 										]}
 										onclick={() => onFilterVulnerability?.(v.identifier ?? '')}
 										disabled={!onFilterVulnerability}
-										title={`${SEVERITY_LABELS[v.severity] ?? v.severity} — click to filter the scope on it`}
+										title={`${irisT(SEVERITY_LABELS[v.severity], $irisLocale) ?? v.severity} — click to filter the scope on it`}
 									>
 										{v.identifier}
 									</button>
@@ -440,27 +440,27 @@
 											href={`/manage/vulnerabilities/${v.vulnerability_id}`}
 											class="text-muted-foreground hover:underline"
 										>
-											Catalogue entry
+											{irisT("Catalogue entry", $irisLocale)}
 										</a>
 									{/if}
 									{#if v.kev}
 										<span
 											class="rounded-md border border-red-500/40 px-1 py-px text-2xs font-medium text-red-700 dark:text-red-300"
 										>
-											KEV
+											{irisT("KEV", $irisLocale)}
 										</span>
 									{/if}
 								{:else}
 									<span class="inline-flex items-center gap-1 font-medium">
 										<ShieldX class="h-3.5 w-3.5 text-muted-foreground" aria-hidden="true" />
-										No vulnerability
+										{irisT("No vulnerability", $irisLocale)}
 									</span>
 								{/if}
 								<span class="text-muted-foreground">
 									{g.rows.length + g.attached.length}
-									{g.rows.length + g.attached.length === 1 ? 'asset' : 'assets'}
+									{g.rows.length + g.attached.length === 1 ? irisT("asset", $irisLocale) : irisT("assets", $irisLocale)}
 									{#if v.identifier}
-										· {v.open} still open
+										· {v.open} {irisT("still open", $irisLocale)}
 									{/if}
 								</span>
 								{#if v.exploitedOpen > 0}
@@ -468,7 +468,7 @@
 										class="inline-flex items-center gap-1 font-medium text-red-700 dark:text-red-300"
 									>
 										<Flame class="h-3 w-3" aria-hidden="true" />
-										{v.exploitedOpen} exploited
+										{v.exploitedOpen} {irisT("exploited", $irisLocale)}
 									</span>
 								{/if}
 								{@render copyGroup(g, v.identifier ?? 'No vulnerability')}
@@ -481,11 +481,11 @@
 							<div class="flex flex-wrap items-center gap-x-3 gap-y-1 text-xs">
 								<span class="inline-flex items-center gap-1 font-medium">
 									<Paperclip class="h-3.5 w-3.5 text-muted-foreground" aria-hidden="true" />
-									Not in a case
+									{irisT("Not in a case", $irisLocale)}
 								</span>
 								<span class="text-muted-foreground">
 									{g.attached.length}
-									{g.attached.length === 1 ? 'asset' : 'assets'} attached from the Assets Manager
+									{g.attached.length === 1 ? irisT("asset", $irisLocale) : irisT("assets", $irisLocale)} {irisT("attached from the Assets Manager", $irisLocale)}
 								</span>
 								{@render copyGroup(g, 'Not in a case')}
 							</div>
@@ -525,7 +525,7 @@
 										title={others.title}
 									>
 										<Copy class="h-2.5 w-2.5" aria-hidden="true" />+{others.count}
-										{others.count === 1 ? 'case' : 'cases'}
+										{others.count === 1 ? irisT("case", $irisLocale) : irisT("cases", $irisLocale)}
 									</span>
 								{/if}
 							</div>
@@ -641,7 +641,7 @@
 											class="inline-flex h-5 w-5 items-center justify-center rounded-md border border-dashed text-muted-foreground transition-colors hover:border-solid hover:bg-muted hover:text-foreground"
 											onclick={() => onRecordVulnerability(a)}
 											aria-label={irisT("Record a vulnerability on {value1}", $irisLocale, { value1: (a.asset_name) })}
-											title="Record a vulnerability on this asset"
+											title={irisT("Record a vulnerability on this asset", $irisLocale)}
 											data-testid="scope-asset-add-vuln"
 										>
 											<Plus class="h-3 w-3" />
@@ -661,7 +661,7 @@
 									class="h-7 w-7 text-muted-foreground"
 									onclick={() => onPush(a)}
 									aria-label={irisT("Push {value1} to other cases", $irisLocale, { value1: (a.asset_name) })}
-									title="Push to other cases"
+									title={irisT("Push to other cases", $irisLocale)}
 								>
 									<Send class="h-3.5 w-3.5" />
 								</Button>
@@ -680,7 +680,7 @@
 						<td class={TD}>
 							<span
 								class="flex w-[1.05rem] justify-center text-muted-foreground"
-								title="Attached from the Assets Manager"
+								title={irisT("Attached from the Assets Manager", $irisLocale)}
 							>
 								<Paperclip class="h-3.5 w-3.5" aria-label={irisT("Attached from the Assets Manager", $irisLocale)} />
 							</span>
@@ -700,7 +700,7 @@
 								{#if r.criticality === 'critical' || r.criticality === 'high'}
 									<span
 										class="shrink-0 rounded-md border px-1 py-px text-2xs capitalize text-muted-foreground"
-										title="Criticality in the Assets Manager"
+										title={irisT("Criticality in the Assets Manager", $irisLocale)}
 									>
 										{r.criticality}
 									</span>
@@ -726,7 +726,7 @@
 						{/if}
 						<td
 							class={`${TD} text-xs text-muted-foreground`}
-							title="Customer of the asset in the Assets Manager"
+							title={irisT("Customer of the asset in the Assets Manager", $irisLocale)}
 							data-testid="scope-registry-customer"
 						>
 							{r.customer_name ?? '—'}
@@ -805,7 +805,7 @@
 										class="h-7 w-7 text-muted-foreground"
 										onclick={() => onEditAttached(r)}
 										aria-label={irisT("Edit the links of {value1}", $irisLocale, { value1: (r.asset_name) })}
-										title="Link to a case or a vulnerability"
+										title={irisT("Link to a case or a vulnerability", $irisLocale)}
 									>
 										<Pencil class="h-3.5 w-3.5" />
 									</Button>
@@ -818,7 +818,7 @@
 										onclick={() => onDetachAttached(r)}
 										disabled={detachingId === r.id}
 										aria-label={irisT("Detach {value1}", $irisLocale, { value1: (r.asset_name) })}
-										title="Detach from the scope (kept in the Assets Manager)"
+										title={irisT("Detach from the scope (kept in the Assets Manager)", $irisLocale)}
 									>
 										<Trash2 class="h-3.5 w-3.5" />
 									</Button>
@@ -831,7 +831,7 @@
 			{#if assets.length === 0 && attached.length === 0}
 				<tr>
 					<td colspan={columnCount} class="p-6 text-center text-sm text-muted-foreground">
-						No asset matches.
+						{irisT("No asset matches.", $irisLocale)}
 					</td>
 				</tr>
 			{/if}

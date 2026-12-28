@@ -140,7 +140,7 @@
 		<button
 			type="button"
 			class="rounded p-1 hover:bg-accent"
-			title={directed ? 'Directed — click for undirected' : 'Undirected — click for directed'}
+			title={directed ? irisT("Directed — click for undirected", $irisLocale) : irisT("Undirected — click for directed", $irisLocale)}
 			aria-label={irisT("Toggle direction", $irisLocale)}
 			onclick={() => {
 				directed = !directed;
@@ -158,7 +158,7 @@
 			<button
 				type="button"
 				class="rounded p-1 hover:bg-accent"
-				title="Swap source and target"
+				title={irisT("Swap source and target", $irisLocale)}
 				aria-label={irisT("Swap source and target", $irisLocale)}
 				onclick={() => (swapped = !swapped)}
 			>
@@ -169,7 +169,7 @@
 
 	<div class="space-y-1">
 		<div class="flex items-center justify-between text-xs font-medium">
-			<span>Relation</span>
+			<span>{irisT("Relation", $irisLocale)}</span>
 			{#if relationTypes.length > 8}
 				<input
 					class="h-6 w-32 rounded border bg-background px-1.5 text-xs"
@@ -212,7 +212,7 @@
 			<Input bind:value={label} placeholder={selected?.label ?? ''} />
 		</label>
 		<label class="space-y-1 text-xs font-medium">
-			<span>Confidence %</span>
+			<span>{irisT("Confidence %", $irisLocale)}</span>
 			<Input
 				type="number"
 				min="0"
@@ -246,7 +246,7 @@
 			<Button type="button" variant="ghost" size="sm" onclick={onCancel}>{irisT("Cancel", $irisLocale)}</Button>
 		{/if}
 		<Button type="submit" size="sm" disabled={!selected || saving}>
-			{saving ? 'Saving…' : submitLabel}
+			{saving ? irisT("Saving…", $irisLocale) : submitLabel}
 		</Button>
 	</div>
 </form>

@@ -248,7 +248,7 @@
 				variant: 'destructive'
 			});
 		} else {
-			toast({ title: 'Dry-run suggestions cleared', variant: 'success' });
+			toast({ title: irisT("Dry-run suggestions cleared", $irisLocale), variant: 'success' });
 		}
 		// Cleared ones leave the review list
 		load();
@@ -271,7 +271,7 @@
 				<div class="min-w-0 leading-tight">
 					<h1 class="text-sm font-semibold">{irisT("Suggestions", $irisLocale)}</h1>
 					<p class="truncate text-xs text-muted-foreground">
-						What the workflows propose, ask or flagged, across alerts, cases and war rooms.
+						{irisT("What the workflows propose, ask or flagged, across alerts, cases and war rooms.", $irisLocale)}
 					</p>
 				</div>
 			</div>
@@ -290,7 +290,7 @@
 			data-testid="ai-suggestions-inbox-disabled"
 		>
 			<LightbulbIcon size={32} class="opacity-40" />
-			<p class="text-sm">Workflows are disabled on this instance.</p>
+			<p class="text-sm">{irisT("Workflows are disabled on this instance.", $irisLocale)}</p>
 		</div>
 	{:else}
 		<div class="border-b bg-muted/20 px-5 py-2">
@@ -363,7 +363,7 @@
 				{#if isAdmin}
 					<label class="flex items-center gap-1.5 text-xs">
 						<input type="checkbox" bind:checked={filters.mine} onchange={load} />
-						Addressed to me
+						{irisT("Addressed to me", $irisLocale)}
 					</label>
 				{/if}
 				{#if filtered}
@@ -380,7 +380,7 @@
 				{/if}
 
 				<span class="ml-auto text-2xs tabular-nums text-muted-foreground">
-					{items.length}{nextCursor ? '+' : ''} shown{openCount
+					{items.length}{nextCursor ? '+' : ''} {irisT("shown", $irisLocale)}{openCount
 						? ` · ${openCount} open`
 						: ''}{dryRunCount ? ` · ${dryRunCount} from dry runs` : ''}
 				</span>
@@ -401,14 +401,14 @@
 							<p class="text-sm">{irisT("Loading…", $irisLocale)}</p>
 						{:else if filters.status === 'review' && !filtered}
 							<CheckCheckIcon size={32} class="opacity-40" />
-							<p class="text-sm font-medium text-foreground">All caught up</p>
-							<p class="text-xs">Nothing left to review. New suggestions appear here live.</p>
+							<p class="text-sm font-medium text-foreground">{irisT("All caught up", $irisLocale)}</p>
+							<p class="text-xs">{irisT("Nothing left to review. New suggestions appear here live.", $irisLocale)}</p>
 						{:else}
 							<LightbulbIcon size={32} class="opacity-40" />
-							<p class="text-sm">No suggestions match these filters.</p>
+							<p class="text-sm">{irisT("No suggestions match these filters.", $irisLocale)}</p>
 							{#if filtered}
 								<Button variant="outline" size="sm" class="mt-1 h-7" onclick={resetFilters}>
-									Reset the filters
+									{irisT("Reset the filters", $irisLocale)}
 								</Button>
 							{/if}
 						{/if}
@@ -481,7 +481,7 @@
 							</div>
 						{:else if items.length > PAGE_SIZE}
 							<p class="py-2 text-center text-2xs text-muted-foreground">
-								That is everything matching these filters.
+								{irisT("That is everything matching these filters.", $irisLocale)}
 							</p>
 						{/if}
 					</div>
@@ -494,10 +494,9 @@
 <Dialog.Root bind:open={clearOpen}>
 	<Dialog.Content class="sm:max-w-md">
 		<Dialog.Header>
-			<Dialog.Title>Clear the dry-run suggestions?</Dialog.Title>
+			<Dialog.Title>{irisT("Clear the dry-run suggestions?", $irisLocale)}</Dialog.Title>
 			<Dialog.Description>
-				{irisT("The", $irisLocale)} {dryRunCount} suggestion{dryRunCount === 1 ? '' : 's'} produced by dry runs in this list
-				will be marked dismissed. Nothing is run.
+				{irisT("The", $irisLocale)} {dryRunCount} {irisT("suggestion", $irisLocale)}{dryRunCount === 1 ? '' : 's'} {irisT("produced by dry runs in this list\n\t\t\t\twill be marked dismissed. Nothing is run.", $irisLocale)}
 			</Dialog.Description>
 		</Dialog.Header>
 		<Dialog.Footer>
@@ -505,7 +504,7 @@
 				>{irisT("Cancel", $irisLocale)}</Button
 			>
 			<Button onclick={clearDryRuns} disabled={clearing}>
-				{clearing ? 'Clearing…' : 'Clear all'}
+				{clearing ? irisT("Clearing…", $irisLocale) : irisT("Clear all", $irisLocale)}
 			</Button>
 		</Dialog.Footer>
 	</Dialog.Content>

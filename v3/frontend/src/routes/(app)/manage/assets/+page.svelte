@@ -254,7 +254,7 @@
 				envelope = null;
 				toast({
 					title: irisT("Failed to load assets", $irisLocale),
-					description: res.error?.message ?? 'Unknown error',
+					description: res.error?.message ?? irisT("Unknown error", $irisLocale),
 					variant: 'destructive'
 				});
 			}
@@ -357,7 +357,7 @@
 				detailOpen = false;
 				toast({
 					title: irisT("Failed to load the asset", $irisLocale),
-					description: res.error?.message ?? 'Unknown error',
+					description: res.error?.message ?? irisT("Unknown error", $irisLocale),
 					variant: 'destructive'
 				});
 			}
@@ -469,7 +469,7 @@
 			} else {
 				toast({
 					title: irisT("Failed to create the asset", $irisLocale),
-					description: res.error?.message ?? 'Unknown error',
+					description: res.error?.message ?? irisT("Unknown error", $irisLocale),
 					variant: 'destructive'
 				});
 			}
@@ -490,7 +490,7 @@
 			} else {
 				toast({
 					title: irisT("Failed to update the asset", $irisLocale),
-					description: res.error?.message ?? 'Unknown error',
+					description: res.error?.message ?? irisT("Unknown error", $irisLocale),
 					variant: 'destructive'
 				});
 			}
@@ -547,7 +547,7 @@
 				} else {
 					toast({
 						title: irisT("Failed to delete the asset", $irisLocale),
-						description: res.error?.message ?? 'Unknown error',
+						description: res.error?.message ?? irisT("Unknown error", $irisLocale),
 						variant: 'destructive'
 					});
 				}
@@ -579,14 +579,14 @@
 				if (res.ok && res.data && typeof res.data !== 'string') {
 					const created = res.data.created;
 					toast({
-						title: created === 0 ? 'Registry already complete' : `Registered ${created} asset(s)`,
+						title: created === 0 ? irisT("Registry already complete", $irisLocale) : `Registered ${created} asset(s)`,
 						variant: 'success'
 					});
 					if (created > 0) await refreshInPlace();
 				} else {
 					toast({
 						title: irisT("Scan failed", $irisLocale),
-						description: res.error?.message ?? 'Unknown error',
+						description: res.error?.message ?? irisT("Unknown error", $irisLocale),
 						variant: 'destructive'
 					});
 				}

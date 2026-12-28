@@ -4,6 +4,9 @@
   flag chips of a row, or a "Flags" button for the selection.
 -->
 <script lang="ts">
+	import { translate as irisT, useLocale } from '$lib/i18n/context';
+	const irisLocale = useLocale();
+
 	import type { Snippet } from 'svelte';
 	import * as DropdownMenu from '$lib/components/ui/dropdown-menu';
 	import { assetFlagDotClass, type AssetFlag } from '$lib/services/asset-flags.service';
@@ -47,7 +50,7 @@
 	<DropdownMenu.Content align="start">
 		<DropdownMenu.Sub>
 			<DropdownMenu.SubTrigger disabled={assetFlags.items.length === 0}>
-				Set flag
+				{irisT("Set flag", $irisLocale)}
 			</DropdownMenu.SubTrigger>
 			<DropdownMenu.SubContent>
 				{#each assetFlags.items as f (f.id)}
@@ -60,7 +63,7 @@
 		</DropdownMenu.Sub>
 		<DropdownMenu.Sub>
 			<DropdownMenu.SubTrigger disabled={removable.length === 0}
-				>Remove flag</DropdownMenu.SubTrigger
+				>{irisT("Remove flag", $irisLocale)}</DropdownMenu.SubTrigger
 			>
 			<DropdownMenu.SubContent>
 				{#each removable as f (f.id)}

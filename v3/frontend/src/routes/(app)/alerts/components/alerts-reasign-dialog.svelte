@@ -84,9 +84,9 @@
 		</div>
 
 		<Dialog.Footer class="flex gap-2">
-			<Button variant="outline" onclick={() => (open = false)}>Cancel</Button>
+			<Button variant="outline" onclick={() => (open = false)}>{irisT("Cancel", $irisLocale)}</Button>
 			<Button disabled={ownerId === ''} onclick={onConfirm}>
-				{ownerId === UNASSIGNED_OWNER_VALUE ? 'Unassign' : 'Assign'}
+				{ownerId === UNASSIGNED_OWNER_VALUE ? irisT("Unassign", $irisLocale) : irisT("Assign", $irisLocale)}
 			</Button>
 		</Dialog.Footer>
 	</Dialog.Content>

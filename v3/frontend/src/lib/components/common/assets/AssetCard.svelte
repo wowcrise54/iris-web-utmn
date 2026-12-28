@@ -92,7 +92,7 @@
 	{/snippet}
 
 	{#snippet meta()}
-		<span class="truncate">{assetTypeName || asset.asset_type_id || 'Unknown type'}</span>
+		<span class="truncate">{assetTypeName || asset.asset_type_id || irisT("Unknown type", $irisLocale)}</span>
 
 		{#if assetIp}
 			<span class="group/ip inline-flex items-center gap-1">

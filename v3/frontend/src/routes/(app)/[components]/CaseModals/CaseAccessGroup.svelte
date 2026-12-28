@@ -65,7 +65,7 @@
 					value={groupIds}
 					options={opts}
 					placeholder={irisT("Select group(s)", $irisLocale)}
-					searchPlaceholder="Search groups…"
+					searchPlaceholder={irisT("Search groups…", $irisLocale)}
 					onChange={(v) => (groupIds = v as string[])}
 				/>
 			</label>
@@ -79,7 +79,7 @@
 					value={access}
 					options={ACCESS_OPTIONS}
 					placeholder={irisT("Select access", $irisLocale)}
-					searchPlaceholder="Search"
+					searchPlaceholder={irisT("Search", $irisLocale)}
 					onChange={(value) => (access = value as string)}
 				/>
 			</label>

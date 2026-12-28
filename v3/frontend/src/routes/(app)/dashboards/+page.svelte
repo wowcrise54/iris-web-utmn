@@ -124,7 +124,7 @@
 			goto(`/dashboards/${response.data.dashboard_uuid}/edit`);
 		} else {
 			toast({
-				title: response.error?.message ?? 'Failed to clone dashboard.',
+				title: response.error?.message ?? irisT("Failed to clone dashboard.", $irisLocale),
 				variant: 'destructive'
 			});
 		}

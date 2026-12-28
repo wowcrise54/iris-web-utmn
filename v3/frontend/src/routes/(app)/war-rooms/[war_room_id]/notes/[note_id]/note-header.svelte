@@ -166,7 +166,7 @@
 						</Button>
 					</TooltipTrigger>
 
-					<TooltipContent align="center" side="bottom">Share with cases</TooltipContent>
+					<TooltipContent align="center" side="bottom">{irisT("Share with cases", $irisLocale)}</TooltipContent>
 				</Tooltip>
 			</TooltipProvider>
 		{/if}

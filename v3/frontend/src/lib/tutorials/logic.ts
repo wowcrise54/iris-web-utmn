@@ -145,3 +145,14 @@ export const parseInline = (source: string): InlineSegment[] => {
 	if (last < source.length) segments.push({ kind: 'text', text: source.slice(last) });
 	return segments;
 };
+
+// A tutorial can link to another tab on the same asset. Ignore unrelated
+// parameters, but do not hide the navigation button until this tab opens.
+export function atTutorialDestination(current: URL, destination: string): boolean {
+    const target = new URL(destination, current);
+    if (target.origin !== current.origin || normalisePath(target.pathname) !== normalisePath(current.pathname)) return false;
+    for (const [key, value] of target.searchParams) {
+        if (!current.searchParams.getAll(key).includes(value)) return false;
+    }
+    return true;
+}

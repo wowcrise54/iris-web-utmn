@@ -446,7 +446,7 @@
 							<div class="flex min-w-0 items-center gap-2">
 								<span class="whitespace-nowrap font-medium">
 									{contributors.length}
-									{contributors.length === 1 ? 'person' : 'people'} {irisT("on case", $irisLocale)}
+									{contributors.length === 1 ? irisT("person", $irisLocale) : irisT("people", $irisLocale)} {irisT("on case", $irisLocale)}
 								</span>
 								{#if contributors.length > 0}
 									<div class="flex -space-x-1.5">
