@@ -51,7 +51,7 @@
 		loading = false;
 	}
 	$effect(() => { void caseId; untrack(() => { void load(); }); });
-	onMount(() => { const timer = setInterval(() => { if (!busy) void refresh(); }, 15000); return () => clearInterval(timer); });
+	onMount(() => { const timer = setInterval(() => { if (!busy && !document.hidden) void refresh(); }, 15000); return () => clearInterval(timer); });
 	async function selectCheck(id: number) {
 		const res = await SandboxService.get(caseId, id);
 		if (res.ok && res.data && typeof res.data !== 'string') selected = res.data;

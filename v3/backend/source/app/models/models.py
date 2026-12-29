@@ -764,7 +764,7 @@ class CeleryTaskMeta(db.Model):
     __tablename__ = 'celery_taskmeta'
 
     id = Column(BigInteger, Sequence('task_id_sequence'), primary_key=True)
-    task_id = Column(String(155))
+    task_id = Column(String(155), index=True)
     status = Column(String(50))
     result = Column(LargeBinary)
     date_done = Column(DateTime)

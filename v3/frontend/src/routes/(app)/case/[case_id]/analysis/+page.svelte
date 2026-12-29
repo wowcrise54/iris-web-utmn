@@ -238,6 +238,7 @@
 	onMount(() => {
 		alive = true;
 		const timer = setInterval(() => {
+			if (document.hidden) return;
 			if (
 				jobs.some((j) => ['queued', 'running'].includes(j.status)) ||
 				(selected && ['queued', 'running'].includes(selected.status))

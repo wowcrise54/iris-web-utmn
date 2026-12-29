@@ -3,6 +3,7 @@
 	const irisLocale = useLocale();
 
 	import { getContext } from 'svelte';
+	import { documentVisible, inViewport } from '$lib/utils/visibility';
 	import { mode } from 'mode-watcher';
 	import type { NodeSingular } from 'cytoscape';
 	import { EyeIcon, ExternalLinkIcon } from 'lucide-svelte';
@@ -72,46 +73,31 @@
 		y: 0
 	});
 
-	// Bumped by every load. Only the latest one may draw: the previous
-	// alert's relationships, answered after a switch in the queue, must not
-	// land under the new one (#1162).
-	let loadSeq = 0;
+	let visible = $state(false);
+	$effect(() => {
+		const id = alertId;
+		void alerts.graphRevision;
+		if (!id || !visible || !$documentVisible) return;
 
-	const load = async () => {
-		if (!alertId) return;
-
-		const seq = ++loadSeq;
+		const controller = new AbortController();
 		loading = true;
 		error = null;
 		contextMenu = { open: false, x: 0, y: 0 };
-
-		const data = await alerts.getRelatedAlerts(alertId, {
+		graph = { nodes: [], edges: [] };
+		void alerts.getRelatedAlerts(id, {
 			open_alerts: filters.openAlerts,
 			closed_alerts: filters.closedAlerts,
 			open_cases: filters.openCases,
 			closed_cases: filters.closedCases,
 			number_of_nodes: filters.numberOfNodes,
 			days_back: filters.daysBack
-		});
-		if (seq !== loadSeq) return;
-
-		if (!data) {
-			graph = { nodes: [], edges: [] };
-			error = 'Failed to load relationships';
+		}, { signal: controller.signal }).then((data) => {
+			if (controller.signal.aborted) return;
+			if (data) graph = data;
+			else error = 'Failed to load relationships';
 			loading = false;
-			return;
-		}
-
-		// Every new data set remounts the canvas (`{#key graph}`) for a fresh
-		// layout; a theme switch only restyles the nodes in place.
-		graph = data;
-		loading = false;
-	};
-
-	$effect(() => {
-		if (!alertId) return;
-
-		load();
+		});
+		return () => controller.abort();
 	});
 
 	const isClosed = (node: RelatedAlertNode) =>
@@ -225,9 +211,10 @@
 			'relative w-full rounded-md border bg-muted/20',
 			fill ? 'min-h-[24rem] flex-1' : 'h-[32rem]'
 		]}
+		use:inViewport={(value) => (visible = value)}
 		data-testid="alert-related-graph"
 	>
-		{#if graph.nodes.length}
+		{#if visible && $documentVisible && graph.nodes.length}
 			{#key graph}
 				<!--
 				  Embedded in a scrollable page: wheel zoom only after a click

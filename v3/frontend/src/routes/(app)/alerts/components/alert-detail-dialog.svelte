@@ -81,10 +81,12 @@
 
 	// Guards against a slow fetch for an alert the analyst has already
 	// navigated away from landing on top of a newer one.
-	let requestSeq = 0;
+	let pending: AbortController | undefined;
 
 	const fetchAlert = async (id: number) => {
-		const seq = ++requestSeq;
+		pending?.abort();
+		pending = new AbortController();
+		const { signal } = pending;
 
 		// Opening a *different* alert must not show the previous one's
 		// body while the new one loads. The read is untracked so this
@@ -94,9 +96,8 @@
 		loading = true;
 		loadError = null;
 
-		const fetched = await alerts.get(id);
-
-		if (seq !== requestSeq) return;
+		const fetched = await alerts.get(id, { signal });
+		if (signal.aborted) return;
 
 		alert = fetched;
 		loadError = fetched ? null : 'This alert could not be loaded.';
@@ -111,6 +112,7 @@
 		if (!open || id == null) return;
 
 		void fetchAlert(id);
+		return () => pending?.abort();
 	});
 
 	/**

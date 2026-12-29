@@ -104,6 +104,10 @@
 	// Guards against an out-of-order response overwriting a newer one
 	// when the user flips grouping (or edits filters) mid-flight.
 	let requestSeq = 0;
+	let pending: AbortController | undefined;
+	type CachedPage = { etag: string; page: Paginated<Alert> };
+	let cachedParams = '';
+	let cachedPages = new Map<number, CachedPage>();
 
 	const terminalStatusIds = $derived(
 		alertStatuses.filter((s) => isTerminalStatusName(s.status_name)).map((s) => s.status_id)
@@ -142,7 +146,8 @@
 			creation_end_date: toApiDate(filters.creation_end_date, true),
 			per_page: PER_PAGE,
 			// Cards never show assets or IOCs, and the board pulls every page.
-			observables: 'summary'
+			observables: 'summary',
+			fields: 'alert_id,alert_title,alert_source,alert_creation_time,alert_source_event_time,alert_tags,alert_owner_id,owner,alert_severity_id,severity,alert_status_id,status'
 		};
 
 		// Owner scope belongs to the board, not to the filter panel — see
@@ -183,8 +188,14 @@
 
 	const load = async (params: FilterAlertsParams) => {
 		const seq = ++requestSeq;
+		pending?.abort();
+		pending = new AbortController();
+		const { signal } = pending;
 
-		loading = true;
+		const key = JSON.stringify(params);
+		const sameSearch = key === cachedParams;
+		const pages = new Map<number, CachedPage>();
+		loading = !sameSearch;
 		loadError = null;
 
 		try {
@@ -193,18 +204,29 @@
 			let reportedTotal = 0;
 
 			for (;;) {
-				const response = await alerts.listPaginated({ ...params, page: pageNumber });
+				const cached = sameSearch ? cachedPages.get(pageNumber) : undefined;
+				const headers = cached ? { 'If-None-Match': cached.etag } : undefined;
+				const response = await alerts.listPaginated(
+					{ ...params, page: pageNumber }, { signal, headers }, false
+				);
 
 				// A newer request landed while this one was in flight; drop
 				// everything collected so far rather than racing it.
-				if (seq !== requestSeq) return;
+				if (signal.aborted || seq !== requestSeq) return;
 
-				if (!response.ok || response.error) {
+				const unchanged = cached && response.status === 304;
+				if (!unchanged && (!response.ok || response.error)) {
+					if (sameSearch && (response.status === 0 || response.status >= 500)) return;
+					cachedPages.clear();
+					cachedParams = '';
+					items = [];
 					loadError = response.error?.message ?? 'Failed to load alerts';
 					return;
 				}
 
-				const body = response.data as Paginated<Alert> | null;
+				const body = unchanged ? cached.page : response.data as Paginated<Alert> | null;
+				const etag = unchanged ? cached.etag : response.headers?.get('etag');
+				if (body && etag) pages.set(pageNumber, { etag, page: body });
 				const rows = Array.isArray(body?.data) ? body.data : [];
 
 				collected.push(...rows);
@@ -216,7 +238,14 @@
 				pageNumber += 1;
 			}
 
-			items = collected;
+			cachedParams = key;
+			cachedPages = pages;
+			const previous = new Map(items.map((item) => [item.alert_id, item]));
+			const next = collected.map((item) => {
+				const old = previous.get(item.alert_id);
+				return old && JSON.stringify(old) === JSON.stringify(item) ? old : item;
+			});
+			if (items.length !== next.length || next.some((row, i) => row !== items[i])) items = next;
 			total = reportedTotal;
 			onCountChange?.(reportedTotal);
 		} finally {
@@ -241,6 +270,7 @@
 		if (!params) return;
 
 		void load(params);
+		return () => pending?.abort();
 	});
 
 	const columns = $derived.by<KanbanColumn[]>(() => {

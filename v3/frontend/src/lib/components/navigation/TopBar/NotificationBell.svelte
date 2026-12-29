@@ -10,7 +10,7 @@
 	// notification store which opens the SocketIO subscription and
 	// fetches the initial feed.
 
-	import { onMount, onDestroy } from 'svelte';
+	import { onMount } from 'svelte';
 	import {
 		AlertOctagonIcon,
 		AlertTriangleIcon,
@@ -68,12 +68,6 @@
 		// Live AI suggestions (toasts + mounted panels) ride the same
 		// `/notifications` socket; a no-op when the backend never emits.
 		aiSuggestions.start();
-	});
-
-	onDestroy(() => {
-		// Deliberately do NOT reset here — the app is a SPA, so the
-		// notification store lives across route changes. Reset is called
-		// from the logout handler in the auth flow instead.
 	});
 
 	function onItemClick(n: Notification) {

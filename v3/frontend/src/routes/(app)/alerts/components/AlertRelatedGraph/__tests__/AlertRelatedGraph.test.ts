@@ -38,6 +38,36 @@ const relatedTo = (alertId: number) => ({
 });
 
 describe('AlertRelatedGraph', () => {
+	it('waits for the canvas, then cancels work when it leaves the viewport', async () => {
+		let visibility!: (shown: boolean) => void;
+		vi.stubGlobal('IntersectionObserver', class {
+			constructor(callback: (entries: Partial<IntersectionObserverEntry>[]) => void) {
+				visibility = (shown) => callback([{ isIntersecting: shown, intersectionRatio: shown ? 1 : 0 }]);
+			}
+			observe() {}
+			disconnect() {}
+		});
+		try {
+			const getRelatedAlerts = vi.fn((_id, _filters, _options) => new Promise(() => {}));
+			const { unmount } = render(AlertRelatedGraph, {
+				props: { alertId: 7 }, context: new Map([[ALERTS_CTX, { getRelatedAlerts }]])
+			});
+			await settle();
+			expect(getRelatedAlerts).not.toHaveBeenCalled();
+			visibility(true);
+			await settle();
+			expect(getRelatedAlerts).toHaveBeenCalledTimes(1);
+			const [, params, options] = getRelatedAlerts.mock.calls[0];
+			expect(params).toMatchObject({ number_of_nodes: 10, days_back: 2 });
+			visibility(false);
+			await settle();
+			expect(options.signal.aborted).toBe(true);
+			unmount();
+		} finally {
+			vi.unstubAllGlobals();
+		}
+	});
+
 	it('drops the relationships of the previous alert answered after a switch', async () => {
 		const answers: Record<number, (graph: unknown) => void> = {};
 		const getRelatedAlerts = vi.fn(

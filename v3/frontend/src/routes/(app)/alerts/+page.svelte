@@ -2,7 +2,10 @@
 	import { translate as irisT, useLocale } from '$lib/i18n/context';
 	const irisLocale = useLocale();
 
-	import { getContext, onMount, untrack } from 'svelte';
+	import { getContext, onDestroy, onMount, untrack } from 'svelte';
+	import { pollWhileVisible } from '$lib/utils/visibility';
+	import { CARD_FIELDS, QUEUE_FIELDS, relationshipChanges } from '$lib/utils/alert-projection';
+	import { fullAlertObservables } from './helpers/full-alert-observables.svelte';
 	import {
 		ArrowDownNarrowWide,
 		ArrowUpNarrowWide,
@@ -67,7 +70,7 @@
 		DropdownMenuTrigger
 	} from '$lib/components/ui/dropdown-menu';
 	import { Loading } from '$lib/components/ui/loading';
-	import { ScrollArea } from '$lib/components/ui/scroll-area';
+	import { virtualRows } from '$lib/utils/virtual-rows.svelte';
 	import { Select, SelectContent, SelectItem, SelectTrigger } from '$lib/components/ui/select';
 	import { SearchableSelect } from '$lib/components/ui/searchable-select';
 	import {
@@ -242,6 +245,9 @@
 	// their cluster. `null` in every other view, where the flat
 	// `alertsData` is the whole story.
 	let alertGroups = $state<AlertQueueUnit[] | null>(null);
+	const cardKey = (row: Alert) => String(row.alert_id);
+	const cards = virtualRows(() => alertsData.data, cardKey,
+		(row) => (expanded[row.alert_id] ?? query.expanded) ? 1100 : 210, 12);
 	// Number of queue units, which is what the split view pages over —
 	// `alertsData.total` still counts alerts, for the heading.
 	let groupTotal = $state(0);
@@ -446,12 +452,6 @@
 		});
 	};
 
-	const normalizeAlert = (value: unknown): Alert => {
-		if (!value || typeof value !== 'object') return {} as Alert;
-
-		return value as Alert;
-	};
-
 	const readQueryFromUrl = (url: URL): QueryState => {
 		const filters = defaultFilters();
 
@@ -616,16 +616,18 @@
 			creation_end_date: toApiDate(next.filters.creation_end_date, true),
 			page: next.page,
 			per_page: next.per_page,
-			// An alert can carry hundreds of assets and IOCs, and listing
-			// them all for every row is most of the page's weight. Rows get
-			// the first few; whatever shows an alert in full fetches the rest
-			// (`fullAlertObservables`). Cards opened expanded show them all,
-			// so that layout still asks for everything up front.
-			observables: next.view === 'list' && next.expanded ? 'full' : 'summary'
+			observables: 'summary',
+			fields: next.view === 'list' ? CARD_FIELDS : QUEUE_FIELDS
 		};
 	};
 
-	const loadAlerts = async (next: QueryState) => {
+	let listRequest: AbortController | undefined;
+	let pageETag: string | null = null;
+	onDestroy(() => listRequest?.abort());
+
+	const loadAlerts = async (next: QueryState, background = false) => {
+		listRequest?.abort();
+		listRequest = undefined;
 		// The board scopes and pages its own query (unassigned-only,
 		// terminal statuses excluded, every page up front), so the list
 		// request would be dead weight while it is on screen.
@@ -634,8 +636,11 @@
 			return;
 		}
 
-		status = 'loading';
-
+		if (!background) status = 'loading';
+		listRequest = new AbortController();
+		const { signal } = listRequest;
+		if (!background) pageETag = null;
+		const options = { signal, headers: pageETag ? { 'If-None-Match': pageETag } : undefined };
 		const params = toListParams(next);
 
 		// Every way the search can change ends up here — the filter panel,
@@ -648,58 +653,41 @@
 			// The split view's queue lists a cluster as one entry with its
 			// alerts inside it, so it pages over *units* and needs the
 			// grouped endpoint. The list view still wants a flat page.
+			let incoming: Paginated<Alert>;
+			let units: AlertQueueUnit[] | null = null;
 			if (next.view === 'split') {
-				await loadAlertGroups(params);
-				return;
+				const grouped = await alerts.listGroupedPaginated({ ...params, compact_clusters: 1 }, options);
+				if (signal.aborted) return;
+				const code = alerts.list.groupStatus;
+				if (!grouped && background && (code === 304 || code === 0 || code >= 500)) return;
+				pageETag = alerts.list.groupETag;
+				units = grouped?.units ?? [];
+				groupTotal = grouped?.totalUnits ?? 0;
+				incoming = grouped?.page ?? { data: [], total: 0, current_page: 1, last_page: 1, next_page: null };
+			} else {
+				const response = await alerts.listPaginated(params, options);
+				if (signal.aborted) return;
+				if (background && (response.status === 304 || response.status === 0 || response.status >= 500)) return;
+				pageETag = response.headers?.get('etag') ?? null;
+				incoming = response.ok && response.data && typeof response.data !== 'string'
+					? response.data : { data: [], total: 0, current_page: 1, last_page: 1, next_page: null };
 			}
-
-			alertGroups = null;
-
-			const response = await alerts.listPaginated(params);
-
-			// A refused request empties the queue rather than leaving the
-			// previous page on screen — the same rule the grouped path
-			// follows. It matters most for a rejected search expression,
-			// where the rows still shown would be the ones the analyst was
-			// trying to narrow away from.
-			if (response.ok === false) {
-				alertsData = { data: [], total: 0, current_page: 1, last_page: 1, next_page: null };
-				return;
-			}
-
-			const raw = response.data as Paginated<Alert>;
-			const list = Array.isArray(raw.data) ? raw.data : [];
-
-			alertsData = {
-				...raw,
-				data: list.map(normalizeAlert)
-			};
+			const previous = alertsData.data;
+			if (previous.length && relationshipChanges(previous, incoming.data)) alerts.invalidateRelationships();
+			// Preserve the scroller and focused card on a no-op poll. The context
+			// already reused individual rows by id, including cluster members.
+			if (background && alertsData.total === incoming.total &&
+				previous.length === incoming.data.length &&
+				incoming.data.every((row, i) => row === previous[i]) &&
+				JSON.stringify(alertGroups) === JSON.stringify(units)) return;
+			alertGroups = units;
+			alertsData = incoming;
 		} finally {
-			status = 'ready';
+			if (!signal.aborted) {
+				listRequest = undefined;
+				status = 'ready';
+			}
 		}
-	};
-
-	const loadAlertGroups = async (params: FilterAlertsParams) => {
-		const grouped = await alerts.listGroupedPaginated(params);
-
-		// A failed request empties the queue rather than leaving the previous
-		// page on screen, so nothing can be acted on that the server did not
-		// just confirm.
-		if (!grouped) {
-			alertGroups = [];
-			groupTotal = 0;
-			alertsData = { data: [], total: 0, current_page: 1, last_page: 1, next_page: null };
-			return;
-		}
-
-		alertGroups = grouped.units;
-
-		// `alertsData` stays the flat, de-duplicated page so selection,
-		// bulk actions and the "N Alerts" heading keep working untouched.
-		// Only the pager reads `groupTotal`, because that is the one number
-		// that counts units instead of alerts.
-		groupTotal = grouped.totalUnits;
-		alertsData = grouped.page;
 	};
 
 	const commitQuery = async (nextQuery: QueryState) => {
@@ -708,15 +696,7 @@
 		query = nextQuery;
 		writeQueryToUrl(nextQuery, { selfLoaded: true });
 
-		if (status !== 'initial') {
-			status = 'loading';
-		}
-
-		try {
-			await loadAlerts(nextQuery);
-		} finally {
-			status = 'ready';
-		}
+		await loadAlerts(nextQuery);
 	};
 
 	const refreshAlerts = async () => loadAlerts(query);
@@ -734,10 +714,12 @@
 		const minutes = Number(refreshMode.value);
 		if (!defaultViewResolved || minutes === 0) return;
 
-		const timer = window.setInterval(() => {
-			if (status === 'ready') refreshCurrentView();
+		return pollWhileVisible(async () => {
+			if (status !== 'ready' || listRequest || showAlertEdit || showAlertHistory) return;
+			alerts.expireRelationships();
+			if (query.view === 'board') boardRefreshKey++;
+			else await loadAlerts(query, true);
 		}, minutes * 60_000);
-		return () => window.clearInterval(timer);
 	});
 
 	/**
@@ -818,6 +800,7 @@
 	};
 
 	const applyUpdatedAlert = (updated: Alert) => {
+		pageETag = null;
 		const alertsList = Array.isArray(alertsData.data) ? alertsData.data : [];
 
 		alertsData = {
@@ -836,25 +819,19 @@
 		}
 	};
 
-	const refreshEnrichment = async (alertId: number) => {
-		const response = await AlertService.get(alertId);
-		const current = getAlertFromPage(alertId);
-		if (response.ok && response.data && typeof response.data !== 'string' && current) {
-			const incoming = normalizeAlert(response.data);
-			applyUpdatedAlert({
-				...current,
-				iocs: current.iocs.map(ioc => {
-					const fresh = incoming.iocs.find(item =>
-						item.ioc_id === ioc.ioc_id && item.ioc_value === ioc.ioc_value &&
-						item.ioc_type_id === ioc.ioc_type_id
-					);
-					return fresh ? { ...ioc, ioc_enrichment: fresh.ioc_enrichment } : ioc;
-				})
-			});
+	const refreshEnrichment = async (alert: Alert, signal: AbortSignal) => {
+		const row = await AlertService.readFields(alert.alert_id, ['iocs'], { signal });
+		if (signal.aborted || !row?.iocs) return;
+		const incoming = new Map(row.iocs.map((ioc) => [ioc.ioc_id, ioc]));
+		for (const ioc of alert.iocs) {
+			const fresh = incoming.get(ioc.ioc_id);
+			if (fresh && fresh.ioc_value === ioc.ioc_value && fresh.ioc_type_id === ioc.ioc_type_id)
+				ioc.ioc_enrichment = fresh.ioc_enrichment;
 		}
 	};
 
 	const applyRemovedAlerts = (ids: number[]) => {
+		pageETag = null;
 		const idSet = new Set(ids);
 		const alertsList = Array.isArray(alertsData.data) ? alertsData.data : [];
 		const nextAlerts = alertsList.filter((alert) => !idSet.has(alert.alert_id));
@@ -1469,6 +1446,16 @@
 		getAlertFromPage(selectedAlertId) ?? alerts.byId[selectedAlertId] ?? null
 	);
 
+	const dialogDetail = fullAlertObservables(() =>
+		(showAlertEdit || showAlertHistory) && selectedAlert ? selectedAlert : undefined
+	);
+	$effect(() => {
+		if (!dialogDetail.failed) return;
+		showAlertEdit = false;
+		showAlertHistory = false;
+		toast({ title: irisT('Failed to load alert', $irisLocale), variant: 'destructive' });
+	});
+
 	const removeFilter = async (key: keyof Filters) => {
 		clearSavedFilterSelection();
 
@@ -1532,7 +1519,7 @@
 
 		query = nextQuery;
 
-		void loadAlerts(nextQuery);
+		untrack(() => void loadAlerts(nextQuery));
 	});
 
 	onMount(async () => {
@@ -1852,7 +1839,7 @@
 			<Button
 				variant="outline"
 				size="xs"
-				onclick={refreshCurrentView}
+				onclick={() => { alerts.invalidateRelationships(); refreshCurrentView(); }}
 				disabled={status === 'loading'}
 			>
 				{irisT("Refresh", $irisLocale)}
@@ -2173,10 +2160,11 @@
 			  obscured at rest).
 			-->
 				<div class="relative -mx-6 flex min-h-0 min-w-0 flex-1 flex-col">
-					<ScrollArea class="min-h-0 min-w-0 flex-1">
-						<ul class="flex min-w-0 flex-col gap-4 pb-6 pl-16 pr-16 pt-4">
-							{#each alertsData.data as alert (alert.alert_id)}
-								<li class="flex min-w-0 items-center gap-4">
+					<div use:cards.viewport class="min-h-0 min-w-0 flex-1 overflow-y-auto [overflow-anchor:none]">
+						<ul class="min-w-0 px-16 pb-2 pt-4">
+							{#if cards.before}<li aria-hidden="true" style:height="{cards.before}px"></li>{/if}
+							{#each cards.items as alert (alert.alert_id)}
+								<li use:cards.measure={cardKey(alert)} class="flex min-w-0 items-center gap-4 pb-4">
 									{#if selecting}
 										<Checkbox
 											checked={isSelected(alert.alert_id)}
@@ -2247,8 +2235,9 @@
 									/>
 								</li>
 							{/each}
+							{#if cards.after}<li aria-hidden="true" style:height="{cards.after}px"></li>{/if}
 						</ul>
-					</ScrollArea>
+					</div>
 
 					<!--
 				  Frosted fade-out strips so cards melt into the page
@@ -2284,8 +2273,8 @@
 	onClose={cancelSelect}
 />
 
-{#if selectedAlert}
-	<AlertHistoryDialog bind:open={showAlertHistory} onClose={cancelSelect} alert={selectedAlert} />
+{#if dialogDetail.alert && !dialogDetail.pending && !dialogDetail.failed}
+	<AlertHistoryDialog bind:open={showAlertHistory} onClose={cancelSelect} alert={dialogDetail.alert} />
 
 	<AlertEditDialog
 		bind:open={showAlertEdit}
@@ -2295,7 +2284,7 @@
 			showAlertEdit = false;
 			cancelSelect();
 		}}
-		alert={selectedAlert}
+		alert={dialogDetail.alert}
 	/>
 {/if}
 

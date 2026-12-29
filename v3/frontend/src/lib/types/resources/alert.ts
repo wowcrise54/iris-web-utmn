@@ -7,6 +7,10 @@ import type { Ioc } from './ioc';
 import type { AlertArtifact } from '$lib/services/alert-materials.service';
 
 export interface Alert {
+	/** Optional queue projection. Full detail responses omit these fields. */
+	date_update?: string | null;
+	asset_preview?: string | null;
+	yuki_latest?: { id: number; state: string; updated: string; tp: number | null } | null;
 	yuki_runs?: { id: number; state: string; updated: string; model: string | null; coverage?: { received: number | null; total: number | null; partial: boolean; truncated: boolean } | null; tp: number | null; reason: string | null }[];
 	alert_id: number;
 	alert_uuid: string;

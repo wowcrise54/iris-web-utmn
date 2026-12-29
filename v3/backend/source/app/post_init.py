@@ -40,6 +40,7 @@ from app.business.groups import groups_create
 from app.business.organisations import organisations_get
 from app.business.organisations import organisations_create
 from app.db import db
+from app.datamgmt.task_indexes import ensure_task_id_index
 from app.datamgmt.manage.manage_access_control_db import add_several_user_effective_access
 from app.iris_engine.demo_builder import create_demo_cases
 from app.iris_engine.access_control.utils import ac_get_mask_analyst
@@ -1521,6 +1522,7 @@ class PostInit:
                 create_safe_db(self._configuration['SQALCHEMY_PIGGER_URI'] + 'iris_tasks')
                 db.create_all(bind_key="iris_tasks")
                 db.session.commit()
+                ensure_task_id_index(db.get_engine(bind_key="iris_tasks"))
 
                 self._logger.info('Running DB migration')
 

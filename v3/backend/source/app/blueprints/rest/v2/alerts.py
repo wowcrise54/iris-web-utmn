@@ -29,6 +29,7 @@ from app.blueprints.access_controls import ac_current_user_has_permission
 from app.blueprints.rest.api_doc import api_doc
 from app.blueprints.rest.endpoints import response_api_success
 from app.blueprints.rest.endpoints import response_api_paginated
+from app.blueprints.rest.endpoints import revalidate_list
 from app.blueprints.rest.endpoints import response_api_error
 from app.blueprints.rest.endpoints import response_api_created
 from app.blueprints.rest.endpoints import response_api_not_found
@@ -49,6 +50,7 @@ from app.business.alerts import alerts_create
 from app.business.alerts import alerts_get
 from app.business.alerts import alerts_load_for_display
 from app.business.alerts import alerts_observables_summary
+from app.business.alerts import alerts_queue_metrics
 from app.business.alerts import alerts_update
 from app.business.alerts import alerts_delete
 from app.business.alerts import alerts_get_related
@@ -144,6 +146,7 @@ def _alert_update_activity(pristine_alert, request_data):
 
 
 _ALERT_OBSERVABLE_FIELDS = ('assets', 'iocs')
+_QUEUE_METRICS = frozenset({'assets_count', 'iocs_count', 'asset_preview', 'yuki_latest'})
 
 
 class _AlertsObservablesSummaryDump:
@@ -158,20 +161,32 @@ class _AlertsObservablesSummaryDump:
     """
 
     def __init__(self, fields):
+        self.list_fields = None
+        self._metrics = frozenset()
         self._observables = _ALERT_OBSERVABLE_FIELDS
         self._schema = AlertSchema(exclude=_ALERT_OBSERVABLE_FIELDS)
         if fields:
             try:
-                self._schema = AlertSchema(only=[field for field in fields if field not in _ALERT_OBSERVABLE_FIELDS])
+                self._schema = AlertSchema(only=[field for field in fields
+                                                 if field not in _ALERT_OBSERVABLE_FIELDS and field not in _QUEUE_METRICS])
+                self.list_fields = frozenset(self._schema.dump_fields)
+                self._metrics = _QUEUE_METRICS.intersection(fields)
                 self._observables = tuple(field for field in _ALERT_OBSERVABLE_FIELDS if field in fields)
-            except Exception:
+            except ValueError:
                 pass
-        self._assets_schema = CaseAssetsSchema(exclude=['alerts'], many=True)
-        self._iocs_schema = IocSchema(many=True)
+        if 'assets' in self._observables:
+            self._assets_schema = CaseAssetsSchema(exclude=['alerts'], many=True)
+        if 'iocs' in self._observables:
+            self._iocs_schema = IocSchema(many=True)
 
     def dump(self, alerts, many=False):
         listed = list(alerts) if many else [alerts]
         dumped = self._schema.dump(listed, many=True)
+
+        if self._metrics:
+            metrics = alerts_queue_metrics([alert.alert_id for alert in listed], self._metrics)
+            for alert, data in zip(listed, dumped):
+                data.update(metrics[alert.alert_id])
 
         if self._observables:
             summary = alerts_observables_summary([alert.alert_id for alert in listed])
@@ -295,9 +310,20 @@ class AlertsOperations:
         except Exception:
             return self._schema
 
+    def _listing(self):
+        arguments, fields = self._search_arguments()
+        schema = self._alert_schema_for(fields, arguments['include_observables'])
+        # Derive the projection from the validated schema. An unknown field
+        # keeps the legacy fallback to a complete response and complete rows.
+        if isinstance(schema, _AlertsObservablesSummaryDump):
+            arguments['list_fields'] = schema.list_fields
+        elif schema is not self._schema:
+            arguments['list_fields'] = frozenset(schema.dump_fields)
+        return arguments, schema
+
     def search(self):
         try:
-            arguments, fields = self._search_arguments()
+            arguments, schema = self._listing()
         except ValueError as e:
             return response_api_error(str(e))
 
@@ -309,9 +335,7 @@ class AlertsOperations:
         if filtered_alerts is None:
             return response_api_error('Filtering error')
 
-        return response_api_paginated(
-            self._alert_schema_for(fields, arguments['include_observables']), filtered_alerts
-        )
+        return response_api_paginated(schema, filtered_alerts)
 
     def search_grouped(self):
         """Alert list where each alert cluster collapses to a single row.
@@ -324,20 +348,20 @@ class AlertsOperations:
         swallows a whole page.
         """
         try:
-            arguments, fields = self._search_arguments()
+            arguments, alert_schema = self._listing()
         except ValueError as e:
             return response_api_error(str(e))
 
+        compact_clusters = request.args.get('compact_clusters') == '1'
         try:
-            grouped = alerts_search_grouped(**arguments)
+            grouped = alerts_search_grouped(**arguments, compact_clusters=compact_clusters)
         except SearchQueryError as e:
             return response_api_error(e.get_message(), data=e.get_data())
 
         if grouped is None:
             return response_api_error('Filtering error')
 
-        alert_schema = self._alert_schema_for(fields, arguments['include_observables'])
-        cluster_schema = AlertClusterSchema()
+        cluster_schema = AlertClusterSchema(only=('cluster_id', 'cluster_title') if compact_clusters else None)
 
         # Every alert of the page dumped at once, so that a summary
         # listing gathers their observables in one go rather than per row.
@@ -419,7 +443,8 @@ class AlertsOperations:
                 iris_current_user,
                 (session.get('permissions') or 0),
                 identifier,
-                fallback_customer_access=ac_current_user_has_customer_access
+                fallback_customer_access=ac_current_user_has_customer_access,
+                for_relationships=True
             )
 
             open_alerts = request.args.get('open-alerts', 'false').lower() == 'true'
@@ -545,6 +570,9 @@ _ALERT_LIST_SORT_PARAMS = [
      'Column to sort by: ' + ', '.join(ALERT_SORT_COLUMNS) + " (default 'event_time')"),
     ('sort', 'string', "Sort direction: 'asc' or 'desc' (default 'asc')"),
     ('query', 'string', _ALERT_QUERY_PARAM_DESCRIPTION),
+    ('fields', 'string', 'Comma-separated response fields. In summary mode request iocs_count, '
+     'assets_count, asset_preview (first host name) and yuki_latest (last verdict) independently '
+     'of the full objects. Omit fields for the original response.'),
     ('observables', 'string',
      "'full' (default) lists every asset and IOC of each alert; 'summary' "
      'only the first ten of each, with their totals in `assets_count` and '
@@ -558,7 +586,8 @@ _ALERT_LIST_SORT_PARAMS = [
          summary='List alerts',
          query_params=_ALERT_LIST_SORT_PARAMS)
 def alerts_list_route() -> Response:
-    return alerts_operations.search()
+    result = alerts_operations.search()
+    return revalidate_list(result) if request.args.get('fields') else result
 
 
 # No conflict with `/<int:identifier>` below: the `int` converter cannot
@@ -567,9 +596,12 @@ def alerts_list_route() -> Response:
 @ac_api_requires(Permissions.alerts_read)
 @api_doc(tags=['Alerts'],
          summary='List alerts with clustered alerts collapsed into their cluster',
-         query_params=_ALERT_LIST_SORT_PARAMS)
+         query_params=_ALERT_LIST_SORT_PARAMS + [
+             ('compact_clusters', 'integer', 'Set to 1 for cluster ID and title only, preserving member counts.')
+         ])
 def alerts_grouped_list_route() -> Response:
-    return alerts_operations.search_grouped()
+    result = alerts_operations.search_grouped()
+    return revalidate_list(result) if request.args.get('fields') else result
 
 
 # Declared before `/<int:identifier>` for readability only — the `int`

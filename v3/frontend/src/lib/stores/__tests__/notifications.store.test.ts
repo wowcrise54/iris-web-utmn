@@ -31,6 +31,7 @@ vi.mock('../auth.store', () => ({
 vi.mock('$lib/services/notifications.service', () => ({
 	NotificationsService: {
 		list: vi.fn(),
+		unreadCount: vi.fn(),
 		markRead: vi.fn(),
 		clear: vi.fn()
 	}
@@ -57,6 +58,39 @@ describe('notifications store', () => {
 	beforeEach(() => {
 		vi.clearAllMocks();
 		notifications.reset();
+	});
+
+	it('uses Socket.IO first, polls on disconnect and suspends the fallback when hidden', async () => {
+		vi.useFakeTimers();
+		const hidden = vi.spyOn(document, 'hidden', 'get').mockReturnValue(false);
+		try {
+			vi.mocked(NotificationsService.list).mockResolvedValueOnce({
+				ok: true, status: 200, data: { data: [], unread_count: 0 }
+			});
+			vi.mocked(NotificationsService.unreadCount).mockResolvedValue({
+				ok: true, status: 200, data: { unread_count: 0 }
+			});
+			await notifications.initialize();
+			const socket = vi.mocked(io).mock.results.at(-1)!.value;
+			socket.connected = true;
+			await vi.advanceTimersByTimeAsync(4 * 60_000);
+			expect(NotificationsService.unreadCount).not.toHaveBeenCalled();
+			socket.connected = false;
+			await vi.advanceTimersByTimeAsync(30_000);
+			expect(NotificationsService.unreadCount).toHaveBeenCalledOnce();
+			hidden.mockReturnValue(true);
+			document.dispatchEvent(new Event('visibilitychange'));
+			await vi.advanceTimersByTimeAsync(10 * 60_000);
+			expect(NotificationsService.unreadCount).toHaveBeenCalledOnce();
+			hidden.mockReturnValue(false);
+			document.dispatchEvent(new Event('visibilitychange'));
+			await vi.advanceTimersByTimeAsync(0);
+			expect(NotificationsService.unreadCount).toHaveBeenCalledTimes(2);
+		} finally {
+			notifications.reset();
+			hidden.mockRestore();
+			vi.useRealTimers();
+		}
 	});
 
 	it('refresh() populates items + unread count on success', async () => {

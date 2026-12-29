@@ -1,3 +1,4 @@
+import { createRelationshipCache } from './alert-relationships';
 import { AlertService, alertSearchQueryError } from '$lib/services/alerts.service';
 import type {
 	AlertSearchQueryError,
@@ -89,8 +90,41 @@ const toPaginatedAlerts = (envelope: FilterEnvelope | null, params: Record<strin
 
 export const createAlertsContext = (getId: (a: Alert) => number) => {
 	const byId = $state<Record<number, Alert>>({});
+	const relationships = createRelationshipCache();
+	let scope = '';
+	let graphRevision = $state(0);
+
+	function invalidateRelationships() {
+		relationships.clear();
+		graphRevision++;
+	}
+
+	function setAccessScope(next: string) {
+		if (scope === next) return;
+		if (scope) for (const key of Object.keys(byId)) delete byId[Number(key)];
+		scope = next;
+		invalidateRelationships();
+	}
+
+	// Reuse unchanged queue objects. A PUT can return a full alert, so never
+	// compare or retain the large detail payload as a projected row.
+	function register(row: Alert) {
+		const id = getId(row);
+		const previous = byId[id];
+		if (
+			previous &&
+			'yuki_latest' in row &&
+			'yuki_latest' in previous &&
+			JSON.stringify(previous) === JSON.stringify(row)
+		)
+			return previous;
+		byId[id] = row;
+		return byId[id];
+	}
 
 	const list = $state<{
+		groupStatus: number;
+		groupETag: string | null;
 		params: FilterAlertsParams;
 		ids: number[];
 		status: Status;
@@ -103,6 +137,8 @@ export const createAlertsContext = (getId: (a: Alert) => number) => {
 		 */
 		searchError: AlertSearchQueryError | null;
 	}>({
+		groupStatus: 0,
+		groupETag: null,
 		params: {},
 		ids: [],
 		status: 'idle',
@@ -131,6 +167,7 @@ export const createAlertsContext = (getId: (a: Alert) => number) => {
 		list.searchError = null;
 
 		const response = await AlertService.list(params, options);
+		if (options.signal?.aborted) return;
 
 		if (
 			!response.ok ||
@@ -153,7 +190,7 @@ export const createAlertsContext = (getId: (a: Alert) => number) => {
 
 		const page = toPaginatedAlerts(envelope, params as Record<string, unknown>);
 
-		for (const alert of page.data) byId[getId(alert)] = alert;
+		page.data = page.data.map(register);
 
 		list.ids = page.data.map(getId);
 		list.status = 'idle';
@@ -162,9 +199,12 @@ export const createAlertsContext = (getId: (a: Alert) => number) => {
 
 	const listPaginated = async (
 		params: FilterAlertsParams = {},
-		options: ApiOptions = {}
+		options: ApiOptions = {},
+		registerPage = true
 	): Promise<RequestResponse<Paginated<Alert>>> => {
 		const response = await AlertService.list(params, options);
+		if (options.signal?.aborted) return { ok: false, status: 0, data: null };
+		if (response.status === 304) return { ok: false, status: 304, data: null };
 
 		if (
 			!response.ok ||
@@ -172,21 +212,20 @@ export const createAlertsContext = (getId: (a: Alert) => number) => {
 			response.data === null ||
 			typeof response.data === 'string'
 		) {
-			list.searchError = alertSearchQueryError(response);
+			if (registerPage) list.searchError = alertSearchQueryError(response);
 			return response as unknown as RequestResponse<Paginated<Alert>>;
 		}
 
-		list.searchError = null;
-
 		const envelope = extractFilterEnvelope(response.data);
 		const page = toPaginatedAlerts(envelope, params as Record<string, unknown>);
-
-		for (const alert of page.data) byId[getId(alert)] = alert;
-
-		list.params = params;
-		list.ids = page.data.map(getId);
-		list.status = 'idle';
-		list.error = null;
+		if (registerPage) {
+			list.searchError = null;
+			page.data = page.data.map(register);
+			list.params = params;
+			list.ids = page.data.map(getId);
+			list.status = 'idle';
+			list.error = null;
+		}
 
 		return {
 			...response,
@@ -212,6 +251,10 @@ export const createAlertsContext = (getId: (a: Alert) => number) => {
 		options: ApiOptions = {}
 	): Promise<GroupedAlertPage | null> => {
 		const response = await AlertService.listGrouped(params, options);
+		if (options.signal?.aborted) return null;
+		list.groupStatus = response.status;
+		list.groupETag = response.headers?.get('etag') ?? null;
+		if (response.status === 304) return null;
 
 		if (
 			!response.ok ||
@@ -227,6 +270,10 @@ export const createAlertsContext = (getId: (a: Alert) => number) => {
 
 		const raw = isRecord(response.data) ? response.data : null;
 		const units = parseAlertQueueUnits(raw?.data);
+		for (const unit of units) {
+			if (unit.kind === 'alert') unit.alert = register(unit.alert);
+			else unit.alerts = unit.alerts.map(register);
+		}
 		const data = flattenAlertQueueUnits(units);
 
 		const page = {
@@ -237,8 +284,6 @@ export const createAlertsContext = (getId: (a: Alert) => number) => {
 			next_page: typeof raw?.next_page === 'number' ? raw.next_page : null,
 			per_page: Number(params.per_page)
 		} as Paginated<Alert>;
-
-		for (const alert of data) byId[getId(alert)] = alert;
 
 		list.params = params;
 		list.ids = data.map(getId);
@@ -410,6 +455,7 @@ export const createAlertsContext = (getId: (a: Alert) => number) => {
 
 	const get = async (id: AlertIdentifier, options: ApiOptions = {}): Promise<Alert | null> => {
 		const response = await AlertService.get(id, options);
+		if (options.signal?.aborted) return null;
 
 		if (
 			response.ok &&
@@ -427,8 +473,9 @@ export const createAlertsContext = (getId: (a: Alert) => number) => {
 			return alert;
 		}
 
-		await refresh(options);
-		return byId[id] ?? null;
+		// A refused or failed detail request must never expose an old or partial row.
+		delete byId[id];
+		return null;
 	};
 
 	const create = async (body: CreateAlertBody, options: ApiOptions = {}): Promise<Alert | null> => {
@@ -573,21 +620,20 @@ export const createAlertsContext = (getId: (a: Alert) => number) => {
 		params: GetRelatedAlertsParams,
 		options: ApiOptions = {}
 	): Promise<RelatedAlert | null> => {
-		const response = await AlertService.getRelatedAlerts(id, params, options);
-
-		if (
-			response.ok &&
-			!response.error &&
-			response.data !== null &&
-			typeof response.data !== 'string'
-		) {
-			return response.data;
-		}
-
-		return null;
+		const request = async (signal?: AbortSignal) => {
+			const response = await AlertService.getRelatedAlerts(id, params, { ...options, signal });
+			return response.ok && !response.error && response.data && typeof response.data !== 'string'
+				? response.data
+				: null;
+		};
+		// Custom headers/fetch may represent a different principal.
+		if (!scope || options.headers || options.fetch) return request(options.signal);
+		return relationships.read(scope, id, params, options.signal, request);
 	};
 
 	const reset = () => {
+		scope = '';
+		invalidateRelationships();
 		for (const key of Object.keys(byId)) delete byId[Number(key)];
 
 		list.params = {};
@@ -601,8 +647,7 @@ export const createAlertsContext = (getId: (a: Alert) => number) => {
 		savedFilters.error = null;
 	};
 
-	const alerts = () =>
-		list.ids.map((id) => byId[id]).filter((a): a is Alert => a !== undefined);
+	const alerts = () => list.ids.map((id) => byId[id]).filter((a): a is Alert => a !== undefined);
 
 	return {
 		byId,
@@ -628,6 +673,14 @@ export const createAlertsContext = (getId: (a: Alert) => number) => {
 		unmerge,
 		escalate,
 		getRelatedAlerts,
+		setAccessScope,
+		invalidateRelationships,
+		expireRelationships() {
+			if (relationships.expire()) graphRevision++;
+		},
+		get graphRevision() {
+			return graphRevision;
+		},
 		reset
 	};
 };

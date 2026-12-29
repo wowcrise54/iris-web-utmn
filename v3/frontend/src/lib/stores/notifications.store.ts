@@ -11,6 +11,7 @@ import { writable, get } from 'svelte/store';
 import { io, type Socket } from 'socket.io-client';
 import { socketOrigin } from '$lib/config/api.config';
 import { auth } from './auth.store';
+import { pollWhileVisible } from '$lib/utils/visibility';
 import {
 	NotificationsService,
 	type Notification,
@@ -20,13 +21,10 @@ import { toast, type ToastVariant } from './toast.store';
 
 const RECENT_LIMIT = 50;
 
-// Fallback polling cadence. Even with WebSocket + auto-join we can
-// still miss a push (proxy blip, backgrounded tab, service-worker
-// throttling). Polling the unread-count endpoint every N seconds
-// bounds the worst-case staleness of the bell badge. `count(*)` on
-// a small indexed table is cheap; if this ever shows up in load
-// tests we can back off when the tab is hidden.
+// Socket.IO is primary. A disconnected client catches up every 30 s,
+// a connected one only checks for missed pushes every five minutes.
 const UNREAD_POLL_INTERVAL_MS = 30_000;
+const CONNECTED_CHECK_MS = 5 * 60_000;
 
 /** A toast pushed by the server (a workflow's `notify` node): never stored. */
 export interface ServerToast {
@@ -80,7 +78,12 @@ function createNotificationsStore() {
 	const { subscribe, update, set } = writable<NotificationsState>(initialState);
 	let socket: Socket | null = null;
 	let initialised = false;
-	let unreadPollTimer: ReturnType<typeof setInterval> | null = null;
+	let stopPolling: (() => void) | undefined;
+	let lastChecked = 0;
+	let feedRequest: AbortController | undefined;
+	let countRequest: AbortController | undefined;
+	let generation = 0;
+	let dirty = false;
 	// Extra listeners other features hang on the same `/notifications`
 	// connection (e.g. `ai_suggestion`), so the app keeps one socket.
 	// Kept across reconnects / resets and bound when the socket opens.
@@ -147,8 +150,13 @@ function createNotificationsStore() {
 	}
 
 	async function refresh() {
+		feedRequest?.abort();
+		feedRequest = new AbortController();
+		const { signal } = feedRequest;
 		update((s) => ({ ...s, loading: true, error: null }));
-		const res = await NotificationsService.list({ limit: RECENT_LIMIT });
+		const res = await NotificationsService.list({ limit: RECENT_LIMIT }, { signal });
+		if (signal.aborted) return;
+		feedRequest = undefined;
 		if (!res.ok || res.data === null || typeof res.data === 'string') {
 			update((s) => ({
 				...s,
@@ -157,6 +165,7 @@ function createNotificationsStore() {
 			}));
 			return;
 		}
+		lastChecked = Date.now();
 		const payload = res.data;
 		update((s) => ({
 			...s,
@@ -181,8 +190,10 @@ function createNotificationsStore() {
 
 	async function markRead(ids: number[]) {
 		if (!ids.length) return;
+		const epoch = generation;
 		const res = await NotificationsService.markRead({ ids });
-		if (!res.ok || res.data === null || typeof res.data === 'string') return;
+		if (epoch !== generation || !res.ok || res.data === null || typeof res.data === 'string')
+			return;
 		// Alias to a local const so TS narrows past the closure boundary
 		// — inside `update(...)` the compiler can't re-narrow `res.data`.
 		const payload = res.data;
@@ -197,8 +208,10 @@ function createNotificationsStore() {
 	}
 
 	async function markAllRead() {
+		const epoch = generation;
 		const res = await NotificationsService.markRead({ all: true });
-		if (!res.ok || res.data === null || typeof res.data === 'string') return;
+		if (epoch !== generation || !res.ok || res.data === null || typeof res.data === 'string')
+			return;
 		const payload = res.data;
 		const now = new Date().toISOString();
 		update((s) => ({
@@ -210,8 +223,10 @@ function createNotificationsStore() {
 
 	async function clear(ids: number[]) {
 		if (!ids.length) return;
+		const epoch = generation;
 		const res = await NotificationsService.clear({ ids });
-		if (!res.ok || res.data === null || typeof res.data === 'string') return;
+		if (epoch !== generation || !res.ok || res.data === null || typeof res.data === 'string')
+			return;
 		const payload = res.data;
 		update((s) => ({
 			...s,
@@ -221,8 +236,10 @@ function createNotificationsStore() {
 	}
 
 	async function clearAll() {
+		const epoch = generation;
 		const res = await NotificationsService.clear({ all: true });
-		if (!res.ok || res.data === null || typeof res.data === 'string') return;
+		if (epoch !== generation || !res.ok || res.data === null || typeof res.data === 'string')
+			return;
 		const payload = res.data;
 		update((s) => ({
 			...s,
@@ -260,7 +277,10 @@ function createNotificationsStore() {
 			reconnectionAttempts: 5
 		});
 
+		let connectedBefore = false;
 		socket.on('connect', () => {
+			if (connectedBefore) reconcile();
+			connectedBefore = true;
 			socket?.emit('join');
 			for (const w of watches) send(w.join, w.payload, w.onAck);
 			update((s) => ({ ...s, error: null }));
@@ -302,8 +322,14 @@ function createNotificationsStore() {
 		// Reads unread_count (cheap `count(*)`); if it disagrees with
 		// our local view the socket missed something — pull the recent
 		// rows to reconcile.
-		const res = await NotificationsService.unreadCount();
+		if (countRequest || feedRequest || document.hidden) return;
+		countRequest = new AbortController();
+		const { signal } = countRequest;
+		const res = await NotificationsService.unreadCount({ signal });
+		if (signal.aborted) return;
+		countRequest = undefined;
 		if (!res.ok || res.data == null || typeof res.data === 'string') return;
+		lastChecked = Date.now();
 		const serverCount = res.data.unread_count;
 		let localCount = 0;
 		update((s) => {
@@ -315,33 +341,41 @@ function createNotificationsStore() {
 		}
 	}
 
-	function startPolling() {
-		if (unreadPollTimer) return;
-		unreadPollTimer = setInterval(() => {
-			// `void`: intentional fire-and-forget; errors update the
-			// state via the store's own error field.
-			void pollUnread();
-		}, UNREAD_POLL_INTERVAL_MS);
+	function reconcile() {
+		dirty = document.hidden;
+		if (!dirty) void refresh();
 	}
 
-	function stopPolling() {
-		if (unreadPollTimer) {
-			clearInterval(unreadPollTimer);
-			unreadPollTimer = null;
-		}
+	function onVisible() {
+		if (!document.hidden && dirty) reconcile();
 	}
 
 	async function initialize() {
 		if (initialised) return;
 		initialised = true;
-		await refresh();
+		const epoch = generation;
+		document.addEventListener('visibilitychange', onVisible);
+		if (document.hidden) dirty = true;
+		else await refresh();
+		if (epoch !== generation) return;
 		connectSocket();
-		startPolling();
+		stopPolling = pollWhileVisible(async () => {
+			if (socket?.connected && Date.now() - lastChecked < CONNECTED_CHECK_MS) return;
+			await pollUnread();
+		}, UNREAD_POLL_INTERVAL_MS);
 	}
 
 	function reset() {
+		generation++;
+		dirty = false;
+		lastChecked = 0;
+		document.removeEventListener('visibilitychange', onVisible);
+		feedRequest?.abort();
+		countRequest?.abort();
+		feedRequest = countRequest = undefined;
 		disconnectSocket();
-		stopPolling();
+		stopPolling?.();
+		stopPolling = undefined;
 		initialised = false;
 		set(initialState);
 	}
@@ -350,6 +384,7 @@ function createNotificationsStore() {
 		subscribe,
 		initialize,
 		refresh,
+		reconcile,
 		receive,
 		onSocketEvent,
 		watchRoom,

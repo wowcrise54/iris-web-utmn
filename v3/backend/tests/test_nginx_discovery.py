@@ -45,7 +45,7 @@ class NginxDiscoveryTests(unittest.TestCase):
 
         def request(path):
             result = subprocess.run([
-                'docker', 'exec', proxy, 'curl', '-ksSf', '--max-time', '2',
+                'docker', 'exec', proxy, 'curl', '-ksSf', '--http1.1', '--max-time', '2',
                 '-H', 'Host: iris.example:18545', '-H', 'Origin: https://iris.example:18545',
                 '-H', 'X-Forwarded-Proto: https', '-H', 'Upgrade: websocket',
                 'https://127.0.0.1:8443' + path,
@@ -95,6 +95,10 @@ class NginxDiscoveryTests(unittest.TestCase):
             self.assertEqual(request(paths[1])['host'], 'iris.example:18545')
             self.assertEqual(request(paths[1])['upgrade'], 'websocket')
             docker('exec', proxy, 'nginx', '-t')
+            # HTTP/2 is negotiated over TLS. WebSocket Upgrade above still uses HTTP/1.1.
+            negotiated = docker('exec', proxy, 'curl', '-ksSf', '--http2', '--max-time', '3',
+                                '-o', '/dev/null', '-w', '%{http_version}', 'https://127.0.0.1:8443/login')
+            self.assertEqual(negotiated, '2')
             docker('rm', '-f', service)
             start_service(str(addresses[11]), 2)
             for path in paths:

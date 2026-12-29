@@ -36,6 +36,7 @@ from app.blueprints.rest.endpoints import response_api_deleted
 from app.blueprints.rest.endpoints import response_api_error
 from app.blueprints.rest.endpoints import response_api_not_found
 from app.blueprints.rest.endpoints import response_api_success
+from app.blueprints.rest.endpoints import revalidate_list
 from app.business.banners import banners_create
 from app.business.banners import banners_delete
 from app.business.banners import banners_get
@@ -111,7 +112,7 @@ banners_operations = BannersOperations()
 @api_doc(response=BannerSchema, tags=['ManageBanners'],
          summary='List currently-active banners (any authenticated user)')
 def list_active_banners_route():
-    return banners_operations.list_active()
+    return revalidate_list(banners_operations.list_active())
 
 
 @banners_blueprint.get('')

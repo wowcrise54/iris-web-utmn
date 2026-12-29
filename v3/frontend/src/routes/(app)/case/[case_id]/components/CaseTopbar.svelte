@@ -401,7 +401,7 @@
 		if (loadingAlerts) return;
 		loadingAlerts = true;
 		try {
-			const res = await AlertService.list({ case_id: id, per_page: ALERTS_PER_PAGE, page: 1 });
+			const res = await AlertService.list({ case_id: id, per_page: ALERTS_PER_PAGE, page: 1, fields: 'alert_id,alert_title,alert_source' });
 			if (res.ok && !res.error && res.data) {
 				const body = res.data as unknown as { data?: Alert[]; total?: number };
 				linkedAlerts = Array.isArray(body?.data) ? (body.data as Alert[]) : [];

@@ -1,6 +1,7 @@
 # IRIS v3.0.0 UTMN — FastAPI и SvelteKit
 
 [Изменения стабильной версии, совместимость API и миграции](STABLE-3.0.0.md).
+[Очередь алёртов, индекс Celery и проверка производительности](ALERT-PERFORMANCE.md).
 Сведения о рабочем стеке ниже относятся к развёртыванию beta.6.
 
 Для новой установки на Linux используйте [отдельный standalone Compose](LINUX-QUICKSTART.md):

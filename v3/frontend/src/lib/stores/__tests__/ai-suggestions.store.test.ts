@@ -266,6 +266,17 @@ describe('ai-suggestions store', () => {
 		expect(aiSuggestions.isLoading('case', 3)).toBe(false);
 	});
 
+	it('shares a recent successful load between the header and panel but allows a forced refresh', async () => {
+		mockList.mockResolvedValueOnce({ ok: true, status: 200, data: [make(1)] });
+		await aiSuggestions.load('alert', 10, 60_000);
+		await aiSuggestions.load('alert', 10, 60_000);
+		expect(mockList).toHaveBeenCalledOnce();
+		mockList.mockResolvedValueOnce({ ok: true, status: 200, data: [] });
+		await aiSuggestions.load('alert', 10);
+		expect(mockList).toHaveBeenCalledTimes(2);
+		expect(aiSuggestions.list('alert', 10)).toHaveLength(0);
+	});
+
 	it('merges an accepted suggestion', async () => {
 		mockList.mockResolvedValueOnce({ ok: true, status: 200, data: [make(1)] });
 		await aiSuggestions.load('alert', 10);

@@ -2,13 +2,15 @@
 	import { SparklesIcon } from 'lucide-svelte';
 	import { useLocale } from '$lib/i18n/context';
 	import { AlertService } from '$lib/services/alerts.service';
+	import { inViewport, pollWhileVisible } from '$lib/utils/visibility';
 	import type { Alert } from '$lib/types/resources/alert';
 
 	let { alert, compact = false }: { alert: Alert; compact?: boolean } = $props();
 	const locale = useLocale();
 	const ru = $derived($locale === 'ru');
 	type Run = NonNullable<Alert['yuki_runs']>[number];
-	let runs = $derived(alert.yuki_runs ?? []);
+	let runs = $derived<Run[]>(alert.yuki_runs ?? (alert.yuki_latest
+		? [{ ...alert.yuki_latest, model: null, reason: null }] : []));
 	const latest = $derived(runs[0]);
 
 	function counts(run: Run) {
@@ -32,26 +34,22 @@
 		}
 	}
 
+	let visible = $state(false);
 	$effect(() => {
-		if (!latest || !['queued', 'running'].includes(latest.state)) return;
+		if (!visible || !latest || !['queued', 'running'].includes(latest.state)) return;
 		const id = alert.alert_id;
-		let active = true;
-		let busy = false;
-		const timer = setInterval(async () => {
-			if (document.hidden || busy) return;
-			busy = true;
-			try {
-				const response = await AlertService.get(id);
-				if (active && response.ok && response.data && typeof response.data !== 'string' && response.data.yuki_runs) {
-					runs = response.data.yuki_runs;
-				}
-			} catch {
-				// Retry transient connection failures on the next tick.
-			} finally {
-				busy = false;
+		const controller = new AbortController();
+		const { signal } = controller;
+		const stop = pollWhileVisible(async () => {
+			if (compact) {
+				const verdict = (await AlertService.readFields(id, ['yuki_latest'], { signal }))?.yuki_latest;
+				if (verdict && !signal.aborted) runs = [{ ...verdict, model: null, reason: null }];
+			} else {
+				const row = await AlertService.readFields(id, ['yuki_runs'], { signal });
+				if (!signal.aborted && row?.yuki_runs) runs = row.yuki_runs;
 			}
-		}, 15000);
-		return () => { active = false; clearInterval(timer); };
+		}, 15_000);
+		return () => { controller.abort(); stop(); };
 	});
 </script>
 
@@ -86,9 +84,9 @@
 
 {#if latest}
 	{#if compact}
-		<span class="text-xs font-medium">✦ {label(latest)} {counts(latest)}</span>
+		<span use:inViewport={(value) => (visible = value)} class="text-xs font-medium">✦ {label(latest)} {counts(latest)}</span>
 	{:else}
-		<section class="mx-4 my-3 min-w-0 space-y-2 rounded-lg border bg-muted/30 p-4">
+		<section use:inViewport={(value) => (visible = value)} class="mx-4 my-3 min-w-0 space-y-2 rounded-lg border bg-muted/30 p-4">
 			<h3 class="flex items-center gap-2 text-sm font-semibold">
 				<SparklesIcon size={16} /> {ru ? 'Итоговый вердикт Yuki' : 'Yuki verdict'}
 			</h3>

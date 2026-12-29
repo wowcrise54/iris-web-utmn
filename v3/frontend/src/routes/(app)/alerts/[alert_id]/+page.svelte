@@ -60,9 +60,12 @@
 	let alert_id = $derived(Number(page.params.alert_id));
 	let alert = $derived(alerts.byId[alert_id]);
 
+	let pending: AbortController | undefined;
 	const refreshAlert = () => {
 		if (alert_id) {
-			alertPromise = alerts.get(alert_id);
+			pending?.abort();
+			pending = new AbortController();
+			alertPromise = alerts.get(alert_id, { signal: pending.signal });
 		}
 	};
 
@@ -184,6 +187,7 @@
 
 	$effect(() => {
 		refreshAlert();
+		return () => pending?.abort();
 	});
 
 	onMount(async () => {

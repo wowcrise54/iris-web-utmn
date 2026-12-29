@@ -19,7 +19,10 @@
 	 * mockup's scale is the thing being reproduced. The tokens are scoped
 	 * to `.iris-triage` so nothing leaks into the rest of the app.
 	 */
-	import { getContext, onDestroy, onMount } from 'svelte';
+	import { getContext, onDestroy, onMount, tick } from 'svelte';
+	import { virtualRows } from '$lib/utils/virtual-rows.svelte';
+	import { documentVisible, inViewport } from '$lib/utils/visibility';
+	import { QUEUE_FIELDS } from '$lib/utils/alert-projection';
 	import { page as appPage } from '$app/state';
 	import { Check, Copy, EllipsisIcon, LinkIcon, PencilIcon } from 'lucide-svelte';
 	import type { Alert } from '$lib/types/resources/alert';
@@ -42,12 +45,9 @@
 	import { readOpenCTI, startOpenCTIRefresh } from '$lib/utils/opencti';
 	import { MarkDownPreview } from '$lib/components/common/MarkDown';
 	import { CommentsThread } from '$lib/components/common/Comments';
-	import InvestigationFlowSteps from '$lib/components/common/InvestigationFlow/InvestigationFlowSteps.svelte';
 	import AlertRelatedGraph from '../AlertRelatedGraph/AlertRelatedGraph.svelte';
 	import { defaultAlertRelationshipsFilters } from '../AlertRelatedGraph';
 	import AlertIocEditDialog from '../alert-ioc-edit-dialog.svelte';
-	import AlertArtifacts from '../AlertArtifacts.svelte';
-	import AlertEvents from '../AlertCard/AlertEvents.svelte';
 	import { AlertMaterialsService } from '$lib/services/alert-materials.service';
 	import { current_user } from '$lib/stores/auth.store';
 	import ConfirmationDialog from '$lib/components/ui/dialog/ConfirmationDialog.svelte';
@@ -199,7 +199,7 @@
 		 * refresh the alert and keep the tab's count honest.
 		 */
 		onCommentsChanged?: (alert: Alert) => void;
-		onEnrichmentRefresh?: (alertId: number) => Promise<void>;
+		onEnrichmentRefresh?: (alert: Alert, signal: AbortSignal) => Promise<void>;
 		onOpenCluster: (clusterId: number) => void;
 		onPageChange: (page: number) => void;
 		onQueueTabChange: (tab: 'mine' | 'unassigned' | 'escalated' | null) => void;
@@ -319,7 +319,7 @@
 	const triggerHook = async (alert: Alert, hookOption: HookOption) => {
 		showMoreMenu = false;
 		const result = await callAlertHook([alert.alert_id], hookOption);
-		if (result.status === 'success' && hookOption.module_name === 'IRIS OpenCTI' && alert.iocs.length) {
+		if (result.status === 'success' && hookOption.module_name === 'IRIS OpenCTI' && alert.iocs?.length) {
 			queuedEnrichment = {
 				alertId: alert.alert_id,
 				checks: Object.fromEntries(alert.iocs.map(ioc => [
@@ -506,6 +506,11 @@
 	const unitKey = (unit: AlertQueueUnit) =>
 		unit.kind === 'cluster' ? `c${unit.cluster.cluster_id}` : `a${unit.alert.alert_id}`;
 
+	const queueWindow = virtualRows(() => queueUnits, unitKey, (unit) => {
+		if (unit.kind === 'alert') return 96;
+		return 48 + (isClusterOpen(unit.cluster.cluster_id) ? 96 * unit.alerts.length : 0);
+	});
+
 	// ---- cluster selection -------------------------------------------
 
 	// A cluster's checkbox reflects, and drives, its members: ticked when
@@ -531,7 +536,13 @@
 	// Keep the cursor on a row that still exists after a refresh / page
 	// change, but never yank it off a row the analyst deliberately moved to.
 	const focusedIndex = $derived(visibleAlerts.findIndex((a) => a.alert_id === focusedId));
-	const focused = $derived(focusedIndex >= 0 ? visibleAlerts[focusedIndex] : undefined);
+	const listed = $derived(focusedIndex >= 0 ? visibleAlerts[focusedIndex] : undefined);
+	let detailVisible = $state(false);
+	const focusedFull = fullAlertObservables(() => listed, 150, () =>
+		detailVisible && !['graph', 'comments', 'cluster'].includes(requestedTab) &&
+		(requestedTab !== 'flow' || !listed?.investigation_flow)
+	);
+	const focused = $derived(focusedFull.alert);
 
 	$effect(() => {
 		if (visibleAlerts.length === 0) {
@@ -546,41 +557,38 @@
 	let cluster = $state<AlertCluster | null>(null);
 	let clusterMembers = $state<Alert[]>([]);
 
+	const focusedClusterId = $derived(listed?.clusters?.[0]);
 	$effect(() => {
-		const clusterId = focused?.clusters?.[0];
-		if (clusterId === undefined) {
-			cluster = null;
-			clusterMembers = [];
-			return;
-		}
+		const clusterId = focusedClusterId;
+		cluster = null;
+		if (clusterId === undefined || !detailVisible) return;
+		const controller = new AbortController();
+		const { signal } = controller;
+		void AlertClustersService.get(clusterId, { signal }).then(({ data, ok }) => {
+			if (!signal.aborted && ok && data && typeof data !== 'string') cluster = data;
+		});
+		return () => controller.abort();
+	});
 
-		// Guard against a slower earlier request overwriting a newer one
-		// when the analyst walks the queue faster than the API answers.
-		let stale = false;
-
-		void (async () => {
-			const [detail, members] = await Promise.all([
-				AlertClustersService.get(clusterId),
-				// Via the context rather than AlertService directly: it
-				// unwraps the `{status, message, data}` envelope and applies
-				// the same normalisation the queue's own alerts went through.
-				alertsCtx.listPaginated({ cluster_id: clusterId, per_page: 50, sort: 'asc' })
-			]);
-			if (stale) return;
-
-			const clusterBody = detail.data;
-			cluster = clusterBody && typeof clusterBody !== 'string' ? clusterBody : null;
-
-			const memberBody = members.data;
-			clusterMembers =
-				memberBody && typeof memberBody !== 'string' && Array.isArray(memberBody.data)
-					? memberBody.data
-					: [];
-		})();
-
-		return () => {
-			stale = true;
-		};
+	// Cluster membership is independent of the current search. Do not fetch
+	// another queue or overwrite the page's bulk-selection state on every focus.
+	let membersPending = $state(false);
+	$effect(() => {
+		const clusterId = focusedClusterId;
+		clusterMembers = [];
+		membersPending = false;
+		if (clusterId === undefined || !detailVisible || requestedTab !== 'cluster') return;
+		const controller = new AbortController();
+		const { signal } = controller;
+		membersPending = true;
+		void alertsCtx.listPaginated({
+			cluster_id: clusterId, per_page: 50, sort: 'asc', fields: QUEUE_FIELDS, observables: 'summary'
+		}, { signal }, false).then(({ data }) => {
+			if (signal.aborted) return;
+			membersPending = false;
+			clusterMembers = data && typeof data !== 'string' ? data.data : [];
+		});
+		return () => controller.abort();
 	});
 
 	const clusterLabel = $derived(
@@ -612,19 +620,21 @@
 	// The id, not the alert: a derived that comes back to the same number
 	// does not propagate, so the query is not restarted every time the
 	// alert object itself is replaced (a status PUT, a list refresh).
-	const focusedAlertId = $derived(focused?.alert_id);
+	const focusedAlertId = $derived(listed?.alert_id);
+	let summaryVisible = $state(false);
 
 	$effect(() => {
 		const alertId = focusedAlertId;
 
-		if (alertId === undefined) {
+		void alertsCtx.graphRevision;
+		if (alertId === undefined || !summaryVisible || !$documentVisible) {
 			relations = { status: 'idle' };
 			return;
 		}
 
 		relations = { status: 'loading' };
 
-		let stale = false;
+		const controller = new AbortController();
 
 		const timer = setTimeout(() => {
 			void (async () => {
@@ -636,8 +646,8 @@
 					closed_cases: filters.closedCases,
 					number_of_nodes: filters.numberOfNodes,
 					days_back: filters.daysBack
-				});
-				if (stale) return;
+				}, { signal: controller.signal });
+				if (controller.signal.aborted) return;
 
 				// A failed lookup reads as "nothing found" rather than as an
 				// error: the sidebar is a hint, and the Graph tab is where an
@@ -647,7 +657,7 @@
 		}, RELATIONS_SETTLE_MS);
 
 		return () => {
-			stale = true;
+			controller.abort();
 			clearTimeout(timer);
 		};
 	});
@@ -657,50 +667,8 @@
 	);
 	const relationsFound = $derived(relations.status === 'ready' && hasRelations(relations.summary));
 
-	/**
-	 * Which alerts have had their overview graph brought on screen.
-	 *
-	 * The graph is a second relations query plus a physics simulation, so
-	 * it is built when the analyst actually scrolls down to it rather than
-	 * on every focus change. Keyed by alert id rather than reset per alert
-	 * so coming back to one already looked at does not re-draw it.
-	 */
-	let graphRevealed = $state<Record<number, boolean>>({});
-
-	const revealGraph = (node: HTMLElement, alertId: number) => {
-		// No observer (SSR, jsdom, ancient browser) means no way to tell
-		// when the placeholder is on screen — show the graph rather than
-		// leave a permanently empty box.
-		if (typeof IntersectionObserver === 'undefined') {
-			graphRevealed = { ...graphRevealed, [alertId]: true };
-			return;
-		}
-
-		const observer = new IntersectionObserver(
-			(entries) => {
-				if (!entries.some((entry) => entry.isIntersecting)) return;
-				graphRevealed = { ...graphRevealed, [alertId]: true };
-				observer.disconnect();
-			},
-			// A little ahead of the fold, so scrolling down to it finds it
-			// drawn rather than watches it appear.
-			{ rootMargin: '150px' }
-		);
-		observer.observe(node);
-
-		return {
-			destroy: () => observer.disconnect()
-		};
-	};
-
-	// ---- derived detail data -----------------------------------------
-
-	// The queue lists only the first few assets and IOCs of each alert; the
-	// detail pane shows them all, fetched once the cursor rests on a row.
-	const focusedFull = fullAlertObservables(() => focused, 150);
-	const focusedObservables = $derived(focusedFull.alert);
-	const assets = $derived(focusedObservables?.assets ?? []);
-	const iocs = $derived(focusedObservables?.iocs ?? []);
+	const assets = $derived(focused?.assets ?? []);
+	const iocs = $derived(focused?.iocs ?? []);
 	const enrichmentQueued = $derived(
 		queuedEnrichment?.alertId === focusedId && iocs.some(ioc =>
 			ioc.ioc_id in (queuedEnrichment?.checks ?? {}) &&
@@ -709,11 +677,13 @@
 	);
 
 	$effect(() => {
-		const id = focusedId;
+		const target = focused;
 		const refresh = onEnrichmentRefresh;
-		if (!id || !refresh || (activeTab !== 'iocs' && !enrichmentQueued) ||
+		if (!target?.iocs?.length || !detailVisible || !refresh || (activeTab !== 'iocs' && !enrichmentQueued) ||
 			!alertHooks.options.some(hook => hook.module_name === 'IRIS OpenCTI')) return;
-		return startOpenCTIRefresh(() => refresh(id));
+		const controller = new AbortController();
+		const stop = startOpenCTIRefresh(() => refresh(target, controller.signal));
+		return () => { controller.abort(); stop(); };
 	});
 
 	const rawEvent = $derived(formatRawEvent(focused?.alert_source_content));
@@ -809,13 +779,7 @@
 
 		savingObservable = true;
 
-		const target = focusedObservables ?? focused;
-		const updated = await saveAlertIoc(
-			target,
-			ioc.ioc_id,
-			changes,
-			target === focused ? [] : [focused]
-		);
+		const updated = await saveAlertIoc(focused, ioc.ioc_id, changes);
 
 		savingObservable = false;
 
@@ -832,13 +796,7 @@
 
 		savingObservable = true;
 
-		const target = focusedObservables ?? focused;
-		const updated = await saveAlertAsset(
-			target,
-			asset.asset_id,
-			changes,
-			target === focused ? [] : [focused]
-		);
+		const updated = await saveAlertAsset(focused, asset.asset_id, changes);
 
 		savingObservable = false;
 
@@ -885,6 +843,8 @@
 			dot: cluster != null
 		},
 		{ id: 'iocs' as Tab, label: 'IOCs', count: focused ? alertIocsCount(focused) : 0 },
+		{ id: 'events' as Tab, label: irisT('Events', $irisLocale), count: undefined },
+		{ id: 'artifacts' as Tab, label: irisT('Artifacts', $irisLocale), count: focused?.artifacts?.length || undefined },
 		{ id: 'raw' as Tab, label: 'Raw event', count: undefined },
 		{ id: 'timeline' as Tab, label: 'Timeline', count: undefined },
 		{ id: 'notes' as Tab, label: 'Notes', count: notes ? 1 : undefined },
@@ -921,7 +881,13 @@
 		const from = focusedIndex >= 0 ? focusedIndex : 0;
 		const next = Math.min(visibleAlerts.length - 1, Math.max(0, from + delta));
 		focusedId = visibleAlerts[next].alert_id;
-		rowEls[focusedId]?.scrollIntoView({ block: 'nearest' });
+		const id = focusedId;
+		if (!rowEls[id]) {
+			queueWindow.show(queueUnits.findIndex((unit) => unit.kind === 'alert'
+				? unit.alert.alert_id === id
+				: isClusterOpen(unit.cluster.cluster_id) && unit.alerts.some((a) => a.alert_id === id)));
+		}
+		void tick().then(() => rowEls[id]?.scrollIntoView({ block: 'nearest' }));
 	};
 
 	/**
@@ -1252,8 +1218,8 @@
 									>
 								</span>
 							{/if}
-							{#if assetLabel(alert.assets, alert.assets_count)}
-								<span class="chip-mono">{assetLabel(alert.assets, alert.assets_count)}</span>
+							{#if assetLabel(alert.assets, alert.assets_count, alert.asset_preview)}
+								<span class="chip-mono">{assetLabel(alert.assets, alert.assets_count, alert.asset_preview)}</span>
 							{/if}
 							{#if primaryTechnique(alert)}
 								<span class="chip-mono">{primaryTechnique(alert)}</span>
@@ -1268,13 +1234,15 @@
 			</div>
 		{/snippet}
 
-		<div class="queue-scroll" role="listbox" aria-label={irisT("Alerts", $irisLocale)} tabindex="-1">
+		<div use:queueWindow.viewport class="queue-scroll" role="listbox" aria-label={irisT("Alerts", $irisLocale)} tabindex="-1">
 			{#if loading && queueUnits.length === 0}
 				<div class="queue-empty">{irisT("Loading alerts…", $irisLocale)}</div>
 			{:else if queueUnits.length === 0}
 				<div class="queue-empty">{irisT("No alerts match the current filters.", $irisLocale)}</div>
 			{:else}
-				{#each queueUnits as unit (unitKey(unit))}
+				{#if queueWindow.before}<div aria-hidden="true" style:height="{queueWindow.before}px"></div>{/if}
+				{#each queueWindow.items as unit (unitKey(unit))}
+					<div use:queueWindow.measure={unitKey(unit)}>
 					{#if unit.kind === 'cluster'}
 						{@const open = isClusterOpen(unit.cluster.cluster_id)}
 						{@const picked = clusterSelection(unit.alerts)}
@@ -1350,7 +1318,9 @@
 					{:else}
 						{@render queueRow(unit.alert, false)}
 					{/if}
+					</div>
 				{/each}
+				{#if queueWindow.after}<div aria-hidden="true" style:height="{queueWindow.after}px"></div>{/if}
 			{/if}
 		</div>
 
@@ -1377,7 +1347,7 @@
 	</div>
 
 	<!-- ============ detail ============ -->
-	<div class="detail">
+	<div class="detail" use:inViewport={(value) => (detailVisible = value)}>
 		<!-- Only shown on small screens, where this pane replaces the queue
 		     rather than sitting beside it. Sits outside the branch below so the
 		     way back survives `focused` going empty — a filter change can clear
@@ -1414,7 +1384,7 @@
 					{/if}
 					<div class="spacer"></div>
 					<div class="detail-actions">
-						<AiSuggestionsChip entityType="alert" entityId={f.alert_id} />
+						{#if detailVisible}<AiSuggestionsChip entityType="alert" entityId={f.alert_id} />{/if}
 						{#if f.cases?.length}
 							<!--
 							  Already escalated: the way to its case, not a second
@@ -1681,11 +1651,23 @@
 				<div class="graph-pane">
 					<AlertRelatedGraph alertId={f.alert_id} fill />
 				</div>
+			{:else if focusedFull.failed && activeTab !== 'flow' && activeTab !== 'comments' && activeTab !== 'cluster'}
+				<button class="m-auto underline" type="button" onclick={focusedFull.retry}>
+					{irisT('Retry', $irisLocale)}
+				</button>
+			{:else if focusedFull.pending && activeTab !== 'flow' && activeTab !== 'comments' && activeTab !== 'cluster'}
+				<div class="m-auto text-sm text-muted-foreground">{irisT('Loading…', $irisLocale)}</div>
 			{:else if activeTab === 'artifacts'}
-				<div class="flow-pane">{#key f.alert_id}<AlertArtifacts alert={f} canManage={canManageMaterials} />{/key}</div>
+				<div class="flow-pane">
+					{#await import('../AlertArtifacts.svelte') then artifacts}
+						{#key f.alert_id}<artifacts.default alert={f} canManage={canManageMaterials} />{/key}
+					{/await}
+				</div>
 			{:else if activeTab === 'events'}
 				<div class="min-h-0 flex-1 overflow-auto p-3">
-					{#key f.alert_id}<AlertEvents source={f.alert_source_content} />{/key}
+					{#await import('../AlertCard/AlertEvents.svelte') then events}
+						{#key f.alert_id}<events.default source={f.alert_source_content} />{/key}
+					{/await}
 				</div>
 			{:else if activeTab === 'flow'}
 				<!--
@@ -1696,7 +1678,9 @@
 				  tokens with it — same arrangement the graph pane uses.
 				-->
 				<div class="flow-pane">
-					<InvestigationFlowSteps alertId={f.alert_id} />
+					{#await import('$lib/components/common/InvestigationFlow/InvestigationFlowSteps.svelte') then flow}
+						<flow.default alertId={f.alert_id} />
+					{/await}
 				</div>
 			{:else if activeTab === 'comments'}
 				<!--
@@ -1849,33 +1833,9 @@
 								<p class="section-empty">{irisT("No overview data for this alert.", $irisLocale)}</p>
 							{/if}
 
-							<!--
-							  The relationships graph, the way the list view's expanded
-							  card carries it — "what else has touched this?" is part of
-							  reading an alert, not a separate errand. Last in the
-							  column, and only built once scrolled to (`revealGraph`),
-							  so walking the queue with j/k does not fire a relations
-							  query and a physics simulation per keypress. The Graph tab
-							  is still there for the full-width version.
-							-->
 							<section class="section">
 								<h3 class="section-title">{irisT("Relationships", $irisLocale)}</h3>
-								<!--
-								  Keyed on the alert: `revealGraph` closes over the id it
-								  was mounted with and has no `update`, so without this
-								  the observer left over from the previous alert would
-								  keep flipping that alert's flag and this one's
-								  placeholder would never resolve.
-								-->
-								{#key f.alert_id}
-									{#if graphRevealed[f.alert_id]}
-										<AlertRelatedGraph alertId={f.alert_id} />
-									{:else}
-										<div class="graph-placeholder" use:revealGraph={f.alert_id}>
-											{irisT("Loading relationships…", $irisLocale)}
-										</div>
-									{/if}
-								{/key}
+								<AlertRelatedGraph alertId={f.alert_id} />
 							</section>
 						{/if}
 
@@ -1947,7 +1907,9 @@
 						{#if activeTab === 'cluster'}
 							<section class="section">
 								<h3 class="section-title">{irisT("Why this fired together", $irisLocale)}</h3>
-								{#if clusterMembers.length === 0}
+								{#if membersPending}
+									<p class="section-empty">{irisT('Loading…', $irisLocale)}</p>
+								{:else if clusterMembers.length === 0}
 									<p class="section-empty">{irisT("This alert is not part of a cluster.", $irisLocale)}</p>
 								{:else}
 									<div class="cluster-list">
@@ -1963,7 +1925,7 @@
 													<span class="cluster-title">{member.alert_title}</span>
 													<span class="cluster-meta"
 														>{[
-															assetLabel(member.assets, member.assets_count),
+															assetLabel(member.assets, member.assets_count, member.asset_preview),
 															primaryTechnique(member)
 														]
 															.filter(Boolean)
@@ -2189,7 +2151,7 @@
 
 						<div class="hrule"></div>
 
-						<div class="side-block">
+						<div class="side-block" use:inViewport={(value) => (summaryVisible = value)}>
 							<h3 class="section-title">{irisT("Seen before", $irisLocale)}</h3>
 							{#if cluster}
 								<p class="side-prose">
@@ -2779,6 +2741,7 @@
 	}
 
 	.queue-scroll {
+		overflow-anchor: none;
 		flex: 1;
 		min-height: 0;
 		overflow-y: auto;
@@ -3333,6 +3296,8 @@
 
 	.tabs {
 		display: flex;
+		overflow-x: auto;
+		white-space: nowrap;
 		gap: 2px;
 		padding: 0 22px;
 		border-bottom: 1px solid var(--b-2);
@@ -3559,21 +3524,6 @@
 		padding: 13px 15px;
 		overflow: hidden;
 		background: var(--s-sunken);
-	}
-
-	/* Stands in for the overview's graph until it is scrolled to. Holds
-	   the height the graph will take (filter bar + 32rem canvas) so the
-	   column does not jump under the cursor when it swaps in. */
-	.graph-placeholder {
-		display: flex;
-		align-items: center;
-		justify-content: center;
-		min-height: 34rem;
-		border: 1px solid var(--b-sub);
-		border-radius: 6px;
-		background: var(--s-sunken);
-		color: var(--t-9);
-		font-size: 12.5px;
 	}
 
 	/* The checklist scrolls internally, so the pane must be a bounded
