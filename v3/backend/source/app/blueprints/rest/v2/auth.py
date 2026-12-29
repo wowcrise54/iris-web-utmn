@@ -51,7 +51,7 @@ from app.business.auth import auth_session_is_live
 from app.business.auth import auth_session_is_oidc
 from app.business.auth import auth_session_revoke
 from app.business.auth import generate_auth_tokens
-from app.business.auth import mfa_is_enforced
+from app.business.auth import _mfa_required_for_user
 from app.business.login_throttle import login_lockout_seconds
 from app.business.login_throttle import register_login_failure
 from app.business.login_throttle import register_login_success
@@ -104,8 +104,8 @@ def _mfa_status_for(user):
     """
     Compact MFA hint pair the SPA uses to pick its post-login route.
 
-    `mfa_required` mirrors the effective server-wide policy (`enforce_mfa`,
-    forced off in demo mode — see `mfa_is_enforced`) so the client can
+    `mfa_required` mirrors the effective account policy (server setting and exemption,
+    forced off in demo mode — see `_mfa_required_for_user`) so the client can
     distinguish "user hasn't set up MFA because policy is off" from
     "must set up MFA before reaching the app". `mfa_setup_complete`
     reflects the user's row. OIDC users bypass MFA entirely (handled in
@@ -114,7 +114,7 @@ def _mfa_status_for(user):
     straight into the app.
     """
     return {
-        'mfa_required': mfa_is_enforced(),
+        'mfa_required': _mfa_required_for_user(user),
         'mfa_setup_complete': bool(getattr(user, 'mfa_setup_complete', False)),
     }
 
@@ -589,12 +589,12 @@ def refresh_token_endpoint():
         # an OIDC family is untouched because its second factor lives at the
         # IdP and IRIS has no enrollment path to send it to.
         # Ordered so the two cheap claim reads run first and
-        # `mfa_is_enforced()` before `auth_session_is_oidc()`: on a
+        # `_mfa_required_for_user(user)` before `auth_session_is_oidc()`: on a
         # deployment with the policy off — the common one — this costs the
         # single-row policy read and never touches the session row.
         if (mfa_verified
                 and not payload.get('mfa_required', False)
-                and mfa_is_enforced()
+                and _mfa_required_for_user(user)
                 and not auth_session_is_oidc(session_id)):
             mfa_verified = False
 

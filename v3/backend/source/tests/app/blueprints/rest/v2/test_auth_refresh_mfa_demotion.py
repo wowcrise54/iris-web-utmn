@@ -79,6 +79,7 @@ class TestRefreshMfaDemotion(TestCase):
                             return_value=False).start()
 
         user = MagicMock()
+        self.user = user
         user.id = 7
         user.name = 'Alice Example'
         user.email = 'alice@example.test'
@@ -95,6 +96,13 @@ class TestRefreshMfaDemotion(TestCase):
         self.assertEqual(200, response.status_code)
         tokens = response.get_json()['tokens']
         return jwt.decode(tokens['access_token'], _SECRET, algorithms=['HS256'])
+
+    def test_exempt_user_keeps_account_policy_on_refresh(self):
+        self.policy.return_value = True
+        self.user.mfa_exempt = True
+        claims = self._refresh(_refresh_token())
+        self.assertFalse(claims['mfa_required'])
+        self.assertTrue(claims['mfa_verified'])
 
     def test_a_never_challenged_session_is_demoted_once_the_policy_is_on(self):
         """The laundering window, closed.
