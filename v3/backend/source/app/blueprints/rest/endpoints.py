@@ -22,12 +22,27 @@ from app.extensions import Pagination
 from app import app
 from app.blueprints.responses import response_error
 from app.blueprints.responses import response
+from app.web import request
 
 logger = app.logger
 
 
 def response_api_success(data):
     return response(200, data=data)
+
+
+def revalidate_list(result):
+    """Compare only after applying the current caller's permissions and filters."""
+    if result.status_code != 200:
+        return result
+    result.add_etag()
+    result.headers['Cache-Control'] = 'private, no-store'
+    etag, _ = result.get_etag()
+    if request.if_none_match.contains_weak(etag):
+        result.status_code = 304
+        result.set_data(b'')
+        result.headers.pop('Content-Length', None)
+    return result
 
 
 def _get_next_page(paginated_elements: Pagination):

@@ -153,8 +153,9 @@ export const ageVar = (iso: string | null | undefined, now: number = Date.now())
  * rather than listing names it has no room for. `total` is the alert's
  * `assets_count`, for a queue that only listed the first few.
  */
-export const assetLabel = (assets: Asset[] | null | undefined, total?: number): string => {
+export const assetLabel = (assets: Asset[] | null | undefined, total?: number, preview?: string | null): string => {
 	const names = (assets ?? []).map((a) => a?.asset_name).filter(Boolean) as string[];
+	if (!names.length && preview) names.push(preview);
 	if (names.length === 0) return '';
 	const count = Math.max(total ?? 0, names.length);
 	if (count === 1) return names[0];

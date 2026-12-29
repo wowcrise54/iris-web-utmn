@@ -45,7 +45,6 @@
 		} catch (e) { toast({ title: irisT(e instanceof Error ? e.message : 'Could not remove IOC', $irisLocale), variant: 'destructive' }); }
 		finally { saving = false; }
 	};
-	import { fullAlertObservables } from '../../helpers/full-alert-observables.svelte';
 
 	let {
 		alert
@@ -53,11 +52,6 @@
 		alert: Alert;
 	} = $props();
 	const canManage = $derived($current_user?.id != null && alert.alert_owner_id === $current_user.id && userCtx?.can('alerts_write') === true);
-
-	// The queue lists only the first few assets and IOCs of an alert; the
-	// expanded card shows them all.
-	const full = fullAlertObservables(() => alert);
-	const observables = $derived(full.alert ?? alert);
 
 	let showRawAlert = $state(false);
 
@@ -124,12 +118,7 @@
 
 		saving = true;
 
-		const updated = await saveAlertIoc(
-			observables,
-			ioc.ioc_id,
-			changes,
-			observables === alert ? [] : [alert]
-		);
+		const updated = await saveAlertIoc(alert, ioc.ioc_id, changes);
 
 		saving = false;
 
@@ -146,12 +135,7 @@
 
 		saving = true;
 
-		const updated = await saveAlertAsset(
-			observables,
-			asset.asset_id,
-			changes,
-			observables === alert ? [] : [alert]
-		);
+		const updated = await saveAlertAsset(alert, asset.asset_id, changes);
 
 		saving = false;
 
@@ -270,11 +254,11 @@
 	</div>
 
 	<!-- IOCs -->
-	{#if canManage || observables.iocs.length}
+	{#if canManage || alert.iocs.length}
 		<div class="rounded-lg border border-border/50 bg-muted/30 p-4">
-			<div class="mb-3 flex items-center justify-between"><h4 class="text-xs font-semibold uppercase tracking-wide text-muted-foreground">{irisT("IOCs", $irisLocale)} ({observables.iocs.length})</h4>{#if canManage}<Button size="sm" variant="outline" disabled={saving} onclick={addIoc}>{irisT('Add IOC', $irisLocale)}</Button>{/if}</div>
+			<div class="mb-3 flex items-center justify-between"><h4 class="text-xs font-semibold uppercase tracking-wide text-muted-foreground">{irisT("IOCs", $irisLocale)} ({alert.iocs.length})</h4>{#if canManage}<Button size="sm" variant="outline" disabled={saving} onclick={addIoc}>{irisT('Add IOC', $irisLocale)}</Button>{/if}</div>
 			<IocDataTable
-				iocs={observables.iocs}
+				iocs={alert.iocs}
 				showDescription
 				showTags
 				onShowEnrichment={(ioc) => showEnrichment(ioc.ioc_value, ioc.ioc_enrichment)}
@@ -286,13 +270,13 @@
 	<AlertArtifacts {alert} {canManage} />
 
 	<!-- Assets -->
-	{#if observables.assets.length}
+	{#if alert.assets.length}
 		<div class="rounded-lg border border-border/50 bg-muted/30 p-4">
 			<h4 class="mb-3 text-xs font-semibold uppercase tracking-wide text-muted-foreground">
 				{irisT("Assets", $irisLocale)}
 			</h4>
 			<AssetDataTable
-				assets={observables.assets}
+				assets={alert.assets}
 				showDescription
 				onShowEnrichment={(asset) => showEnrichment(asset.asset_name, asset.asset_enrichment)}
 				onEdit={editAsset}

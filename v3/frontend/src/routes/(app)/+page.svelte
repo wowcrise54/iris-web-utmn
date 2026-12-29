@@ -297,6 +297,7 @@
 		alertsState.error = null;
 		try {
 			const res = await alerts.listPaginated({
+				fields: 'alert_id,alert_title,alert_creation_time,alert_source',
 				page: 1,
 				per_page: PREVIEW_LIMIT,
 				custom_conditions: OPEN_ALERTS_CONDITIONS,

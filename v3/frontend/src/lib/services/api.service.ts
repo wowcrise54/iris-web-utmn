@@ -213,26 +213,15 @@ export class ApiService {
 				// server's crash event / log line.
 				setLastRequestId(response.headers.get('X-Request-Id'));
 
-				// Clone the response to read the body without consuming it
-				const clonedResponse = response.clone();
-				let responseBody;
-
-				try {
-					// Only attempt to parse JSON responses
-					if (response.headers.get('content-type')?.includes('application/json')) {
-						responseBody = await clonedResponse.json();
-					}
-				} catch {
-					responseBody = '[unparseable response]';
-				}
-
+				// The logger accepts metadata only. Cloning and parsing a second
+				// copy of each JSON response used to double the work for large events.
 				// Log the response
 				ApiLogger.logResponse(
 					method,
 					fullUrl.toString(),
 					response.status,
 					responseHeaders,
-					responseBody,
+					undefined,
 					Date.now() - startTime
 				);
 
@@ -274,6 +263,7 @@ export class ApiService {
 							skipAuthRedirect,
 							skipTokenRefresh: true,
 							fetch: customFetch,
+							signal,
 							absoluteUrl,
 							useApiPrefix
 						});
@@ -323,6 +313,7 @@ export class ApiService {
 					ok: response.ok
 				};
 			} catch (error: unknown) {
+				if (signal?.aborted) return { data: null, status: 0, ok: false };
 				// Log the error
 				ApiLogger.logResponse(
 					method,

@@ -23,7 +23,7 @@
 		TrashIcon
 	} from 'lucide-svelte';
 	import { Collapsible } from 'bits-ui';
-	import { getContext, onMount, untrack } from 'svelte';
+	import { getContext, onMount } from 'svelte';
 	import { page } from '$app/state';
 	import { USER_CTX, type UserCtx } from '$lib/contexts/user-context.context.svelte';
 	import { CHAT_PANEL_CTX, type ChatPanelContext } from '$lib/contexts/chat-panel.context.svelte';
@@ -46,7 +46,9 @@
 		Separator
 	} from '$lib/components/ui/dropdown-menu';
 	import AlertCardFooter from './AlertCardFooter.svelte';
-	import AlertCardDetails from './AlertCardDetails.svelte';
+	import { inViewport } from '$lib/utils/visibility';
+	import { isQueueRow } from '$lib/utils/alert-projection';
+	import { fullAlertObservables } from '../../helpers/full-alert-observables.svelte';
 	import { AiSuggestionsChip } from '$lib/components/ai-suggestions';
 	import type { AlertStatus } from '$lib/services/alert-status.service';
 	import { ALERT_CARD_ACCENT, alertCardTone } from './alert-card-status';
@@ -115,13 +117,9 @@
 	let isAssignMenuOpen = $state(false);
 	let isSetStatusMenuOpen = $state(false);
 	let isMenuOpen = $state(false);
-	let detailsLoaded = $state(untrack(() => alwaysExpanded || expanded));
-
-	$effect(() => {
-		if (alwaysExpanded || expanded) {
-			detailsLoaded = true;
-		}
-	});
+	let detailsVisible = $state(false);
+	const full = fullAlertObservables(() => isFocused ? alert : undefined, 0, () => detailsVisible);
+	const detail = $derived(full.alert);
 
 	const showHeaderActions = $derived(
 		isAssignMenuOpen || isSetStatusMenuOpen || isMenuOpen || alwaysExpanded
@@ -474,7 +472,7 @@
 			</div>
 		</Card.Header>
 		{#if !isSpent || isFocused}
-			<YukiAssessment {alert} />
+			<YukiAssessment alert={detail ?? alert} compact={isQueueRow(detail ?? alert)} />
 		{/if}
 
 		<!-- No padding while a finished card is collapsed: its description is
@@ -502,8 +500,20 @@
 			<Collapsible.Content
 				class="overflow-hidden pt-4 data-[state=closed]:animate-collapsible-up data-[state=open]:animate-collapsible-down"
 			>
-				{#if detailsLoaded}
-					<AlertCardDetails {alert} />
+				{#if isFocused}
+					<div use:inViewport={(seen) => (detailsVisible = seen)} class="min-h-12">
+						{#if full.failed}
+							<button type="button" class="text-sm underline" onclick={full.retry}>
+								{irisT('Retry', $irisLocale)}
+							</button>
+						{:else if detail && !full.pending}
+							{#await import('./AlertCardDetails.svelte') then module}
+								<module.default alert={detail} />
+							{/await}
+						{:else}
+							<span class="text-sm text-muted-foreground">{irisT('Loading…', $irisLocale)}</span>
+						{/if}
+					</div>
 				{/if}
 			</Collapsible.Content>
 		</Card.Content>

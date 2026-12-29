@@ -44,6 +44,10 @@ from sqlalchemy import or_
 from sqlalchemy import not_
 from sqlalchemy import and_
 from sqlalchemy.orm import aliased
+from sqlalchemy.orm import contains_eager
+from sqlalchemy.orm import joinedload
+from sqlalchemy.orm import lazyload
+from sqlalchemy.orm import load_only
 from sqlalchemy.orm import selectinload
 from app.extensions import Pagination
 
@@ -77,6 +81,7 @@ from app.models.iocs import alert_iocs_association
 from app.models.iocs import Ioc
 from app.models.customers import Client
 from app.models.alerts import Alert
+from app.models.alerts import AlertAnalysis
 from app.models.alerts import AlertStatus
 from app.models.alerts import AlertCaseAssociation
 from app.models.alert_clusters import AlertCluster
@@ -374,7 +379,7 @@ _IOC_DISPLAY_RELATIONSHIPS = (
 )
 
 
-def _alert_list_options(include_observables: bool = True):
+def _alert_list_options(include_observables: bool = True, list_fields=None):
     """Eager loads shared by every alert-list response. Without these the
     marshalling step fires one query per alert per relationship.
 
@@ -387,24 +392,82 @@ def _alert_list_options(include_observables: bool = True):
     `include_observables=False` leaves the assets and IOCs out, for the
     callers that do not dump them (see `get_alerts_observables_summary`).
     """
-    options = [
-        selectinload(Alert.severity),
-        selectinload(Alert.status),
-        selectinload(Alert.customer),
-        selectinload(Alert.classification),
-        selectinload(Alert.owner),
-        selectinload(Alert.resolution_status),
-        selectinload(Alert.investigation_flow),
-        selectinload(Alert.cases),
-        selectinload(Alert.clusters),
-        selectinload(Alert.comments)
-    ]
-    if include_observables:
+    def requested(attribute):
+        return list_fields is None or attribute.key in list_fields
+
+    options = []
+    if list_fields is not None:
+        # Only mapped scalar attributes can enter the SELECT. Keep the local
+        # foreign keys needed by selectinload, even for "fields=owner".
+        columns = [Alert.alert_id]
+        mapper = sa_inspect(Alert)
+        local_keys = {col for rel in mapper.relationships if rel.key in list_fields for col in rel.local_columns}
+        for column in mapper.columns:
+            if not column.primary_key and (column.key in list_fields or column in local_keys):
+                columns.append(getattr(Alert, column.key))
+        options.append(load_only(*columns, raiseload=True))
+        if not requested(Alert.yuki_runs):
+            options.append(lazyload(Alert.yuki_runs))  # model default is selectin
+    for relation in (Alert.severity, Alert.status, Alert.customer, Alert.classification,
+                     Alert.owner, Alert.resolution_status, Alert.investigation_flow,
+                     Alert.cases, Alert.clusters, Alert.comments, Alert.artifacts):
+        if not requested(relation):
+            continue
+        loader = selectinload(relation)
+        if relation is Alert.cases:
+            loader = loader.load_only(Cases.case_id)
+        elif relation is Alert.clusters:
+            loader = loader.load_only(AlertCluster.cluster_id)
+        elif relation is Alert.comments:
+            loader = loader.load_only(Comments.comment_id, Comments.comment_alert_id)
+        elif relation is Alert.owner:
+            loader = loader.load_only(User.id, User.name, User.user, User.email)
+        options.append(loader)
+    if include_observables and requested(Alert.iocs):
         options.extend(selectinload(Alert.iocs).selectinload(attribute)
                        for attribute in _IOC_DISPLAY_RELATIONSHIPS)
+    if include_observables and requested(Alert.assets):
         options.extend(selectinload(Alert.assets).selectinload(attribute)
                        for attribute in _ASSET_DISPLAY_RELATIONSHIPS)
     return tuple(options)
+
+
+def get_alert_queue_metrics(alert_ids, fields):
+    """Batch counts, the first host name and the latest verdict for an authorised page."""
+    ids = list(dict.fromkeys(alert_ids))
+    defaults = {'iocs_count': 0, 'assets_count': 0, 'asset_preview': None, 'yuki_latest': None}
+    out = {identifier: {key: defaults[key] for key in fields} for identifier in ids}
+    if not ids:
+        return out
+    if 'iocs_count' in fields:
+        links = alert_iocs_association.c
+        for identifier, count in db.session.execute(
+            select(links.alert_id, func.count()).where(links.alert_id.in_(ids)).group_by(links.alert_id)
+        ):
+            out[identifier]['iocs_count'] = count
+    if 'assets_count' in fields or 'asset_preview' in fields:
+        links = alert_assets_association.c
+        grouped = select(
+            links.alert_id, func.count().label('total'), func.min(links.asset_id).label('first_id')
+        ).where(links.alert_id.in_(ids)).group_by(links.alert_id).subquery()
+        statement = select(grouped.c.alert_id, grouped.c.total)
+        if 'asset_preview' in fields:
+            statement = statement.add_columns(CaseAssets.asset_name).outerjoin(
+                CaseAssets, CaseAssets.asset_id == grouped.c.first_id)
+        for row in db.session.execute(statement):
+            if 'assets_count' in fields:
+                out[row.alert_id]['assets_count'] = row.total
+            if 'asset_preview' in fields:
+                out[row.alert_id]['asset_preview'] = row.asset_name
+    if 'yuki_latest' in fields:
+        latest = select(func.max(AlertAnalysis.id)).where(
+            AlertAnalysis.alert_id.in_(ids)).group_by(AlertAnalysis.alert_id)
+        statement = select(AlertAnalysis.alert_id, AlertAnalysis.id, AlertAnalysis.state,
+                           AlertAnalysis.updated, AlertAnalysis.tp).where(AlertAnalysis.id.in_(latest))
+        for row in db.session.execute(statement):
+            out[row.alert_id]['yuki_latest'] = dict(id=row.id, state=row.state, tp=row.tp,
+                                                    updated=row.updated.isoformat())
+    return out
 
 
 # How many assets and IOCs of each alert a summary listing carries.
@@ -521,6 +584,7 @@ def get_filtered_alerts(
         query: str | None = None,
         query_user_identifier: int | None = None,
         include_observables: bool = True,
+        list_fields=None,
     ) -> Pagination:
     conditions = _alert_filter_conditions(
         start_date, end_date, source_start_date, source_end_date, title, description,
@@ -529,7 +593,7 @@ def get_filtered_alerts(
         cluster_id, query, query_user_identifier
     )
 
-    query = db.session.query(Alert).options(*_alert_list_options(include_observables))
+    query = db.session.query(Alert).options(*_alert_list_options(include_observables, list_fields))
 
     applied = _apply_alert_custom_conditions(query, conditions, custom_conditions)
     if applied is None:
@@ -554,7 +618,10 @@ def get_filtered_alerts(
         filtered_alerts = query.order_by(
             order_func(_alert_sort_expression(order_by)),
             order_func(Alert.alert_id)
-        ).paginate(page=page, per_page=per_page, error_out=False)
+        ).paginate(page=page, per_page=per_page, error_out=False, count=list_fields is None)
+        if list_fields is not None:
+            # Query.count() otherwise puts every JSON column into the subquery.
+            filtered_alerts.total = query.with_entities(Alert.alert_id).order_by(None).count()
 
         return filtered_alerts
 
@@ -718,6 +785,8 @@ def get_filtered_alert_groups(
         query: str | None = None,
         query_user_identifier: int | None = None,
         include_observables: bool = True,
+        list_fields=None,
+        compact_clusters: bool = False,
     ) -> Optional[dict]:
     """List alerts as *queue units* instead of as a flat page of alerts.
 
@@ -793,12 +862,19 @@ def get_filtered_alert_groups(
             alerts_by_id = {
                 alert.alert_id: alert
                 for alert in db.session.query(Alert).options(
-                    *_alert_list_options(include_observables)
+                    *_alert_list_options(include_observables, list_fields)
                 ).filter(Alert.alert_id.in_(hydrate_ids)).all()
             }
 
         clusters_by_id = {}
-        if cluster_ids:
+        if cluster_ids and compact_clusters:
+            clusters_by_id = {
+                cluster.cluster_id: cluster
+                for cluster in db.session.query(AlertCluster).options(
+                    load_only(AlertCluster.cluster_id, AlertCluster.cluster_title, raiseload=True)
+                ).filter(AlertCluster.cluster_id.in_(cluster_ids)).all()
+            }
+        elif cluster_ids:
             clusters_by_id = {
                 cluster.cluster_id: cluster
                 for cluster in db.session.query(AlertCluster).options(
@@ -814,7 +890,7 @@ def get_filtered_alert_groups(
                     # Only the ids are read, and a cluster can hold
                     # thousands of alerts, so their payload columns stay
                     # behind.
-                    selectinload(AlertCluster.alerts).load_only(Alert.alert_id)
+                    selectinload(AlertCluster.alerts).load_only(Alert.alert_id).lazyload(Alert.yuki_runs)
                 ).filter(AlertCluster.cluster_id.in_(cluster_ids)).all()
             }
 
@@ -892,7 +968,7 @@ def add_alert(
     return alert
 
 
-def get_alert_by_id(alert_id: int) -> Optional[Alert]:
+def get_alert_by_id(alert_id: int, *, for_relationships=False) -> Optional[Alert]:
     """
     Get an alert from the database
 
@@ -902,9 +978,19 @@ def get_alert_by_id(alert_id: int) -> Optional[Alert]:
     returns:
         Alert: The alert that was retrieved from the database
     """
+    options = (selectinload(Alert.iocs), selectinload(Alert.assets))
+    if for_relationships:
+        # Access checks only use the customer. Graph matching uses the
+        # name/value and type, never raw events, history or enrichments.
+        options = (
+            load_only(Alert.alert_id, Alert.alert_customer_id),
+            lazyload(Alert.yuki_runs),
+            selectinload(Alert.iocs).load_only(Ioc.ioc_value, Ioc.ioc_type_id),
+            selectinload(Alert.assets).load_only(CaseAssets.asset_name, CaseAssets.asset_type_id)
+        )
     return (
         db.session.query(Alert)
-        .options(selectinload(Alert.iocs), selectinload(Alert.assets))
+        .options(*options)
         .filter(Alert.alert_id == alert_id)
         .first()
     )
@@ -1798,6 +1884,12 @@ def get_related_alerts_details(customer_id, assets, iocs, open_alerts, closed_al
         SimilarAlertsCache, Alert.alert_id == SimilarAlertsCache.alert_id
     ).outerjoin(Alert.resolution_status).outerjoin(
         asset_type_alias, SimilarAlertsCache.asset_type_id == asset_type_alias.asset_id
+    ).options(
+        load_only(Alert.alert_id, Alert.alert_title, Alert.alert_description,
+                  Alert.alert_status_id, Alert.alert_resolution_status_id),
+        lazyload(Alert.yuki_runs),
+        joinedload(Alert.status),
+        contains_eager(Alert.resolution_status)
     ).filter(conditions).limit(number_of_results).all()
 
     alerts_dict = {}

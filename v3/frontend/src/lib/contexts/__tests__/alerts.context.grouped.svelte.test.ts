@@ -41,6 +41,39 @@ describe('alerts context — listGroupedPaginated', () => {
 		vi.clearAllMocks();
 	});
 
+	it('keeps unchanged row identity while updating the affected cluster member', async () => {
+		const page = (status: number) => body([
+			{ kind: 'alert', alert: { alert_id: 1, yuki_latest: null } },
+			{
+				kind: 'cluster', cluster: { cluster_id: 8 },
+				alerts: [{ alert_id: 2, alert_status_id: status, yuki_latest: null }]
+			}
+		]);
+		listGrouped.mockResolvedValueOnce(page(3)).mockResolvedValueOnce(page(4));
+		const alerts = context();
+		const first = await alerts.listGroupedPaginated();
+		const second = await alerts.listGroupedPaginated();
+		expect(first?.page.data[0]).toBe(second?.page.data[0]);
+		expect(first?.page.data[1]).not.toBe(second?.page.data[1]);
+		expect(alerts.byId[2].alert_status_id).toBe(4);
+	});
+
+	it('leaves selection state alone on 304 and after cancellation', async () => {
+		listGrouped.mockResolvedValueOnce(body([{ kind: 'alert', alert: { alert_id: 1 } }]))
+			.mockResolvedValueOnce({ status: 304, ok: false, data: null })
+			.mockResolvedValueOnce(body([{ kind: 'alert', alert: { alert_id: 2 } }]));
+		const alerts = context();
+		await alerts.listGroupedPaginated();
+		await alerts.listGroupedPaginated();
+		expect(alerts.list.groupStatus).toBe(304);
+		const controller = new AbortController();
+		const pending = alerts.listGroupedPaginated({}, { signal: controller.signal });
+		controller.abort();
+		await pending;
+		expect(alerts.list.ids).toEqual([1]);
+		expect(alerts.byId[2]).toBeUndefined();
+	});
+
 	it('registers the page in byId and list.ids', async () => {
 		// Regression: the grouped load path used to bypass this bookkeeping,
 		// so bulk actions resolved against whatever page had been loaded

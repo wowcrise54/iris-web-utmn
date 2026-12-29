@@ -222,6 +222,7 @@ let unsubscribe: (() => void) | null = null;
 // One fetch per entity at a time: a panel and a header chip of the same
 // entity both ask for it on mount.
 const inflight = new Map<string, Promise<void>>();
+const loadedAt = new Map<string, number>();
 let deferred: Set<number> | null = null;
 
 function deferredIds(): Set<number> {
@@ -244,11 +245,19 @@ function handleEvent(payload: unknown): void {
 	if (t) toast(t);
 }
 
+let generation = 0;
+let popupPending = false;
+let popupRequest: Promise<void> | undefined;
+function resumePopups() {
+	if (popupPending && !document.hidden) void aiSuggestions.loadPopups();
+}
+
 async function fetchEntity(
 	key: string,
 	entityType: AiSuggestionEntityType,
 	entityId: number
 ): Promise<void> {
+	const epoch = generation;
 	state.loading[key] = true;
 	try {
 		const res = await AiSuggestionsService.list({
@@ -256,7 +265,9 @@ async function fetchEntity(
 			entity_id: entityId,
 			status: 'all'
 		});
+		if (epoch !== generation) return;
 		if (res.ok && Array.isArray(res.data)) {
+			loadedAt.set(key, Date.now());
 			state.byEntity = {
 				...state.byEntity,
 				[key]: res.data.reduce<AiSuggestion[]>((acc, s) => aiSuggestionsUpsert(acc, s), [])
@@ -266,7 +277,7 @@ async function fetchEntity(
 			state.errors[key] = res.error?.message ?? 'Could not load suggestions';
 		}
 	} finally {
-		state.loading[key] = false;
+		if (epoch === generation) state.loading[key] = false;
 	}
 }
 
@@ -288,11 +299,16 @@ export const aiSuggestions = {
 	},
 
 	/** Fetches every suggestion (all statuses) of one entity. */
-	load(entityType: AiSuggestionEntityType, entityId: number): Promise<void> {
+	load(entityType: AiSuggestionEntityType, entityId: number, maxAge = 0): Promise<void> {
 		const key = aiSuggestionsKey(entityType, entityId);
 		const pending = inflight.get(key);
 		if (pending) return pending;
-		const promise = fetchEntity(key, entityType, entityId).finally(() => inflight.delete(key));
+		const last = loadedAt.get(key);
+		if (maxAge > 0 && last !== undefined && Date.now() - last < maxAge) return Promise.resolve();
+		loadedAt.delete(key);
+		const promise = fetchEntity(key, entityType, entityId).finally(() => {
+			if (inflight.get(key) === promise) inflight.delete(key);
+		});
 		inflight.set(key, promise);
 		return promise;
 	},
@@ -310,9 +326,20 @@ export const aiSuggestions = {
 
 	/** Queues the open popup questions addressed to the current user (asked while away). */
 	async loadPopups(): Promise<void> {
-		const res = await AiSuggestionsService.list({ status: 'open', mine: true });
-		if (!res.ok || !Array.isArray(res.data)) return;
-		for (const s of res.data) syncPopup(s);
+		popupPending = document.hidden;
+		if (popupPending) return;
+		if (!popupRequest) {
+			const epoch = generation;
+			popupRequest = AiSuggestionsService.list({ status: 'open', mine: true })
+				.then((res) => {
+					if (epoch === generation && res.ok && Array.isArray(res.data))
+						for (const s of res.data) syncPopup(s);
+				})
+				.finally(() => {
+					if (epoch === generation) popupRequest = undefined;
+				});
+		}
+		await popupRequest;
 	},
 
 	/** "Later": out of the queue for this tab's session; still on the entity and in the inbox. */
@@ -325,20 +352,23 @@ export const aiSuggestions = {
 	/** Subscribes to the socket event. Idempotent. */
 	start(): void {
 		if (unsubscribe) return;
+		document.addEventListener('visibilitychange', resumePopups);
 		const offEvent = notifications.onSocketEvent('ai_suggestion', handleEvent);
 		// A question pushed while the socket was down is lost: look again
 		// once it is back, and whenever a notification comes in (pushed or
 		// caught by the bell's poll), since a question comes with one.
-		const offConnect = notifications.onSocketEvent(
-			'connect',
-			() => void aiSuggestions.loadPopups()
-		);
+		const offConnect = notifications.onSocketEvent('connect', () => {
+			loadedAt.clear();
+			void aiSuggestions.loadPopups();
+		});
 		let unread: number | null = null;
 		const offUnread = notifications.subscribe((s) => {
 			if (unread !== null && s.unreadCount > unread) void aiSuggestions.loadPopups();
 			unread = s.unreadCount;
 		});
 		unsubscribe = () => {
+			document.removeEventListener('visibilitychange', resumePopups);
+			popupPending = false;
 			offEvent();
 			offConnect();
 			offUnread();
@@ -354,6 +384,11 @@ export const aiSuggestions = {
 	_handle: handleEvent,
 
 	reset(): void {
+		generation++;
+		popupRequest = undefined;
+		popupPending = false;
+		inflight.clear();
+		loadedAt.clear();
 		state.byEntity = {};
 		state.loading = {};
 		state.errors = {};

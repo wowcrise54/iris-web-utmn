@@ -774,7 +774,7 @@
 				caseAlerts = [];
 				return caseAlerts;
 			}
-			const res = await AlertService.list({ case_id: numericCaseId, per_page: 100 }, { fetch });
+			const res = await AlertService.list({ case_id: numericCaseId, per_page: 100, fields: 'alert_id,alert_title' }, { fetch });
 			caseAlerts =
 				res.ok && res.data && typeof res.data !== 'string' ? (res.data.data?.alerts ?? []) : [];
 			return caseAlerts;

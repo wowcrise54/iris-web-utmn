@@ -26,6 +26,7 @@ from app.blueprints.access_controls import ac_api_requires
 from app.blueprints.iris_user import iris_current_user
 from app.blueprints.rest.api_doc import api_doc
 from app.blueprints.rest.endpoints import response_api_success
+from app.blueprints.rest.endpoints import revalidate_list
 from app.business.cases import cases_filter_by_user
 from app.business.cases import cases_filter_by_reviewer
 from app.business.tasks import tasks_filter_by_user
@@ -148,12 +149,12 @@ def list_recent_major_case_activities():
 @api_doc(tags=['Dashboard'], summary="List the caller's reviews")
 def list_own_reviews():
     reviews = cases_filter_by_reviewer(iris_current_user)
-    return response_api_success(
+    return revalidate_list(response_api_success(
         data=CaseSchema(
             many=True,
             only=["case_id", "case_name",
                   "review_status.status_name", "status_id"]
-        ).dump(reviews))
+        ).dump(reviews)))
 
 
 # Status names the home page tile treats as "still on the user's plate". The

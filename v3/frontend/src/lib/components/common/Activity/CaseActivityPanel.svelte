@@ -123,7 +123,7 @@
 	const startPolling = () => {
 		stopPolling();
 		void loadActivities();
-		pollHandle = setInterval(() => void loadActivities(), POLL_INTERVAL_MS);
+		pollHandle = setInterval(() => { if (!document.hidden) void loadActivities(); }, POLL_INTERVAL_MS);
 		tickHandle = setInterval(() => {
 			now = new Date();
 		}, 1000);

@@ -45,6 +45,7 @@ from app.datamgmt.alerts.alerts_db import delete_alert
 from app.datamgmt.alerts.alerts_db import get_filtered_alerts
 from app.datamgmt.alerts.alerts_db import get_filtered_alert_groups
 from app.datamgmt.alerts.alerts_db import get_alerts_observables_summary
+from app.datamgmt.alerts.alerts_db import get_alert_queue_metrics
 from app.datamgmt.alerts.alerts_db import ALERT_SORT_COLUMNS  # noqa: F401  re-exported for the API layer, which may not import datamgmt
 from app.datamgmt.alerts.alerts_db import get_related_alerts_details
 from app.datamgmt.alerts.alerts_db import get_assets_with_cases
@@ -90,7 +91,7 @@ def alerts_search(start_date, end_date, source_start_date, source_end_date, titl
                   status, severity, owner, source, tags, case_identifier, customer_identifier, classification, alert_identifiers,
                   assets, iocs, resolution_status, source_reference, custom_conditions, user_identifier_filter, page, per_page, sort,
                   cluster_identifier=None, order_by=None, query=None, query_user_identifier=None,
-                  include_observables=True):
+                  include_observables=True, list_fields=None):
 
     return get_filtered_alerts(
         start_date,
@@ -122,6 +123,7 @@ def alerts_search(start_date, end_date, source_start_date, source_end_date, titl
         query=query,
         query_user_identifier=query_user_identifier,
         include_observables=include_observables,
+        list_fields=list_fields,
     )
 
 
@@ -129,7 +131,8 @@ def alerts_search_grouped(start_date, end_date, source_start_date, source_end_da
                           status, severity, owner, source, tags, case_identifier, customer_identifier, classification,
                           alert_identifiers, assets, iocs, resolution_status, source_reference, custom_conditions,
                           user_identifier_filter, page, per_page, sort, cluster_identifier=None, order_by=None,
-                          query=None, query_user_identifier=None, include_observables=True):
+                          query=None, query_user_identifier=None, include_observables=True, list_fields=None,
+                          compact_clusters=False):
     """Same filters as `alerts_search`, but the page is made of queue units:
     one per alert cluster holding a matching alert, plus one per matching
     alert that is in no cluster. See `get_filtered_alert_groups`.
@@ -164,7 +167,13 @@ def alerts_search_grouped(start_date, end_date, source_start_date, source_end_da
         query=query,
         query_user_identifier=query_user_identifier,
         include_observables=include_observables,
+        list_fields=list_fields,
+        compact_clusters=compact_clusters,
     )
+
+
+def alerts_queue_metrics(alert_identifiers, fields):
+    return get_alert_queue_metrics(alert_identifiers, fields)
 
 
 def alerts_observables_summary(alert_identifiers):
@@ -235,8 +244,8 @@ def _enqueue_rule_evaluation(alert_id: int) -> None:
         logger.exception('Failed to enqueue rule evaluation for alert #%s', alert_id)
 
 
-def _get(user, permissions, identifier, fallback_customer_access=None) -> Optional[Alert]:
-    alert = get_alert_by_id(identifier)
+def _get(user, permissions, identifier, fallback_customer_access=None, *, for_relationships=False) -> Optional[Alert]:
+    alert = get_alert_by_id(identifier, for_relationships=for_relationships)
     if not alert:
         return None
     if not access_controls_user_has_customer_access(
@@ -249,8 +258,9 @@ def _get(user, permissions, identifier, fallback_customer_access=None) -> Option
     return alert
 
 
-def alerts_get(user, permissions, identifier, fallback_customer_access=None) -> Alert:
-    alert = _get(user, permissions, identifier, fallback_customer_access=fallback_customer_access)
+def alerts_get(user, permissions, identifier, fallback_customer_access=None, *, for_relationships=False) -> Alert:
+    alert = _get(user, permissions, identifier, fallback_customer_access=fallback_customer_access,
+                 for_relationships=for_relationships)
     if not alert:
         raise ObjectNotFoundError()
     return alert

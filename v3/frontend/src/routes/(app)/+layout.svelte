@@ -1,5 +1,10 @@
 <script lang="ts">
-	import { setContext, type Snippet } from 'svelte';
+	import { onMount, setContext, untrack, type Snippet } from 'svelte';
+	import { onApiEvent } from '$lib/services/api-events';
+	import { current_user } from '$lib/stores/auth.store';
+	import { notifications } from '$lib/stores/notifications.store';
+	import { reviews } from '$lib/stores/reviews.store';
+	import { aiSuggestions } from '$lib/stores/ai-suggestions.store.svelte';
 	import { env } from '$env/dynamic/public';
 	import { SideBar } from '$lib/components/navigation/SideBar';
 	import TopBar from '$lib/components/navigation/TopBar/TopBar.svelte';
@@ -51,6 +56,51 @@
 
 	const userCtx: UserCtx = createUserContext();
 	setContext(USER_CTX, userCtx);
+
+	$effect.pre(() => {
+		const ctx = userCtx.ctx;
+		const scope = ctx && ($current_user?.id ?? $current_user?.user_id) === ctx.user_id
+			? JSON.stringify([ctx.user_id, ctx.permissions.mask, ctx.permissions.names])
+			: '';
+		untrack(() => alerts.setAccessScope(scope));
+	});
+
+	onMount(() => () => {
+		alerts.reset();
+		notifications.reset();
+		reviews.stop();
+		aiSuggestions.stop();
+		aiSuggestions.reset();
+	});
+
+	$effect(() => {
+		const userId = userCtx.ctx?.user_id;
+		// Invalidation hints only. Each tab rechecks permissions via its own API.
+		let channel: BroadcastChannel | undefined;
+		if (userId && typeof BroadcastChannel !== 'undefined') {
+			try {
+				channel = new BroadcastChannel(`iris:updates:${userId}`);
+				channel.onmessage = ({ data }) => {
+					if (data === 'relationships') alerts.invalidateRelationships();
+					if (data === 'notifications') notifications.reconcile();
+				};
+			} catch { /* Storage restrictions can disable cross-tab messaging. */ }
+		}
+		const off = onApiEvent(({ method, path, ok, status }) => {
+			if (!ok && (status === 401 || status === 403) && path.startsWith('/alerts')) {
+				alerts.setAccessScope('');
+			} else if (ok && method !== 'GET' && /^\/(alerts|alert-clusters|cases|iocs|assets)(\/|$)/.test(path)) {
+				alerts.invalidateRelationships();
+				channel?.postMessage('relationships');
+			} else if (ok && method !== 'GET' && path.startsWith('/notifications/')) {
+				channel?.postMessage('notifications');
+			}
+		});
+		return () => {
+			off();
+			channel?.close();
+		};
+	});
 
 	const chatPanel: ChatPanelContext = createChatPanelContext();
 	setContext(CHAT_PANEL_CTX, chatPanel);

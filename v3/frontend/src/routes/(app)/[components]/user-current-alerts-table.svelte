@@ -24,7 +24,7 @@
 
 	const fetchPage = (p: number) => {
 		if (!alerts) return;
-		alertsPromise = alerts.listPaginated({ page: p }) as Promise<RequestResponse<Paginated<Alert>>>;
+		alertsPromise = alerts.listPaginated({ page: p, fields: 'alert_id,alert_title,alert_source_event_time,customer,status,severity' }) as Promise<RequestResponse<Paginated<Alert>>>;
 	};
 
 	onMount(() => {

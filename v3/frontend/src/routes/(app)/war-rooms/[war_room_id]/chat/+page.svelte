@@ -620,6 +620,7 @@
 		void loadThreads();
 		void loadTraceLog();
 		pollTimer = setInterval(() => {
+			if (document.hidden) return;
 			void pollStream();
 			void loadThreads();
 			void loadTraceLog();

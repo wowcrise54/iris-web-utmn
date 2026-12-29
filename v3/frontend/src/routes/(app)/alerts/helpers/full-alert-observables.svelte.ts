@@ -1,52 +1,79 @@
 import { untrack } from 'svelte';
+import { fromStore } from 'svelte/store';
+import { documentVisible } from '$lib/utils/visibility';
+import { isQueueRow } from '$lib/utils/alert-projection';
 import { AlertService } from '$lib/services/alerts.service';
 import type { Alert } from '$lib/types/resources/alert';
 import { hasPartialObservables } from './alert-observables';
 
-/**
- * `getAlert()`, with every one of its assets and IOCs.
- *
- * The queue lists alerts with only the first few of each
- * (`observables: 'summary'`). Whatever shows an alert's observables in
- * full calls this while it initialises: an alert that comes up cut short
- * is fetched once, after `delayMs` — enough for j/k to walk past a row
- * without fetching it — and its observables replace the listed ones. The
- * rest of the alert stays the listed one, so a status change applied to
- * the queue still shows. Until the fetch lands, or if it fails, the
- * listed alert is shown as is.
- */
-export const fullAlertObservables = (getAlert: () => Alert | undefined, delayMs = 0) => {
+/** Hydrate only an open queue row. Keep supporting older summary responses
+ * where the only missing fields are the tail of the IOC / asset arrays. */
+export const fullAlertObservables = (
+	getAlert: () => Alert | undefined,
+	delayMs = 0,
+	enabled: () => boolean = () => true
+) => {
+	const visible = fromStore(documentVisible);
 	let loaded = $state<Alert | null>(null);
+	let loadedFor = $state.raw<Alert | undefined>();
+	let failedFor = $state.raw<Alert | undefined>();
+	let retry = $state(0);
+	const row = $derived(getAlert());
+	const needsDetail = $derived(row != null && (isQueueRow(row) || hasPartialObservables(row)));
 
 	$effect(() => {
-		const alert = getAlert();
-		if (!alert || !hasPartialObservables(alert)) return;
-
-		const alertId = alert.alert_id;
-		if (untrack(() => loaded?.alert_id) === alertId) return;
-
-		let cancelled = false;
+		const alert = row;
+		void retry;
+		if (!alert || !needsDetail) {
+			loaded = null;
+			loadedFor = undefined;
+			failedFor = undefined;
+			return;
+		}
+		if (untrack(() => loadedFor) === alert || !visible.current || !enabled()) return;
+		const controller = new AbortController();
+		const { signal } = controller;
+		failedFor = undefined;
 		const timer = setTimeout(async () => {
-			const response = await AlertService.get(alertId);
-			if (cancelled) return;
-			if (response.ok && !response.error && response.data && typeof response.data !== 'string') {
-				loaded = response.data;
+			try {
+				const response = await AlertService.get(alert.alert_id, { signal });
+				if (signal.aborted) return;
+				if (
+					response.ok &&
+					!response.error &&
+					response.data &&
+					typeof response.data !== 'string' &&
+					response.data.alert_id === alert.alert_id
+				) {
+					loaded = response.data;
+					loadedFor = alert;
+				} else {
+					failedFor = alert;
+				}
+			} catch {
+				if (!signal.aborted) failedFor = alert;
 			}
 		}, delayMs);
-
 		return () => {
-			cancelled = true;
+			controller.abort();
 			clearTimeout(timer);
 		};
 	});
 
 	return {
+		get pending() {
+			return needsDetail && loadedFor !== row && failedFor !== row;
+		},
+		get failed() {
+			return needsDetail && failedFor === row;
+		},
+		retry() {
+			retry++;
+		},
 		get alert(): Alert | undefined {
-			const alert = getAlert();
-			if (!alert || !loaded || loaded.alert_id !== alert.alert_id) return alert;
-			if (!hasPartialObservables(alert)) return alert;
-
-			return { ...alert, assets: loaded.assets, iocs: loaded.iocs };
+			if (!row || loadedFor !== row || !loaded || !needsDetail) return row;
+			if (isQueueRow(row)) return loaded;
+			return { ...row, assets: loaded.assets, iocs: loaded.iocs };
 		}
 	};
 };

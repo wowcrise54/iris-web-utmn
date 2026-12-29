@@ -75,6 +75,8 @@ export interface FilterAlertsParams {
 	 * columns over many alerts.
 	 */
 	fields?: string;
+	/** Group headers only. Member counts and paging remain unchanged. */
+	compact_clusters?: 1;
 }
 
 /** One searchable alias, as `GET /api/v2/alerts/search-schema` describes it. */
@@ -369,6 +371,24 @@ export class AlertService {
 		options: ApiOptions = {}
 	): Promise<RequestResponse<{ fields: AlertSearchField[] }>> {
 		return ApiService.get<{ fields: AlertSearchField[] }>('/api/v2/alerts/search-schema', options);
+	}
+
+	/** Read a specific subset of the authorised row without reloading raw events. */
+	static async readFields<K extends keyof Alert>(
+		alertId: number,
+		fields: K[],
+		options: ApiOptions = {}
+	) {
+		const path = ApiService.withQuery('/api/v2/alerts', {
+			alert_ids: alertId,
+			per_page: 1,
+			observables: fields.some((key) => key === 'iocs' || key === 'assets') ? 'full' : 'summary',
+			fields: ['alert_id', ...fields].join(',')
+		});
+		const res = await ApiService.get<{ data: Pick<Alert, 'alert_id' | K>[] }>(path, options);
+		if (!res.ok || !res.data || typeof res.data === 'string') return null;
+		const row = res.data.data?.[0];
+		return row?.alert_id === alertId ? row : null;
 	}
 
 	static async get(

@@ -36,7 +36,7 @@
 	$effect(() => {
 		if (!enabled || !Number.isFinite(entityId) || entityId <= 0) return;
 		aiSuggestions.start();
-		void aiSuggestions.load(entityType, entityId);
+		void aiSuggestions.load(entityType, entityId, 60_000);
 	});
 
 	function onChanged(updated: AiSuggestion | null) {

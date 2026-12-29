@@ -51,7 +51,7 @@ describe('fullAlertObservables', () => {
 		expect(loader.alert?.assets).toHaveLength(10);
 		await vi.runAllTimersAsync();
 
-		expect(get).toHaveBeenCalledWith(1);
+		expect(get).toHaveBeenCalledWith(1, { signal: expect.any(AbortSignal) });
 		expect(loader.alert?.assets).toHaveLength(500);
 		// The rest of the alert is still the listed one.
 		expect((loader.alert as unknown as { alert_status_id: number }).alert_status_id).toBe(4);
@@ -76,7 +76,7 @@ describe('fullAlertObservables', () => {
 		await vi.runAllTimersAsync();
 
 		expect(get).toHaveBeenCalledTimes(1);
-		expect(get).toHaveBeenCalledWith(2);
+		expect(get).toHaveBeenCalledWith(2, { signal: expect.any(AbortSignal) });
 	});
 
 	it('keeps the listed alert when the fetch fails', async () => {
@@ -86,5 +86,56 @@ describe('fullAlertObservables', () => {
 		await vi.runAllTimersAsync();
 
 		expect(loader.alert).toBe(listed);
+	});
+
+	it('hydrates the whole event even with no observables and cancels stale details', async () => {
+		let listed = $state(alert(1, 0, 0, { yuki_latest: null }));
+		let resolve!: (value: unknown) => void;
+		get.mockImplementationOnce(
+			() =>
+				new Promise((r) => {
+					resolve = r;
+				})
+		);
+		const loader = mount(() => listed);
+		await vi.advanceTimersByTimeAsync(1);
+		expect(loader.pending).toBe(true);
+		const signal = get.mock.calls[0][1].signal;
+		listed = alert(2, 0, 0, { yuki_latest: null });
+		get.mockResolvedValueOnce({
+			ok: true,
+			data: alert(2, 0, 0, {
+				alert_source_content: { id: 2 },
+				alert_note: 'full',
+				artifacts: [{ id: 5 }]
+			})
+		});
+		flushSync();
+		await vi.advanceTimersByTimeAsync(1);
+		expect(signal.aborted).toBe(true);
+		expect(get).toHaveBeenCalledTimes(2);
+		resolve({ ok: true, data: alert(1, 0) });
+		await vi.advanceTimersByTimeAsync(1);
+		expect(loader.pending).toBe(false);
+		expect(loader.alert).toMatchObject({
+			alert_id: 2,
+			alert_source_content: { id: 2 },
+			alert_note: 'full',
+			artifacts: [{ id: 5 }]
+		});
+	});
+
+	it('allows retry without presenting a failed projection as complete', async () => {
+		const listed = alert(4, 0, 0, { yuki_latest: null });
+		get.mockResolvedValueOnce({ ok: false, status: 403, data: null });
+		const loader = mount(() => listed);
+		await vi.runAllTimersAsync();
+		expect(loader.failed).toBe(true);
+		get.mockResolvedValueOnce({ ok: true, data: alert(4, 1) });
+		loader.retry();
+		flushSync();
+		await vi.runAllTimersAsync();
+		expect(loader.failed).toBe(false);
+		expect(loader.alert?.assets).toHaveLength(1);
 	});
 });
