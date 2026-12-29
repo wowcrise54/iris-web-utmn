@@ -114,6 +114,11 @@ describe('AccessControlService — users', () => {
 		expect(ApiService.post).toHaveBeenNthCalledWith(2, '/manage/users/7/deactivate', {}, {});
 	});
 
+	it.each([true, false])('sets the explicit MFA exemption to %s', async (exempt) => {
+		await AccessControlService.setUserMfaExemption(7, exempt);
+		expect(ApiService.put).toHaveBeenCalledWith('/manage/users/7/mfa/exemption', { exempt }, {});
+	});
+
 	it('renewUserApiKey() / resetUserMfa() / recomputeUserAccess() POST', async () => {
 		(ApiService.post as unknown as ReturnType<typeof vi.fn>).mockResolvedValue({
 			ok: true,

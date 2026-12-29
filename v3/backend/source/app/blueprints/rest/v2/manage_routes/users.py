@@ -28,7 +28,7 @@ Control page needs:
   * `POST /<id>/cases-access` / `DELETE /<id>/cases-access` — bulk edit
   * `POST /<id>/activate` / `POST /<id>/deactivate`
   * `POST /<id>/api-key/renew`
-  * `POST /<id>/mfa/reset`
+  * `POST /<id>/mfa/reset` / `PUT /<id>/mfa/exemption`
   * `POST /<id>/recompute-access`
   * `GET /<id>/audit`                                — effective access trace
 
@@ -72,6 +72,7 @@ from app.business.users import get_user_details
 from app.business.users import remove_cases_access_from_user
 from app.business.users import update_user_customers
 from app.business.users import update_user_groups
+from app.datamgmt.manage.manage_user_auth_sessions_db import user_auth_sessions_revoke_all_of_user
 from app.db import db
 from app.iris_engine.access_control.utils import ac_recompute_effective_ac
 from app.iris_engine.access_control.utils import ac_trace_effective_user_permissions
@@ -610,6 +611,32 @@ def revoke_user_api_key(identifier: int, key_id: int) -> Response:
         ctx_less=True,
     )
     return response_api_deleted()
+
+
+@users_blueprint.put('/<int:identifier>/mfa/exemption')
+@ac_api_requires(Permissions.server_administrator)
+@api_doc(tags=['ManageUsers'], summary='Set the account exception to the server MFA policy')
+def set_user_mfa_exemption(identifier: int) -> Response:
+    body = request.get_json()
+    if not isinstance(body, dict) or set(body) != {'exempt'} or not isinstance(body['exempt'], bool):
+        return response_api_error('Expected a boolean exempt field')
+    exempt = body['exempt']
+    if demo_mode_blocks_mfa() or (exempt and iris_current_user.id == identifier):
+        return response_api_error('MFA exemption is not allowed for this account', status=403)
+
+    user = User.query.filter_by(id=identifier).populate_existing().with_for_update(of=User).first()
+    if user is None:
+        return response_api_not_found()
+    denied = _demo_protected(user)
+    if denied is not None:
+        return denied
+    if user.mfa_exempt != exempt:
+        user.mfa_exempt = exempt
+        revoked = user_auth_sessions_revoke_all_of_user(identifier, commit=False)
+        # track_activity commits the policy, revocations and audit entry together.
+        action = 'granted' if exempt else 'removed'
+        track_activity(f'MFA exemption {action} for user #{identifier}, sessions revoked: {revoked}', ctx_less=True)
+    return response_api_success({'user_id': identifier, 'user_mfa_exempt': exempt})
 
 
 @users_blueprint.post('/<int:identifier>/mfa/reset')

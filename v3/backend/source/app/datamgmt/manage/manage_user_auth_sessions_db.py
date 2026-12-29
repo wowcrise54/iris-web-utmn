@@ -111,7 +111,7 @@ def user_auth_sessions_revoke(sid: str) -> bool:
     return True
 
 
-def user_auth_sessions_revoke_all_of_user(user_id: int) -> int:
+def user_auth_sessions_revoke_all_of_user(user_id: int, *, commit: bool = True) -> int:
     """Close every live family of `user_id` and return how many were closed.
 
     Used when an account is deactivated, so that reactivating it later
@@ -121,6 +121,7 @@ def user_auth_sessions_revoke_all_of_user(user_id: int) -> int:
         UserAuthSession.user_id == user_id,
         UserAuthSession.revoked_at.is_(None)
     ).update({UserAuthSession.revoked_at: datetime.utcnow()}, synchronize_session=False)
-    db.session.commit()
+    if commit:
+        db.session.commit()
 
     return revoked

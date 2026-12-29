@@ -287,6 +287,7 @@ class User(UserMixin, db.Model):
     is_service_account = Column(Boolean(), default=False)
     mfa_secrets = Column(Text, nullable=True)
     webauthn_credentials = Column(JSON, nullable=True)
+    mfa_exempt = Column(Boolean(), nullable=False, default=False, server_default=text('false'))
     mfa_setup_complete = Column(Boolean(), default=False)
     # Avatar storage. `avatar_blob` is the normalised 256x256 PNG
     # served by `/api/v2/users/<id>/avatar`; `avatar_mime` is the

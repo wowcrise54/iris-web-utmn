@@ -667,7 +667,7 @@
 							<div>
 								<div class="font-medium">{irisT("Enforce MFA", $irisLocale)}</div>
 								<p class="text-2xs text-muted-foreground">
-									{#if mfaLocked}{irisT("Unavailable in demo mode — accounts here are shared, so a second factor bound to\n\t\t\t\t\t\t\t\t\t\tone visitor's authenticator would lock everyone else out.", $irisLocale)}{:else}{irisT("Forces every user to register a TOTP / WebAuthn factor at next login. Existing\n\t\t\t\t\t\t\t\t\t\tsessions stay valid until they expire.", $irisLocale)}{/if}
+									{#if mfaLocked}{irisT("Unavailable in demo mode — accounts here are shared, so a second factor bound to\n\t\t\t\t\t\t\t\t\t\tone visitor's authenticator would lock everyone else out.", $irisLocale)}{:else}{irisT("Require MFA at sign-in except for users explicitly exempted in Access Control. Existing sessions stay valid until they expire.", $irisLocale)}{/if}
 								</p>
 							</div>
 						</label>

@@ -284,10 +284,34 @@
 		});
 	};
 
+	const changeMfaPolicy = (user: AccessControlUser) => {
+		const exempt = !user.user_mfa_exempt;
+		const label = exempt
+			? irisT('Disable MFA', $irisLocale)
+			: irisT('Restore server policy', $irisLocale);
+		askConfirmation({
+			title: `${label} · @${user.user_login}?`,
+			message: exempt
+				? irisT('This user will be able to sign in without a second factor. Their sessions will end. The authenticator will stay linked.', $irisLocale)
+				: irisT('This user will sign in again under the server MFA policy. Their sessions will end.', $irisLocale),
+			confirmText: label,
+			action: async () => {
+				const res = await AccessControlService.setUserMfaExemption(user.user_id, exempt);
+				if (!res.ok) {
+					showError(res.error?.message ?? irisT('Could not update MFA policy', $irisLocale));
+					return;
+				}
+				const current = listState.items.find((u) => u.user_id === user.user_id);
+				if (current) replaceUserInList({ ...current, user_mfa_exempt: exempt });
+				showSuccess(irisT('MFA policy updated', $irisLocale));
+			}
+		});
+	};
+
 	const resetMfa = (user: AccessControlUser) => {
 		askConfirmation({
 			title: `Reset MFA for ${user.user_login}?`,
-			message: 'The user will be prompted to set up MFA again on next login.',
+			message: irisT('This removes the authenticator. The MFA policy stays unchanged.', $irisLocale),
 			confirmText: 'Reset MFA',
 			action: async () => {
 				const res = await AccessControlService.resetUserMfa(user.user_id);
@@ -403,6 +427,11 @@
 										@{u.user_login}
 									</div>
 								</div>
+								{#if u.user_mfa_exempt}
+									<span class="text-3xs shrink-0 rounded-sm border bg-amber-400/10 px-1.5 text-amber-700 dark:text-amber-300">
+										{irisT('MFA exempt', $irisLocale)}
+									</span>
+								{/if}
 								{#if !u.user_active}
 									<span
 										class="text-3xs shrink-0 rounded-sm border bg-muted/40 px-1.5 py-0 text-muted-foreground"
@@ -491,6 +520,17 @@
 								{irisT("Rotate API key", $irisLocale)}
 							</DropdownMenu.Item>
 							{#if !mfaLocked}
+								{#if selected.user_mfa_exempt !== undefined}
+									<DropdownMenu.Item
+										disabled={selectedLocked || (!selected.user_mfa_exempt && selected.user_id === userCtx.ctx?.user_id)}
+										onclick={() => selected && changeMfaPolicy(selected)}
+									>
+										<KeyRoundIcon size={12} />
+										{selected.user_mfa_exempt
+											? irisT('Restore server policy', $irisLocale)
+											: irisT('Disable MFA', $irisLocale)}
+									</DropdownMenu.Item>
+								{/if}
 								<DropdownMenu.Item
 									disabled={selectedLocked}
 									onclick={() => selected && resetMfa(selected)}
@@ -570,6 +610,11 @@
 									class="inline-flex items-center gap-1 rounded-sm border bg-muted/40 px-1.5 py-0 text-2xs text-muted-foreground"
 								>
 									{irisT("Inactive", $irisLocale)}
+								</span>
+							{/if}
+							{#if selected.user_mfa_exempt}
+								<span class="rounded-sm border border-amber-400/40 bg-amber-400/10 px-1.5 text-2xs text-amber-700 dark:text-amber-300">
+									{irisT('MFA exempt', $irisLocale)}
 								</span>
 							{/if}
 							{#if selected.user_is_service_account}

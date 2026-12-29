@@ -438,7 +438,7 @@ class UserSchema(ReentrantAutoSchema):
         # implementation detail, also dropped. `avatar_updated_at`
         # passes through so the SPA can cache-bust the avatar URL.
         exclude = ['api_key', 'password', 'ctx_case', 'ctx_human_case', 'user', 'name', 'email',
-                   'is_service_account', 'mfa_secrets', 'webauthn_credentials',
+                   'is_service_account', 'mfa_exempt', 'mfa_secrets', 'webauthn_credentials',
                    'avatar_blob', 'avatar_mime',
                    # `preferences` has its own dedicated endpoints — no
                    # reason to ship a potentially large JSONB blob on
@@ -1369,7 +1369,7 @@ class UserFullSchema(ReentrantAutoSchema):
         model = User
         load_instance = True
         include_fk = True
-        exclude = ['password', 'ctx_case', 'ctx_human_case', 'mfa_secrets', 'webauthn_credentials',
+        exclude = ['password', 'ctx_case', 'ctx_human_case', 'mfa_exempt', 'mfa_secrets', 'webauthn_credentials',
                    'avatar_blob', 'avatar_mime',
                    # `preferences` has its own dedicated endpoints.
                    'preferences']
@@ -2804,7 +2804,7 @@ class BasicUserSchema(ReentrantAutoSchema):
         model = User
         load_instance = True
         exclude = ['password', 'api_key', 'ctx_case', 'ctx_human_case', 'active', 'external_id', 'in_dark_mode',
-                   'id', 'name', 'email', 'user', 'uuid', 'mfa_secrets', 'webauthn_credentials',
+                   'id', 'name', 'email', 'user', 'uuid', 'mfa_exempt', 'mfa_secrets', 'webauthn_credentials',
                    'avatar_blob', 'avatar_mime']
         unknown = EXCLUDE
 
@@ -3210,6 +3210,7 @@ class UserSchemaForAPIV2(ReentrantAutoSchema):
     user_cases_access = ma.Nested(CaseSchemaForAPIV2, many=True, attribute='cases_access', only=['access_level', 'case_id', 'case_name'])
     user_organisations = fields.Method('get_user_organisations', only=['org_name', 'org_id', 'org_uuid', 'is_primary_org'])
     user_primary_organisation_id = fields.Method('get_user_primary_organisation', only=['id'])
+    user_mfa_exempt = fields.Boolean(attribute='mfa_exempt', dump_only=True)
     # Mirror of `protect_demo_mode_user` so the Access Control page can
     # grey out the controls the API would refuse anyway. Always False
     # outside demo mode.
@@ -3219,7 +3220,7 @@ class UserSchemaForAPIV2(ReentrantAutoSchema):
         model = User
         load_instance = True
         include_fk = True
-        exclude = ['api_key', 'password', 'ctx_human_case', 'user', 'name', 'email', 'is_service_account', 'mfa_secrets',
+        exclude = ['api_key', 'password', 'ctx_human_case', 'user', 'name', 'email', 'is_service_account', 'mfa_exempt', 'mfa_secrets',
                    'webauthn_credentials', 'mfa_setup_complete', 'external_id', 'active', 'id',
                    # See UserSchema above — bytes blob never goes
                    # through JSON; image bytes are served lazily.

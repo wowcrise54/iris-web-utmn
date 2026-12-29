@@ -159,7 +159,7 @@ def wrap_login_user(user, is_oidc=False):
 
     session['username'] = user.user
 
-    if mfa_is_enforced() and is_oidc is False:
+    if _mfa_required_for_user(user) and is_oidc is False:
         # MFA state must be bound to the specific user who verified — a flat
         # boolean would let a prior verified session admit a different user on
         # the same browser (shared device, attacker knows user B's password
@@ -228,11 +228,9 @@ def _mfa_required_for_user(user) -> bool:
     step-1 token because `/auth/mfa-setup` and `/auth/mfa-verify`
     authenticate off the refresh token rather than the API guard.
 
-    `user` is unused today — the policy is server-wide — but is kept in
-    the signature since every call site has the user to hand and a
-    per-account exemption would land here.
+    Only an explicit administrator-granted exception changes the policy.
     """
-    return mfa_is_enforced()
+    return mfa_is_enforced() and getattr(user, 'mfa_exempt', False) is not True
 
 
 def auth_session_is_live(session_id) -> bool:
@@ -357,6 +355,11 @@ def generate_auth_tokens(user, mfa_verified: bool = False, session_id: str = Non
         days=app.config.get('REFRESH_TOKEN_EXPIRES_DAYS', 14)
     )
 
+    # Serialize new exempt logins with policy changes until the session
+    # row commits. A concurrent restore must either see and revoke that
+    # session or be observed here before tokens are issued.
+    if session_id is None and isinstance(user, User) and user.mfa_exempt is True:
+        db.session.refresh(user, attribute_names=['mfa_exempt'], with_for_update=True)
     mfa_required = _mfa_required_for_user(user)
     effective_mfa_verified = True if not mfa_required else bool(mfa_verified)
 

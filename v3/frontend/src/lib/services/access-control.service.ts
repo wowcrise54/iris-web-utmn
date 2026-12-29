@@ -41,6 +41,7 @@ export enum AccessLevel {
 }
 
 export interface AccessControlUser {
+	user_mfa_exempt?: boolean;
 	user_id: number;
 	user_name: string;
 	user_login: string;
@@ -268,6 +269,14 @@ export class AccessControlService {
 		return ApiService.post<{ user_id: number; user: string; api_key: string }>(
 			`/manage/users/${userId}/api-key/renew`,
 			{},
+			options
+		);
+	}
+
+	static async setUserMfaExemption(userId: number, exempt: boolean, options: ApiOptions = {}) {
+		return ApiService.put<{ user_id: number; user_mfa_exempt: boolean }>(
+			`/manage/users/${userId}/mfa/exemption`,
+			{ exempt },
 			options
 		);
 	}
